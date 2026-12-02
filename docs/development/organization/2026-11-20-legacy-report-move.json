@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "state": "verified",
+  "moved_at": "2026-11-20T15:17:04+05:30",
+  "timezone": "Asia/Calcutta",
+  "author": "Codex",
+  "scope": "Owner-approved archival of the original 2025 project source; no runtime moves",
+  "source": "Healthcare Progress Report 1.pdf",
+  "target": "archive/references/legacy-project-report-2025/Healthcare Progress Report 1.pdf",
+  "sha256_before": "7bf890d537f8a1fec70b736d9fbf4b849cc08a75aafd6c135814823a2bceb8dc",
+  "sha256_after": "7bf890d537f8a1fec70b736d9fbf4b849cc08a75aafd6c135814823a2bceb8dc",
+  "source_removed": true,
+  "recovery_copy": ".work/backups/legacy-merge-2026-11-20/Healthcare Progress Report 1.pdf",
+  "recovery": "Restore the archived PDF to the original root path using Move-Item after checking that the original path is vacant, or copy the preserved recovery source. Restore only this task's navigation and ignore edits from the recorded pre-change backups.",
+  "previous_patent_artifacts": [
+    "docs/planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.docx",
+    "docs/planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.pdf"
+  ],
+  "public_disclosure_history": "Unknown",
+  "earlier_patent_filing_history": "Unknown"
+}

@@ -1,5 +1,8 @@
 # BOM and purchase documents
 
+The [hardware inventory](Inventory.md) lists on-hand equipment and the Rana
+Electronics purchases. Edit or filter the list in [Inventory.xlsx](Inventory.xlsx).
+
 All BOM workbooks and the supplied print checklist live here. Use the dates and
 roles below instead of treating every workbook as the same purchase list.
 

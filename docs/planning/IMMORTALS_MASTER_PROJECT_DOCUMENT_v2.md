@@ -1,4 +1,4 @@
-# IMMORTALS — Integrated Offline Health Screening & Patient Monitoring System
+# IMMORTALS — Offline Multilingual AI Health Screening & Patient Monitoring System
 
 **Master project document**  
 **Document date:** 12 November 2026  
@@ -11,6 +11,10 @@
 > **Superseding owner update — 16 November 2026:** The physical prototype is a toolbox/suitcase with a lid-mounted solar panel, a detachable Pi Zero 2 W touchscreen control unit, and a detachable ESP32 Bluetooth weight/height station stored below the case. The Pi 5 remains inside the suitcase and owns main processing and local model inference. Section 3.4 and the updated Section 4.1 govern this arrangement. Earlier descriptions of a single fixed touchscreen or a separately purchased Bluetooth scale are historical alternatives. This update specifies the intended prototype, not completed hardware integration or field acceptance.
 
 > **15 December milestone clarification — owner update, 16 November 2026:** The required deliverable is a working hardware/software proof of concept by **15 December 2026**. Assemble the electronics on green double-sided prototyping/VeroBoard and use a cardboard/rough mock-up to show the eventual suitcase arrangement if useful. A fabricated enclosure, finished case and field-ready product are not required for this milestone. Section 3.5 governs the demonstration and low-cost purchase list. Final product requirements remain the later target.
+
+> **Offline multilingual AI scope clarification — owner update, 19 November 2026:** Immortals is an offline multilingual AI health-screening system. The intended integrated workflow transcribes medical conversations in Bengali, Hindi and English, reads captured medical reports locally, collects and checks measured vital signs, and uses an on-device large language model (LLM) to combine those patient-linked sources into an encounter summary and AI suggestions for clinician review. Capture, transcription, report analysis, vital-sign checking and LLM generation must work without internet or cloud inference. Pi 5 hosts the main AI processing; the separate receiver gateway handles later cloud synchronization. Section 14 specifies the processing, review and acceptance requirements. This clarification does not establish implementation or clinical acceptance: the standalone speech tester covers Hindi/Bengali, while English and the integrated patient-linked AI workflow remain open. The 16 November hardware arrangement and 15 December proof-of-concept milestone continue to apply.
+
+> **Legacy-report adoption and language roadmap — owner update, 20 November 2026:** Consented patient/doctor access remains a planned addition. The application and transcription roadmap extends across Indian languages, local languages/dialects and accents; present Hindi/Bengali standalone testing does not establish integrated or nationwide support. Thermal respiratory-rate sensing near the nose/mouth is optional research for the current product and will be included only if feasibility and validation succeed. Blood glucose is reserved for the next product, **B Immortals 2.0**. Sections 7.5, 14.8 and 16 govern these decisions. The 2025 report is historical evidence, not proof of completed functions, patent novelty or current equipment identity. The 16 November architecture and 15 December proof-of-concept milestone remain in force.
 
 ## 0. Executive status snapshot — 12 November 2026
 
@@ -69,20 +73,20 @@ Track each work item with one of four statuses: **Done and verified**, **Impleme
 
 ## 1. Project vision
 
-Immortals is intended to be a compact, portable, rugged, all-in-one health-screening and patient-monitoring system. It is designed for health camps and other field settings where there may be no internet, unreliable electricity, and no doctor physically present at every measurement station. A trained nurse, health worker, or other appropriately trained operator should be able to follow a guided touchscreen workflow to register or select a patient, collect measurements, save a patient-associated record, and synchronize it later.
+Immortals is intended to be a compact, portable, rugged, offline multilingual AI health-screening and patient-monitoring system. It combines medical-conversation transcription, local medical-report understanding and vital-sign checks with an on-device LLM that produces patient-linked encounter summaries and cautious AI suggestions for clinician review. Bengali, Hindi and English are the initial target languages. The 20 November roadmap extends the multilingual application and transcription to Indian languages, local languages/dialects and accents, with each language added through recorded acceptance rather than assumed universal coverage (Section 14.8). It is designed for health camps and other field settings where there may be no internet, unreliable electricity, and no doctor physically present at every measurement station. A trained nurse, health worker, or other appropriately trained operator should be able to follow a guided touchscreen workflow to register or select a patient, collect measurements and supporting evidence, review the available AI output, save a patient-associated record, and synchronize it later.
 
 The device is an aid for collecting and presenting measurements. It must not be described as replacing a qualified clinician, diagnosing a disease, or making autonomous clinical decisions. Readings must retain their units, timestamps, source, signal-quality information, and unavailable/invalid state. The system must never fabricate a vital sign when a sensor is disconnected or its signal is unusable.
 
 ### Core design goals
 
 - **Portable and rugged:** a compact enclosure suitable for repeated field use; impact resistance and environmental sealing/IP rating are design targets that require mechanical and ingress-protection testing.
-- **Offline-first:** patient registration/cache, measurement acquisition, local recording, and the operator interface work without internet access.
+- **Offline-first:** patient registration/cache, measurement acquisition, local recording, and the operator interface work without internet access. The expanded transcription, medical-report analysis, vital-sign review and LLM summary/suggestion path must also run locally without cloud inference.
 - **Simple operation:** touch-first UI, patient name/ID search, virtual keyboard, clear measurement states, and explicit recording/synchronization feedback.
 - **Patient-linked data:** each measurement belongs to a stable patient ID and a distinct monitoring session.
 - **Store-and-forward connectivity:** Zigbee transfers records to a nearby gateway; if it is out of range, records remain queued locally and can be sent when the link returns. The field team may also carry the sender back into a place with internet/gateway access, depending on the deployed topology.
 - **Gateway-mediated cloud access:** the sender has no Firebase credentials or direct Firebase connection. Only the receiver/gateway connects to Firebase when it has internet.
 - **Reliable recovery:** retries, durable outboxes, application acknowledgements, duplicate prevention, and preservation of original capture times.
-- **Expandable, multimodal platform:** a patient website/dashboard is available; offline local-language conversation transcription, medical-document/image understanding, and on-device multimodal summarization are part of the expanded target.
+- **Multilingual AI assistance:** offline Bengali/Hindi/English medical-conversation transcripts, local medical-report/image understanding and quality-checked vitals feed an on-device LLM. It produces a source-linked summary and AI suggestions for clinician review; the intended outputs support the selected target language and retain original source evidence. The patient website/dashboard presents records after gateway synchronization.
 
 ## 2. Field-use scenario and operator workflow
 
@@ -96,7 +100,9 @@ The device is an aid for collecting and presenting measurements. It must not be 
 8. If the gateway is reachable, the sender transmits the patient record and available waveform snapshots over Zigbee. Gateway acceptance means the record is durably stored at the gateway; it is distinct from Firebase upload completion.
 9. The gateway independently uploads validated records to Firebase when internet is available. Acknowledgements/status return to the sender over Zigbee where applicable.
 10. If the gateway is unavailable, the sender confirms that the record is saved locally and will synchronize when the gateway returns. The operator can return to the main screen and continue other checks; radio/cloud retries must not block acquisition or the display.
-11. The website reads synchronized patient records and displays patient profiles, measurements, waveforms, history, monitoring status, and—when implemented—conversation transcripts and document/image summaries.
+11. The website reads synchronized patient records and displays patient profiles, measurements, waveforms, history, monitoring status, and—when implemented—conversation transcripts, document/image summaries and AI suggestions with their source references and review state.
+
+**Expanded offline AI workflow (target):** during the same confirmed patient session, the operator records an appropriately consented medical conversation and captures relevant previous reports/prescriptions. Offline ASR produces a timestamped transcript; local OCR/VLM extracts readable report evidence; sensor processing supplies measured vitals and their quality states. The Pi 5 LLM combines the available sources into an encounter summary and cautious AI suggestions in the selected supported language. The operator can inspect the original sources, correct capture/transcription errors and record review status. Missing sources remain explicitly unavailable. This work proceeds independently of acquisition and radio delivery; AI completion is not a prerequisite for saving or sending vitals. Section 14 defines the integrated requirements and acceptance gates.
 
 ## 3. System architecture
 
@@ -371,9 +377,15 @@ As of 12 November 2026, the supplied upgrade plan says patient documents and sub
 
 The public website can create a patient using registrar `57454201`; sender-created IDs use the sender's eight-hex radio suffix. A deleted ID is not reused. The current site has a patient directory/detail interface and a reserved transcripts section. The supplied plan reports that no patient profiles were present at the time of its update; use preview/fictitious records only when clearly labelled as such.
 
+### 7.5 Planned consented patient/doctor access — 20 November 2026
+
+Patient and doctor access must be authenticated, limited to the authorized patient/records and governed by recorded consent or another applicable authorization. Define sharing scope, revocation, retention and audit events across records, transcripts, originals and generated summaries. Do not introduce a mandatory health-worker account or a new worker role merely to operate the device. Operator training remains a field-release requirement.
+
+**Status: Not started / planned.** Patient/doctor authorization, consent scope, revocation and audit need design and acceptance checks. These are documentation requirements; they do not change the temporary website/access posture recorded in Section 7.4 or establish live access-control implementation.
+
 ## 8. Phase 2 — offline speech transcription and speaker differentiation
 
-Phase 2 extends the same patient/session architecture to audio. It is planned, not yet fully accepted as complete.
+Phase 2 extends the same patient/session architecture to audio. It is planned, not yet fully accepted as complete. The dated Whisper-specific items below are earlier candidates; the current standalone tester uses IndicConformer for Hindi/Bengali. Sections 14.1 and 14.8 govern model selection, integrated acceptance and the expanded language roadmap.
 
 - Capture audio from an external microphone on the sender Pi during an active patient session.
 - Buffer audio locally with timestamps; run voice activity detection (VAD) and speaker processing on-device.
@@ -543,7 +555,9 @@ The supplied goal file specifies preserving prior versions and keeping the runna
 
 During a health-camp visit, relevant conversation may occur between the patient, a family member, a nurse, a health worker, a doctor, or another health expert. The system is intended to capture and transcribe that conversation locally in the language actually spoken, including the project's initial target languages: **Bengali, Hindi and English**. It must be designed for offline operation; no cloud speech API should be required for the local capture, transcription, image analysis, or summary-generation path.
 
-The operator may also use the integrated camera to capture previous medical reports, prescriptions, laboratory results, or other patient-provided documents. The goal is to combine these sources with the current visit's measured vitals to create a concise, traceable summary that helps a trained operator and qualified health professional understand the collected information.
+The operator may also use the integrated camera to capture previous medical reports, prescriptions, laboratory results, or other patient-provided documents. **The integrated offline AI workflow combines medical-conversation transcripts, locally extracted medical-report evidence and quality-checked measured vitals through an on-device LLM, producing an encounter summary and AI suggestions for clinician review.** Recognition, document analysis, vital-sign checking and LLM generation run on the local system without an internet connection or cloud inference. Local Bluetooth/Wi-Fi between detachable modules and Pi 5 does not require internet; later gateway/cloud synchronization is a separate operation.
+
+**Implementation boundary — 19 November 2026:** the current standalone speech tester uses IndicConformer INT8 with ONNX Runtime and Sherpa-ONNX for Hindi/Bengali. This does not establish English support, integrated patient-linked transcripts, offline report/VLM analysis, combined LLM processing or multilingual AI suggestions. Those integrated workstreams remain **Not started / planned** until their implementation and acceptance evidence is recorded. Model choice and language coverage must be demonstrated on Pi 5 rather than inferred from a model's name or earlier candidate notes.
 
 ### 14.2 Target multimodal pipeline
 
@@ -576,10 +590,11 @@ flowchart TD
 1. **Audio capture and transcription:** capture audio only for the active patient session and transcribe it on the sender using an offline model. Select a model based on measured Bengali, Hindi and English accuracy, memory use, latency, licensing and sustained operation on Raspberry Pi 5. Existing project notes mention whisper.cpp with Whisper base and Sherpa-ONNX for voice activity detection/speaker embeddings as candidates; these are not proof that the selected stack meets multilingual requirements. Benchmark with natural speech, local accents, background noise, code-switching and multiple speakers.
 2. **Speaker differentiation:** use session-scoped labels such as `Speaker 1` and `Speaker 2` unless identity has been confirmed. Do not automatically infer that a speaker is the patient or a doctor. Mark overlapping, unclear or low-confidence speech as uncertain.
 3. **Camera and prior records:** capture a document image only with the operator's action and appropriate permission. Keep original images, capture time, patient ID and session ID. A VLM may describe the page and extract visible text, but must distinguish visible evidence from interpretation and flag blur, glare, cropping, low confidence or unreadable text.
-4. **Vision-language model (VLM):** process captured report images locally where practical. Its output should describe what is visibly present and provide extracted text/fields with confidence or uncertainty markers when supported. It must not convert a visual impression into a confirmed diagnosis.
-5. **Offline Qwen model:** pass the available transcript, VLM-produced description/extracted text, current measured vitals, units, timestamps, signal-quality states, and relevant patient context to a locally runnable Qwen model. The exact Qwen model/quantization is an open engineering choice until tested for RAM, CPU, thermal performance, response time and output quality on the actual Pi 5.
-6. **Generated summary:** produce a short structured result with (a) reported concerns and history, (b) what the captured documents visibly state, (c) the current measured vitals and their quality, (d) missing/contradictory/uncertain information, and (e) cautious general suggestions for follow-up or clinician review. Every statement should be traceable to a transcript segment, image/document extraction or measured value where possible.
-7. **Local persistence and sync:** save the transcript, image reference/original image, VLM output, summary, model identifiers, capture timestamps, patient ID and monitoring-session ID. Maintain a durable outbox and retry/acknowledgement handling. The receiver/gateway remains the only Firebase client under the current architecture.
+4. **Vision-language model (VLM):** process captured medical-report images locally on Pi 5, using local OCR where appropriate. Its output should describe what is visibly present and provide extracted text/fields with confidence or uncertainty markers when supported. Unreadable or unsupported content remains explicitly unavailable; a cloud service must not become a dependency of this offline workflow. The model must not convert a visual impression into a confirmed diagnosis.
+5. **Vital-sign checking:** acquire measurements through the sensor-processing path and check units, original capture times, freshness, missing inputs and signal-quality states before presenting them to the LLM. Keep optical heart rate separate from ECG-derived/candidate rate and retain the master measurement labels. Any automated range/escalation rules require defined, clinically reviewed thresholds and validation; the LLM must not invent, replace or silently repair sensor values. Its contextual review may identify missing or contradictory evidence for human review without declaring a diagnosis.
+6. **Offline LLM and Qwen model:** pass the available medical-conversation transcript, medical-report extraction/VLM description, measured vitals and relevant patient context to a locally runnable large language model. Qwen remains the planned model family. No cloud LLM is required for summary or AI-suggestion generation. The exact Qwen model/quantization is an open engineering choice until tested for RAM, CPU, thermal performance, response time and output quality on the actual Pi 5.
+7. **Generated summary and AI suggestions:** produce a short structured result with (a) reported concerns and history, (b) what the captured medical reports visibly state, (c) the current measured vitals and their quality, (d) missing/contradictory/uncertain information, and (e) cautious general AI suggestions for follow-up or clinician review. Every statement should be traceable to a transcript segment, image/document extraction or measured value where possible. Target Bengali, Hindi and English for the operator-selected output language; validate wording and preservation of medical meaning for each language. Retain the original transcript/report text alongside any translated presentation and clearly label generated or translated content.
+8. **Local persistence and sync:** save the transcript, image reference/original image, VLM output, summary, AI suggestions, source references, output language, review state, model identifiers, capture timestamps, patient ID and monitoring-session ID. Maintain a durable outbox and retry/acknowledgement handling. The receiver/gateway remains the only Firebase client under the current architecture.
 
 ### 14.4 Safety, privacy and reliability requirements
 
@@ -598,7 +613,7 @@ The patient/session record should be able to reference:
 
 - `transcripts/{transcript_id}`: transcript segments, language, session-scoped speaker labels, capture start/end times, transcription model/version and quality/uncertainty markers.
 - `documents/{document_id}` or an equivalent approved storage record: image/storage reference, capture time, document type if known, extraction text, VLM description, confidence/legibility status and model/version.
-- `summaries/{summary_id}` or an equivalent approved record: summary text, general suggestions, source transcript/document/reading references, generation time, Qwen model/version, uncertainty flags and review status.
+- `summaries/{summary_id}` or an equivalent approved record: summary text, general AI suggestions, output language, source transcript/document/reading references, generation time, Qwen model/version, uncertainty flags and review status. Preserve original source language/text separately from any translated or generated presentation.
 
 These are proposed logical records, not a claim that the current Firestore schema or website already implements them. The final schema must decide whether image binaries live in Firebase Storage or another approved object store; Firestore should hold metadata and references rather than unbounded image blobs. Access rules must cover transcripts, image references, summaries and originals consistently with patient records. The website's existing Transcripts option can be extended; document/image review and summaries require new UI work.
 
@@ -624,6 +639,9 @@ Suggested milestone sequence:
 - [ ] Camera captures are associated with the correct patient/session and original images are retained without silent replacement.
 - [ ] The VLM distinguishes extracted visible content from interpretation and flags unreadable/uncertain documents.
 - [ ] The offline Qwen model runs on the target Pi 5 with measured RAM, CPU, latency and thermal behavior.
+- [ ] The integrated transcript → medical-report evidence → quality-checked vitals → local LLM summary and AI-suggestions workflow runs with external internet disabled; local module links and later gateway synchronization are tested separately.
+- [ ] Bengali, Hindi and English summaries/suggestions are checked for preservation of source meaning, language labels, uncertainty and review wording; original source text remains available.
+- [ ] Vital-sign checks preserve units, capture time, missing/poor-quality states and separate optical/ECG rates; any range/escalation rules have recorded clinical review and reference validation.
 - [ ] Generated summaries cite or reference their transcript/document/vital sources and retain uncertainty/missing-data information.
 - [ ] The model does not fabricate measurements, report values, speech, identities or diagnoses in the defined test set.
 - [ ] Transcripts, document metadata, VLM results and summaries persist locally and recover after restart.
@@ -631,6 +649,12 @@ Suggested milestone sequence:
 - [ ] A tested transport plan exists for image files; large images do not block vital-sign transport.
 - [ ] The website presents patient-linked transcripts and summaries with capture times, source references and stale/pending/error states.
 - [ ] Clinical, privacy, security and field-use limitations are reviewed before deployment with real patients.
+
+### 14.8 Nationwide multilingual application and transcription — 20 November 2026
+
+The owner targets a multilingual application and offline transcription across India, including Indian languages, local languages/dialects and accents. Hindi/Bengali have current standalone speech-test implementation and dated evidence; English, the integrated patient workflow and the wider language/application rollout remain **Not started / planned** against their full acceptance. A successful standalone language test does not establish end-to-end support or medical accuracy for every accent.
+
+Add language packs and localized application text in stages. Keep language/script labels, original transcript text, timestamps, speaker uncertainty, selected UI language and model/version evidence. Provide an explicit unsupported-language state and a reviewed fallback. A language must not be advertised as supported solely because a model lists it. Validate medical terms, names, numerals, negation, code-switching, local accents, noise and multiple speakers with representative users. Verify offline loading, fonts/input, patient identity, storage, gateway/website presentation and bounded performance during sensor/radio work. English remains an initial integrated target; no requirement to deliver every Indian language is added to the 15 December prototype. Generated or translated summaries require their own meaning-preservation checks under Section 14.7.
 
 ## 15. Open decisions
 
@@ -642,8 +666,51 @@ Suggested milestone sequence:
 6. Target IP rating and test method; enclosure materials, seals, ports, strap/handle and cleaning requirements.
 7. Required record fields, waveform sampling/downsampling policy, cloud update frequency, retention and queue-size limits.
 8. Final patient-data access policy and authentication/authorization model before real health data is used.
-9. Supported languages and measured accuracy targets for offline speech (the project currently names Bengali, Hindi and English as desired languages in project discussion; exact model selection/performance remains to be validated on Pi 5).
+9. Per-language rollout, local languages/dialects and accent coverage, localized application text, offline model choices and measured medical-speech accuracy targets under Section 14.8. Hindi/Bengali standalone evidence must remain separate from integrated acceptance; English and nationwide expansion remain open.
 10. Whether weight/height/BP/GPS/camera are part of the first field release or staged after the current documented sensor baseline.
+11. Thermal respiratory-rate feasibility: sensor/placement, safe hygienic fixture, signal processing, test references and acceptance thresholds before deciding whether to include it in the current product (Section 16.2).
+12. B Immortals 2.0 blood-glucose measurement source, interface and validation; this is outside the current product (Section 16.3).
+13. Original project's publication/presentation/disclosure dates and any earlier patent filing, ownership or inventorship records; presently unknown (Section 16.4).
+
+## 16. Selective adoption of the 2025 project report — 20 November 2026
+
+### 16.1 Origin and inherited-versus-upgraded scope
+
+The [original progress report](<../../archive/references/legacy-project-report-2025/Healthcare Progress Report 1.pdf>) is dated **13 February 2025**, file **DSIR/PRISM/336/2023**, under DSIR's PRISM scheme. Its cover identifies **Dr. Ayan Chakraborty**, then Associate Professor at Techno International New Town, Kolkata, as innovator. The owner describes taking over the unfinished project and restructuring/upgrading its architecture. These statements record project provenance; they do not decide legal inventorship or ownership.
+
+| Inherited report idea / evidence | Current treatment |
+|---|---|
+| Portable multiparameter device, patient records and remote doctor access (pp. 3–8) | Retain portable screening as background; planned consented patient/doctor access follows Section 7.5. Patient/session identity and outage recovery follow the current master. |
+| Raspberry Pi/Arduino-era sensing and proposed Zigbee/database integration | Preserve as history. Current design has offline Pi 5 processing, separate gateway-only Firebase uploads, durable patient/event records and independent workers. The report explicitly lists Zigbee/database work as pending; its ECG plot is not proof of a usable body-connected signal. |
+| Respiratory belt (p. 8) and blood glucose (pp. 4, 8) | Do not adopt the belt method. Investigate conditional thermal respiration for this product; reserve glucose for B Immortals 2.0. |
+| Disaster settings and community training (pp. 11–12) | May inform field scenarios: interrupted power/radio/internet, portability and recovery. Train operators before dispatch; training is not an invention feature and need not appear in the patent-search brief. |
+| Historical battery, charger and equipment inventory (pp. 10–11) | Use as identification leads only, under Section 16.5. No current BOM quantities/specifications change without inspection. |
+
+The current detachable Pi Zero/ESP32 arrangement, offline speech/report/LLM pipeline, explicit evidence links, quality labels and two-stage gateway/cloud recovery must be assessed against their current implementation status. Generic multilingual interfaces, portable sensors and known models are not themselves established novel features. The new [20 November India patent-search brief](IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx) records the comparison and complete source references. The [19 November brief](IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.docx) and its PDF remain preserved.
+
+### 16.2 Optional thermal respiratory-rate research for the current product
+
+**Status: Not started / planned; inclusion conditional on research and validation.** Investigate a thermistor or suitable temperature sensor near the nose/mouth to detect the temperature cycle between inspired and expired air. The intended signal is airflow-related warming/cooling, not an assumption that exhalation is always warmer under every ambient condition. Specify the sensing element, mounting geometry, sampling rate, thermal response, reference/baseline handling, cycle detection, quality checks and missing-signal behavior. This respiratory temperature channel is separate from MLX90614 surface-temperature screening and must not be reported as body temperature or a direct airflow-volume measurement.
+
+Research must cover nasal/oral breathing, irregular breaths, speech, motion, masks, airflow/ambient temperature, sensor drift, condensation and blocked/displaced sensors. Compare respiratory rate (breaths/min) and invalid states against an appropriate timed/reference method; agree accuracy, latency, usable-range and quality thresholds before claiming acceptance. Establish a safe, cleanable or replaceable fixture and electrical design before participant testing. Preserve patient/session/event identity, capture time, window duration, method, units, waveform gaps, nulls and quality labels. Acquisition/research must not block the existing sensors, interface or transport.
+
+If feasibility or acceptance fails, omit the feature and document the result. It is optional for the current version and does not become a required 15 December deliverable. No old-belt implementation, automatic integration or new procurement is authorized by this planning entry.
+
+### 16.3 Blood glucose belongs to B Immortals 2.0
+
+**Status: Not started / planned; next-product roadmap only.** Reserve blood-glucose capture for **B Immortals 2.0**, the upgraded next product. It is excluded from the current product and 15 December proof of concept. Later work must select a suitable glucose measurement method/device and supported interface, keep source/method, units, specimen/test context and original capture time, preserve unavailable/quality states and obtain reference validation. Do not infer glucose from the current optical sensors or import the old report's measurement claims as completed evidence.
+
+### 16.4 Publication, patent history and search limits
+
+The owner does not know whether the February 2025 report/device was publicly published, presented, demonstrated or shared without confidentiality. Earlier patent filing history is also unknown. Preserve this uncertainty and ask the project originator/institution for dated disclosure, confidentiality and filing records before legal novelty/priority conclusions. The 2025 report date alone is not a public-disclosure date. No grace period, clearance, legal inventorship or ownership conclusion is assumed.
+
+The 20 November brief carries forward the five 19 November screened patent references and adds thermal-respiration search leads and the original report's literature list. It does not claim a fresh comprehensive patent search. The recorded Indian public-search access was CAPTCHA-limited; official full specifications, Indian families, claim comparisons, legal status and non-patent full texts remain research work. In particular, Portable Health Clinic (MEDINFO 2019, DOI **10.3233/SHTI190296**) is a relevant literature lead, not an independently verified claim comparison.
+
+### 16.5 Historical equipment leads and preservation
+
+The 2025 inventory lists an **Orange 14.8 V 5200 mAh battery** and **iMAX B6 AC charger**, alongside earlier boards, sensors and load cells (pp. 10–11). This is useful for identifying equipment, but does not confirm the present orange pack, charger authenticity/condition, stock quantities, chemistry, cell count or safe charge configuration. The unconfirmed 3S/4S planning choices and label-dependent charging decisions in Section 3.4 remain in force. Inspect actual labels, connectors, condition and electrical requirements before reuse; do not order duplicates solely from the historical list. Current BOMs are unchanged by this review.
+
+The original report bytes are archived with their SHA-256 in the [20 November move record](../development/organization/2026-11-20-legacy-report-move.json). Existing releases, standalone website, master appendices and previous patent artifacts are preserved. Repository changes here are limited to documents, navigation, source archiving and the append-only development log.
 
 ---
 

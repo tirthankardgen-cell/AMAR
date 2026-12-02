@@ -2,6 +2,12 @@
 .work/
 archive/*
 !archive/README.md
+!archive/references/
+archive/references/*
+!archive/references/legacy-project-report-2025/
+archive/references/legacy-project-report-2025/*
+!archive/references/legacy-project-report-2025/README.md
+!archive/references/legacy-project-report-2025/Healthcare Progress Report 1.pdf
 artifacts/*
 !artifacts/README.md
 !artifacts/validation/
@@ -11,6 +17,9 @@ artifacts/validation/*
 output/
 outputs/
 .playwright-cli/
+
+# Excel owner files for open BOM and inventory workbooks.
+/docs/hardware/bom/~$*.xlsx
 
 # Platform-specific dependencies, build products, and local tool state.
 **/node_modules/

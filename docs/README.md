@@ -10,6 +10,8 @@ below. The independent website and preserved releases retain their own boundarie
 |---|---|
 | [Master project plan](planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md) | Current main plan, dated owner updates, requirements and acceptance criteria |
 | [Implementation status](planning/IMPLEMENTATION_STATUS.md) | Current workstream mapping and dated evidence boundaries |
+| [Principal patent-search note](planning/IMMORTALS_PATENT_SEARCH_NOTE_FOR_PRINCIPAL_2026-11-20.docx) | Focused handoff with three sections: expanded abstract/search keywords, technology basis and proposed innovation; 20 November 2026 |
+| [Current India patent-search brief](planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx) | 20 November revision: original-project comparison, conditional thermal respiration, nationwide language roadmap and complete sources; glucose reserved for B Immortals 2.0 |
 | [BOM and purchase documents](hardware/bom/README.md) | Latest print checklist, editable purchase workbook, and historical costing |
 | [Prototype architecture](hardware/PROTOTYPE_ARCHITECTURE_2026-11-16.md) | Hardware allocation, power assumptions and unresolved choices |
 | [Original wiring guide](hardware/Raspberry_Pi_5_Sensor_Wiring_Guide.docx) | Unmodified original wiring reference |
@@ -23,6 +25,9 @@ below. The independent website and preserved releases retain their own boundarie
 
 | Document | Role |
 |---|---|
+| [19 November patent-search brief](planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.docx) and [PDF](planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.pdf) | Preserved preceding patent-search artifacts |
+| [Original 2025 progress report](<../archive/references/legacy-project-report-2025/Healthcare Progress Report 1.pdf>) | Unmodified historical source dated 13 February 2025; disclosure status unknown |
+| [20 November source move record](development/organization/2026-11-20-legacy-report-move.json) | Original/archive paths, report SHA-256 and recovery reference |
 | [Original requirements](planning/GOAL_REQUIREMENTS.md) | Dated source requirements; later master/owner updates take precedence |
 | [Two-phase implementation notes](planning/PROJECT_UPGRADE_PLAN.md) | Detailed implementation history, not the expanded current master |
 | [13 November organization](development/ORGANIZATION_REPORT.md) | Original dated organization/validation report |

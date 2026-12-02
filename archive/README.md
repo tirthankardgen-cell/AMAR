@@ -1,7 +1,7 @@
 # Historical project material
 
 This local archive preserves previous work. This navigation index is tracked;
-archived contents are excluded by the root `.gitignore`. Active components remain
+archived contents are excluded by the root `.gitignore`, except the explicitly allowlisted original 2025 project report and its source index. Active components remain
 at the project root; the
 [master project plan](../docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
 is in the shared documentation hub.
@@ -14,6 +14,7 @@ is in the shared documentation hub.
 | `source-snapshots/close-button-before/` | Sender UI sources before the Close control update |
 | `source-snapshots/whisper-before-indic/` | Speech tester sources before the IndicConformer update |
 | `references/` | Downloaded Indic/romanization/Whisper reference code |
+| [Original project report, 2025](<references/legacy-project-report-2025/Healthcare Progress Report 1.pdf>) | Preserved report from the unfinished original project; see [source index](references/legacy-project-report-2025/README.md) and [20 November move record](../docs/development/organization/2026-11-20-legacy-report-move.json) |
 | `generated/` | Preserved bytecode from the old work and component folders |
 | `organization/2026-11-13/` | File inventory, bounded move script, manifest, original document backups |
 

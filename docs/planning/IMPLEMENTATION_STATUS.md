@@ -24,6 +24,25 @@ state. Local checks for the organization are recorded separately in the
 | Stage F: documents, offline VLM and Qwen summaries | Master Section 14 | Not started / planned | Camera workflow, original image retention, local model benchmarks, source-linked summaries, durable records, image transport and patient review UI |
 | Field release acceptance | Master Sections 13 and 14.7 | Implemented but not fully verified | Full offline camp simulation and the combined hardware/software/data/field checks across the agreed scope |
 
+## Owner-approved scope additions — 20 November 2026
+
+These rows update planning scope, not live implementation/deployment acceptance.
+See master Sections 7.5, 14.8 and 16 and the
+[new patent-search brief](IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx).
+
+| Workstream | Status | Acceptance / next decision |
+|---|---|---|
+| Consented patient/doctor access | Not started / planned | Design patient/doctor authorization, consent scope, revocation and audit; no mandatory health-worker role or live policy change |
+| Nationwide multilingual application and transcription | Not started / planned against expanded integrated scope | Hindi/Bengali standalone testing retains dated component evidence. English, localized patient UI, integration and Indian/local-language/dialect/accent coverage need per-language offline benchmarks and acceptance |
+| Optional thermal respiratory-rate sensing, current product | Not started / planned | Research a thermistor/temperature sensor near nose/mouth; compare breathing cycles and invalid states with an appropriate reference. Include only if feasibility/validation succeed; no belt commitment or mandatory December gate |
+| Blood glucose, B Immortals 2.0 only | Not started / planned | Next-product device/method/interface and reference validation; excluded from current product and 15 December prototype |
+| Original-project disclosure/filing history | Not started / planned | Public disclosure and earlier filings unknown; obtain dated records before legal conclusions |
+
+Historical inventory is an identification lead, not current stock or battery
+verification. Train operators before dispatch under existing field acceptance;
+training is not a patent novelty feature. No code, Pi, cloud, clinical or field
+acceptance is established by this document adoption.
+
 ## Decisions and implementation differences
 
 - **15 December prototype milestone, owner clarification on 16 November 2026:**
@@ -45,7 +64,7 @@ state. Local checks for the organization are recorded separately in the
   **Done and verified**, 16 November, with
   [evidence](../../artifacts/validation/PURCHASE_BOM_2026-11-16.md).
 
-- **Speech languages and model:** the master targets Bengali, Hindi and English.
+- **Speech languages and model:** Bengali, Hindi and English remain initial integrated targets. The 20 November roadmap also covers a multilingual app and staged Indian/local-language/dialect/accent expansion (master Section 14.8).
   Its expanded sections require model selection by actual Pi benchmarks. The
   standalone tester currently uses IndicConformer INT8 and Sherpa-ONNX for Hindi
   and Bengali, with native/Roman display. It is local testing evidence, not an

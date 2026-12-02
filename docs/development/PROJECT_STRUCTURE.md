@@ -82,7 +82,7 @@ components; future integration follows the [master/status mapping](../planning/I
 
 Private local material and generated evidence are excluded by the root
 `.gitignore`, except the archive/evidence indexes and the two explicitly tracked
-16 November BOM validation summaries. `Website/.gitignore` continues to govern its separate repository.
+16 November BOM validation summaries and the narrowly allowlisted original 2025 project report/source index under `archive/references/legacy-project-report-2025`. The [20 November move record](organization/2026-11-20-legacy-report-move.json) records that source move. `Website/.gitignore` continues to govern its separate repository.
 Keep runtime patient databases/results and gateway credentials on their intended
 devices and outside source synchronization.
 
