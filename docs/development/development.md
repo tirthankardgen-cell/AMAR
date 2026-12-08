@@ -844,3 +844,453 @@ entries and append corrections. Never include secrets or patient information.
 - **Recovery** Revert this publication commit if needed. The preceding
   remote main is `0ed9848be56448d9553bf5f4fae72ff333cc3305`.
   Append corrections to the development log.
+
+
+## 2026-12-03 — ECG ADC input mapping on Sender v2
+
+- **Date and time** 2026-12-03 15:05:24 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `Sender_v2/main.py`, `Sender_v2/source-sha256.json`,
+  this log and the corresponding two source files under
+  `/home/pi/Desktop/Immortals_Monitor_v2/`.
+- **Change and reason** Map AD8232 OUTPUT, LO+ and LO− to ADS1115 A0, A1
+  and A2 for the owner's revised wiring. Previously the ECG worker read A0
+  only. Either high lead-off output clears ECG voltage, rate and trace until
+  both lead-off outputs return low. Optical heart rate remains independent.
+- **Decision** Use single-shot ADS1115 conversions to obtain a fresh result
+  after each channel switch. Check both active-high lead outputs every 100 ms
+  using the midpoint of the 3.3 V logic swing. Keep the existing nominal 125 Hz
+  waveform loop and clear the ECG trace and values under the same lock.
+- **Validation** On 2026-12-03, Windows
+  `tools/project/run_checks.ps1 -Only workspace,patient`
+  passed workspace navigation and 15 patient-flow tests. The Pi sender venv ran
+  the mocked ADC probe against both staged source and the installed entry point.
+  It passed A0 sampling, each lead-off combination, clearing the ECG trace and
+  payload, sampling recovery, conversion timeout and out-of-range rejection.
+  SFTP readback verified all 14 manifest hashes and the local/Pi main.py match.
+  Captured evidence is in
+  `.work/cache/immortals-ecg-checks-2026-12-03.json`,
+  `.work/cache/immortals-ecg-pi-probe-2026-12-03.txt` and
+  `.work/cache/immortals-ecg-deploy-2026-12-03.txt`.
+- **Known gaps** Implemented but not fully verified. The owner reports isolated
+  power with the I²C isolator still missing. The complete isolation barrier,
+  real ADC timing and lead detection remain unverified under master Sections
+  3.4, 5.4 and 9. Keep electrodes disconnected from people. The probe used a
+  simulated bus and the deployment did not launch the monitor.
+- **Recovery** The Pi's prior main.py and manifest are in
+  `/home/pi/.local/share/immortals-backups/sender-ecg-inputs-20261203-150455/`.
+  Restore the pair together if needed and revert the corresponding laptop
+  source and manifest. Record any subsequent deployment in this log.
+
+
+## 2026-12-03 — Sender v2 ECG filtering and rate qualification
+
+- **Date and time** 2026-12-03 19:01:16 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `Sender_v2/main.py`, `Sender_v2/tests/test_ecg_processing.py`,
+  and this log.
+- **Change and reason** Qualify ECG movement on the uniformly resampled waveform
+  after the 50 Hz notch. Previously the worker and estimator treated strong
+  unclipped pickup as excessive movement even when filtering recovered readable
+  beats. Calculate QRS energy concentration over the same interior window used
+  to detect beats.
+- **Decision** Preserve raw clipping and flat-input checks, lead-off clearing,
+  gap handling, ECG/optical rate separation and existing quality thresholds.
+  Exclude existing filter edge margins from the QRS energy ratio because
+  the detector already excludes peaks in those margins.
+- **Validation** On 2026-12-03, `tools/project/run_checks.ps1 -Only workspace,patient`
+  passed on Windows with 18 tests. New tests exercise simulated 75 BPM with
+  49.8–50.2 Hz pickup, hum-only input, clipping, baseline movement and the mocked
+  worker's lead-off clearing. The report is
+  `.work/cache/immortals-ecg-filter-checks-2026-12-03.json`.
+- **Failed check and resolution** The first regression run recovered 75 BPM
+  with exact 50 Hz pickup but withheld the rate at 49.8 and 50.2 Hz. Tracing
+  QRS energy showed filter transients at the outer margins lowered the
+  concentration ratio. The interior-window correction passed the full rerun.
+- **Known gaps** Implemented but not fully verified. This entry covers local
+  software tests. The deployed manifest still describes the prior Pi source.
+  The user reports verified power isolation. Signal isolation and real ECG
+  acquisition require hardware verification under master Sections 3.4 and 9.
+- **Recovery** Restore the prior laptop source from
+  `.work/backups/sender-ecg-hum-20261203-185916/main.py` and remove the
+  regression file if reverting this change. The backup preserves the deployed
+  ADC mapping.
+
+
+## 2026-12-03 — Deploy Sender v2 ECG filtering update to the Pi
+
+- **Date and time** 2026-12-03 19:03:24 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `Sender_v2/source-sha256.json` and this log. Synced
+  `main.py`, `tests/test_ecg_processing.py` and `source-sha256.json`
+  under the sender's `/home/pi/Desktop/Immortals_Monitor_v2/`.
+- **Change and reason** Copied the locally validated hum and QRS qualification
+  fix to the sender Pi at the owner's request. The monitor picks up the new
+  source the next time it starts.
+- **Decision** Verify the deployment by source readback and separate tests with
+  simulated ADC inputs in the Pi venv. The test import uses hardware stubs and
+  the test worker uses a simulated clock and channel reads.
+- **Validation** SSH/SFTP verified all 15 manifest source hashes and the laptop
+  and Pi manifest maps match. The Pi venv passed all three
+  `test_ecg_processing.py` simulated-input tests. The deployment evidence is
+  `.work/cache/immortals-ecg-filter-deploy-2026-12-03.txt`.
+- **Known gaps** Implemented but not fully verified. Actual ECG acquisition,
+  the full electrical isolation barrier and clinical measurements require
+  separate verification under master Sections 3.4 and 9.
+- **Recovery** The prior Pi source and manifest are in
+  `/home/pi/.local/share/immortals-backups/sender-ecg-filter-20261203-190305/`.
+  Restore the pair together and remove the added Pi regression file if
+  rolling back this deployment. Record any subsequent deployment in this log.
+
+
+## 2026-12-03 — Activate Sender v2 ECG update and check open leads off-body
+
+- **Date and time** 2026-12-03 19:06:42 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** This log. Restarted the Sender v2 desktop process on the
+  sender Pi to activate the previously deployed source.
+- **Change and reason** The old monitor process predated the verified filter
+  deployment. The owner confirmed all electrodes were off people. Sent
+  SIGTERM to PID 4764, waited for exit, and relaunched the desktop app with
+  its normal arguments and display session as PID 5364.
+- **Decision** Verify startup with fresh snapshots and check the installed
+  ADS1115 lead states using passive register readback, leaving acquisition
+  under the normal worker.
+- **Validation** SSH verified `main.py` hash prefix `453fa1487547` and two
+  fresh open-lead snapshots without ECG values immediately after launch.
+  Seven seconds of passive readback observed A1 near 3.30 V and A2 from
+  near 0 V to 3.30 V. Later snapshots alternated lead-off labels and one
+  collecting state while the pads were off. A2 readings include repeated
+  reads of the same conversion. Evidence is in
+  `.work/cache/immortals-ecg-off-body-restart-2026-12-03.txt` and
+  `.work/cache/immortals-ecg-updated-open-leads-2026-12-03.txt`.
+- **Known gaps** The cable-unplugged comparison, known-signal bench
+  test and full barrier verification remain open. Open-lead checks establish
+  neither live ECG accuracy nor electrical safety for patients.
+- **Recovery** Use the Sender v2 desktop launcher to start the monitor
+  again if needed. Source rollback is recorded in the preceding deployment
+  entry.
+
+
+## 2026-12-03 — Check ADS1115 after the off-body cable change
+
+- **Date and time** 2026-12-03 19:08:20 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** This log.
+- **Check and reason** The owner reported unplugging the electrode cable
+  and returning the Pi to service with pads off people. Attempted to compare
+  the ADS1115 lead signals with the earlier off-body readback.
+- **Decision** Read the existing ADS1115 conversion and config registers at
+  address 0x48 and compare with fresh monitor status. Keep the normal monitor
+  as the sole owner of conversion requests.
+- **Validation and failed check** The first read failed with I/O error 121.
+  Retried for 10 seconds while counting errors. All 284 ADC readbacks failed
+  and all 11 fresh snapshots reported the ADC I/O error. The other I²C sensor
+  workers continued to report current states. No qualified ECG rate was
+  produced. Evidence is `.work/cache/immortals-ecg-cable-unplugged-2026-12-03.txt`
+  and `.work/cache/immortals-ecg-cable-unplugged-retry-2026-12-03.txt`.
+- **Known gaps** Verify which physical connector was removed and whether the
+  ADS1115 power and data path remained present. The ADC fault prevents
+  comparison of both lead states. Full isolation and real-signal verification
+  are still pending.
+- **Recovery** Verify the intended off-body cable and ADC power setup before
+  repeating the readback. The deployment rollback remains documented above.
+
+
+## 2026-12-03 — Restore ADS1115 communication for the off-body comparison
+
+- **Date and time** 2026-12-03 19:09:42 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** This log.
+- **Check and reason** The owner reported turning off the ECG subsystem's
+  power during the previous cable check and then restoring it. Rechecked the
+  powered off-body baseline before requesting reconnection of the electrode plug.
+- **Decision** Use passive readback at 0x48 and fresh monitor snapshots for
+  comparison with the previous I²C failures and intermittent lead-off values.
+- **Validation** A1 and A2 read 3.294–3.295 V over nine seconds. There were no
+  I²C errors and all 10 fresh snapshots reported both leads off. The A2 total
+  of 428 register readbacks can include multiple reads of one conversion.
+  Evidence is `.work/cache/immortals-ecg-power-restored-2026-12-03.txt`.
+- **Known gaps** The owner has yet to confirm the electrode plug is back in
+  place for a powered, off-body retest. This baseline does not verify real
+  ECG accuracy or the signal isolation barrier.
+- **Recovery** Use this powered open-lead baseline when comparing cable
+  configurations. Source rollback remains documented in the deployment entry.
+
+
+## 2026-12-03 — Compare the ECG lead-off inputs with the electrode cable attached
+
+- **Date and time** 2026-12-03 19:12:27 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** This log.
+- **Check and reason** The owner reconnected the electrode cable for an
+  off-body test. Compared lead-off ADC readings to the preceding stable
+  powered baseline with the cable removed.
+- **Decision** Read the existing ADS1115 conversions without changing their
+  configuration and check the running monitor's fresh status.
+- **Validation** Twelve seconds of Pi readback produced no I²C errors. Both
+  lead-off inputs crossed the 1.65 V threshold. A2 had 187 low and 350 high
+  readbacks, which can include repeated reads of a conversion. The preceding
+  unplugged baseline stayed near 3.295 V on both inputs. The connected cable
+  produced two short collecting states and no qualified ECG rate. Evidence
+  is `.work/cache/immortals-ecg-cable-reconnected-2026-12-03.txt`.
+- **Known gaps** The comparison narrows the intermittent signal to the
+  conditions present with the cable connected. The cable, connector, pads
+  and pickup remain possible contributors. Check with a known-good cable or
+  continuity measurement. Full signal isolation and known-signal ECG
+  verification remain open.
+- **Recovery** Repeat the powered off-body baseline with the electrode
+  cable removed to reproduce the comparison. Source rollback remains
+  documented in the deployment entry.
+
+
+## 2026-12-08 — Review the December prototype and update the inventory
+
+- **Date and time** 2026-12-08 00:31:19 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `docs/hardware/PROTOTYPE_REVIEW_2026-12-08.md`,
+  `docs/hardware/README.md`, `docs/planning/IMPLEMENTATION_STATUS.md`,
+  `docs/hardware/bom/Inventory.md`, `docs/hardware/bom/Inventory.xlsx`,
+  and this log.
+- **What changed and why** Reviewed the master workstreams, current code and
+  dated checks against the 4 December circuit design. Recorded module wiring,
+  safety and cutover findings, including the conflicting ADS1115 A0 use,
+  physical UART3 TX pin, dock-sense voltage and automatic recording
+  dependencies. Added the Arduino Nano and EL817GAS10 to both inventory
+  formats as requested.
+- **Decision** Used the 4 December guides as intended wiring and the source
+  and dated Pi readings as implementation evidence. Kept the Nano count and
+  exact board variant pending. Used the circuit guide's recorded quantity of
+  one for the EL817GAS10. Restored the inventory table's filter and calculated
+  column metadata from the previously published workbook while preserving the
+  local stock and price inputs and extending its existing formats to the new rows.
+- **Validation** On 8 December, the Windows project runner passed workspace
+  navigation, 22 receiver tests, 18 patient/ECG tests, 21 model-free speech
+  tests and website lint, types, 13 tests and the production build. The
+  legacy Sender suite was skipped on Windows. `npm run test:rules` passed
+  nine tests on the local demo Firestore emulator. Synthetic probes reproduced
+  the UART example's accepted reserved bit and duplicate counter behavior,
+  the current missing-sensor recording gate and rejection of a new gateway
+  sensor group. Readback matched the v2 runtime files and speech source
+  against their local manifests. The v2 manifests retain the removed
+  duplicate `project.md` references from their dated snapshots.
+  `python -B tools/project/check_workspace.py` passed with six components,
+  29 documents and 197 local links. `git diff --check` passed.
+- **Workbook validation** Inspected the rendered summary and new rows. Excel
+  16.0 opened a read-only copy, filtered 27 Rana lines, recalculated a rate and
+  a direct amount, and propagated the two formulas to a test row. Discarded
+  the test edits. Verified the installed package with 47 entries, 74 recorded
+  units including packs, INR 6,075 in 27 Rana lines and INR 14,471 in total.
+  Saved SHA-256 is
+  `4C9A5FC750D86FFC6D58E8BB8996535CBFA6278E12D472B27DC9DB9653629F4D`.
+  Local runner evidence is `.work/cache/prototype-review-checks-2026-12-08.json`.
+- **Failed checks and resolution** The first spreadsheet import presented an
+  empty table-body view and its export dropped native view metadata. Used the
+  authored cells with the existing worksheet package. Excel rejected the first
+  staged package because the original contained empty formatted rows at 56
+  and 57. Replaced those rows in place, validated row order, compared column
+  dimension attributes and reran the native Excel and saved-package checks.
+- **Known gaps** Physical wiring and part markings, ECG isolation, BP
+  power-loss venting and the integrated bench demonstration remain open.
+  The review generated local evidence and used the earlier Pi/cloud records.
+- **Recovery** Pre-review files are in
+  `.work/backups/inventory-prototype-review-2026-12-08`. Restore the affected
+  inventory and index files from there and remove the dated review if
+  rolling back. Append any correction to this log.
+
+## 2026-12-08 — Prepare the Module 3 scale circuit and ESP32 firmware
+
+- **Date and time** 2026-12-08 12:45:44 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `Module3_Scale/README.md`, `Module3_Scale/tests/BENCH.md`,
+  `Module3_Scale/firmware/ImmortalsScale/ImmortalsScale.ino`, `ScaleSensors.cpp`
+  and `ScaleSensors.h` in that sketch directory,
+  `docs/hardware/MODULE3_SCALE_WIRING.md`, `docs/hardware/README.md`,
+  `docs/Immortals_Agent_Spec.md`, `docs/Immortals_Wiring_Guide.md`,
+  `docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md`,
+  `docs/planning/IMPLEMENTATION_STATUS.md`,
+  `docs/development/PROJECT_STRUCTURE.md`, and this log.
+- **What changed and why** Recorded the owner's current numbering, with
+  the Pi 5 as Module 1, the Pi tab as Module 2 and the ESP32 scale as
+  Module 3. Added the scale pin map, the four-half-bridge wiring, the USB
+  bring-up and a two-contact power-path design with continuous operation
+  through docking. Replaced the draft sketch as the active scale firmware
+  and linked the new build from the earlier December Markdown drafts.
+- **Decision** Kept the draft HX711/ToF signal pins and the existing BLE
+  raw notification. Added a versioned calibrated notification with status
+  and per-sensor boot-relative sample times. Independent HX711 and ToF
+  workers keep their latest samples available to BLE and serial. Explicit
+  USB calibration stores a single flash record. The two dock contacts
+  carry regulated 5 V and return. A separate charger system output supports
+  charge-and-run with a suitable board. Dock cutoff and battery sense are
+  outside this first circuit.
+- **Validation** Compared the 3 and 4 December wiring PDF pages with the
+  Markdown guides and the owner update. On Windows, ran
+  `arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all --build-path .work/cache/module3-scale-build Module3_Scale/firmware/ImmortalsScale`
+  using the local Arduino IDE configuration, Arduino ESP32 core 2.0.17 and
+  Pololu VL53L0X 1.3.1. The final pass exited 0 without compiler warnings
+  and used 1,138,297 bytes of flash program space and 39,428 bytes of static
+  RAM. `python -B .work/cache/module3-scale-host-check/check.py` passed
+  HX711 signed-count and rail checks, ToF short-read and invalid-status
+  checks, stale and unavailable reporting, saved calibration and failed
+  save handling, both BLE payload formats and simulated re-advertising.
+  `python -B tools/project/check_workspace.py` passed with six existing
+  entry points, 30 documents and 208 links. `git diff --check` passed.
+- **Failed checks and resolution** The first compile warned about possible
+  raw notification truncation. Bounded the two fields by the signed 24-bit
+  count difference and the validated distance range. The rebuild and the
+  maximum-length notification test passed. Poppler reported display-font
+  warnings on the supplied PDFs. The rendered pages and extracted pin
+  tables were readable for the scale and tab.
+- **Known gaps** The board enumeration found no ESP32 attached. Confirm the
+  actual ESP32, HX711, load-cell wiring and power-path board, then flash and
+  run the component bench checks. Accuracy, BLE over the air, dock/battery
+  transitions, eight-hour runtime, pairing and Pi 5 integration remain
+  open. The local results cover compilation and simulated inputs.
+- **Recovery** Remove the new component and wiring guide and revert only
+  this entry's navigation and numbering edits to recover the pre-build
+  draft. Preserve the original PDFs, earlier working-tree edits and
+  append-only log. Arduino build output and the mock probe are local to
+  `.work/cache`.
+
+## 2026-12-08 — Identify the Module 3 ESP32 before sensor wiring
+
+- **Date and time** 2026-12-08 12:52:48 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `Module3_Scale/tests/BENCH.md` and this log.
+- **What changed and why** Added a bare-board check and a VL53L0X-only
+  check so the owner can bring up the USB wiring in stages. The owner
+  connected the ESP32 with no sensors attached and requested a wiring
+  check before connecting them.
+- **Decision** Keep the existing GPIO map and use the ToF board first
+  on USB to verify I²C independently of the load-cell bridge.
+- **Validation** `arduino-cli board list` found the CH9102 serial bridge
+  on Windows COM7. `esptool --chip auto --port COM7 --baud 115200 --no-stub flash_id`
+  identified a classic ESP32-D0WD-V3 revision 3.1 with 4 MB of flash.
+  Automatic detection retried with the classic protocol and succeeded.
+  The ROM query reset the ESP32 and wrote no flash. Offline
+  `esptool --chip esp32 image_info --version 2` validated the bootloader
+  and application checksums and hashes. The 1,144,880-byte application
+  fits the 1,310,720-byte app0 partition at 0x10000. A text check matched
+  the four signal pin constants to the wiring table.
+- **Known gaps** Sensor wiring and the upload are pending. Confirm the
+  load-cell wire functions and charger parts before wiring their circuits.
+- **Recovery** The device flash remains as found. Revert the added
+  bench-check rows to restore the earlier guide and retain the log entry.
+
+## 2026-12-08 — Confirm the four-cell Module 3 bench layout
+
+- **Date and time** 2026-12-08 12:58:31 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `docs/hardware/MODULE3_SCALE_WIRING.md` and this log.
+- **What changed and why** The owner has five load cells and asked whether
+  one HX711 could read them. The wiring guide now specifies four matching
+  half-bridge cells and a spare, and describes when full bridges can
+  share one HX711 through a summing junction.
+- **Decision** Retain the four-corner platform and bridge from master
+  Sections 3.4 and 4.1. The actual cell count used in the circuit depends
+  on the confirmed bridge wiring and the excitation-current budget.
+- **Validation** Read the master plan and matched the four-cell topology to
+  the proposed HX711 circuit. Windows still enumerated COM7. No connected
+  load cell was tested.
+- **Known gaps** The wire count, colours, bridge type and cell ratings
+  are pending before connecting the bridge.
+- **Recovery** Revert the load-cell clarification in the wiring guide
+  and retain the append-only log.
+
+## 2026-12-08 — Map the photographed Module 3 load-cell leads
+
+- **Date and time** 2026-12-08 13:02:59 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `docs/hardware/MODULE3_SCALE_WIRING.md` and this log.
+- **What changed and why** The owner supplied close-up and group photos
+  showing five matching-looking cells with red, black and white wires.
+  Added a directly usable four-splice and tap-to-terminal map, conditional
+  on verifying the tap with an ohmmeter before connecting the HX711.
+- **Decision** Keep the four-corner bridge and use the fifth as a spare.
+  List each outer splice once so the individual joints are clear.
+- **Validation** Inspected `IMG_20261208_125933.jpg` and
+  `IMG_20261208_130000.jpg`. A Python Fraction circuit calculation
+  confirmed that, for ideal matched arms of resistance R, each diagonal
+  measures 2R and a same-direction load on any corner produces the same
+  output polarity. These are model results. COM7 was still present.
+- **Known gaps** The photos do not establish tap resistance or mechanical
+  rating. The four cells, wiring and live HX711/ToF bench readings
+  still require owner measurement and assembly.
+- **Recovery** Revert this entry's colour-map and bridge-check edits
+  and retain the photos in their original location and the append-only log.
+
+## 2026-12-08 — Confirm the Module 3 load-cell centre tap
+
+- **Date and time** 2026-12-08 13:10:51 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** This log.
+- **What changed and why** Recorded the owner's multimeter readings
+  before bridge assembly. The owner requested the Module 3 component
+  list as the first step before the wiring instructions.
+- **Decision** Use the existing four-cell bridge map with red as the
+  centre tap on cells that match the measured resistance pattern.
+- **Validation** The owner reported 1 kΩ red–black, 1 kΩ red–white
+  and 2 kΩ black–white, which identifies red as the tap on the measured
+  cell. COM7 remained present and a four-second UART listen at 115200
+  baud produced no lines. The staged Arduino image matches the current
+  sketch sources after accounting for Arduino-generated line directives
+  and prototypes. An initial byte-for-byte comparison flagged those
+  generated differences, and the normalised check passed.
+- **Known gaps** Check the remaining selected cells and the assembled
+  bridge. Serial silence establishes no on-device firmware or sensor
+  result. Flash and bench tests are pending.
+- **Recovery** The ESP32 flash was untouched. Append any measurement
+  correction to this log.
+
+## 2026-12-08 — Prepare the complete project update for GitHub main
+
+- **Date and time** 2026-12-08 23:08:12 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths** `Module3_Scale/` (firmware sketch, sensor sources, README
+  and bench checklist), `Sender_v2/main.py`, `Sender_v2/source-sha256.json`,
+  `Sender_v2/tests/test_ecg_processing.py`, `docs/Immortals_Agent_Spec.md`,
+  `docs/Immortals_Circuit_Build_Guide.pdf`, both `docs/Immortals_Wiring_Guide`
+  formats, `docs/development/PROJECT_STRUCTURE.md` and this log,
+  `docs/hardware/README.md`, `docs/hardware/MODULE3_SCALE_WIRING.md`,
+  `docs/hardware/PROTOTYPE_REVIEW_2026-12-08.md`, both inventory formats
+  under `docs/hardware/bom/`, and the master plan, implementation status,
+  and `IMMORTALS_Patent_Search_Keyword_Expansion_Dec_2026.docx` under
+  `docs/planning/`.
+- **What changed and why** Prepared the 22 pending files for publication
+  at the owner's request, including the Sender v2 ECG update, Module 3
+  firmware and bench notes, circuit and wiring guides, planning records,
+  and inventory.
+- **Decision** Used one root commit and the existing project ignore rules.
+  Verified that the root's Website submodule commit
+  `f58db5cf7124211bbfd3413740aff2b71e6a7807` was on the standalone GitHub
+  repository's `main`. Carried forward the recorded 3 December Pi sync
+  hashes as deployment evidence.
+- **Validation** `tools/project/run_checks.ps1` passed on the Windows laptop
+  with 22 receiver, 18 patient/ECG, 21 model-free speech and 13 website
+  tests. Website lint, types and production build passed.
+  `python -B tools/project/check_workspace.py` checked six components,
+  30 documents and 208 links with zero errors. Both staged PDFs parsed
+  and the staged Word and Excel packages passed ZIP and XML checks.
+  All four binary documents matched the saved files byte-for-byte.
+  The staged Module 3 sketch and sensor code matched the source inputs
+  of the existing ESP32 build after accounting for Arduino-generated
+  line directives and declarations.
+- **Failed checks and resolution** The initial firmware byte comparison
+  included generated Arduino lines. The source comparison passed after
+  removing or accounting for those lines. The initial staged ECG hash
+  check compared Git LF blobs with CRLF deployment hashes. On Windows,
+  both source files matched the manifest byte-for-byte and matched the
+  staged sources after line-ending normalization. Git flagged a final
+  blank line in the previously synchronized ECG test. The staged
+  whitespace check passed with `blank-at-eof` disabled for that invocation
+  so the test's recorded checksum could be preserved.
+- **Known gaps** The legacy Sender suite requires Linux/Pi and was
+  skipped by the Windows runner. The dated Sender v2 manifest retains
+  the historical `project.md` path. The local checks and existing build
+  comparison provide no new Pi, cloud, assembled hardware, clinical
+  or field acceptance evidence.
+- **Recovery** Use `git revert` on the publication commit if needed.
+  The preceding GitHub `main` was
+  `a5799624a81e4688f453aa23f7fc003c1cbfeaf3`. Append corrections to
+  this log.

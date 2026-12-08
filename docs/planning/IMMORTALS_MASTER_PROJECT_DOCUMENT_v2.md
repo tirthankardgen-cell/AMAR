@@ -16,6 +16,8 @@
 
 > **Legacy-report adoption and language roadmap — owner update, 20 November 2026:** Consented patient/doctor access remains a planned addition. The application and transcription roadmap extends across Indian languages, local languages/dialects and accents; present Hindi/Bengali standalone testing does not establish integrated or nationwide support. Thermal respiratory-rate sensing near the nose/mouth is optional research for the current product and will be included only if feasibility and validation succeed. Blood glucose is reserved for the next product, **B Immortals 2.0**. Sections 7.5, 14.8 and 16 govern these decisions. The 2025 report is historical evidence, not proof of completed functions, patent novelty or current equipment identity. The 16 November architecture and 15 December proof-of-concept milestone remain in force.
 
+> **Module numbering and first bench build — owner update, 8 December 2026:** Module 1 is the Pi 5 main suitcase, Module 2 is the detachable Pi tab, and Module 3 is the ESP32 weight and height station. Use these numbers for current work. Build Module 3 first. Its two pogo contacts carry 5 V and return. Keep the station running through docking and omit the dock cutoff for this revision. The [Module 3 wiring guide](../hardware/MODULE3_SCALE_WIRING.md) governs this scale build. Earlier December drafts used the opposite numbering for the two detachable units.
+
 ## 0. Executive status snapshot — 12 November 2026
 
 This section records the current implementation status as described by the project owner and the supplied project files. “Reported working” means the project has been described as implemented; it does not imply that every clinical, hardware, recovery, or field acceptance test has passed.

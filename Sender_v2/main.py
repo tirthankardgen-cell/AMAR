@@ -243,8 +243,32 @@ class MAX30102:
         self.b.write_byte_data(self.a, 0x09, 0x80)
 
 
+def read_ecg_adc(bus, channel):
+    # ADS1115 single-ended single-shot, ±4.096 V, 860 SPS. Wait for
+    # this channel's result before switching the multiplexer again.
+    config = 0xC3 | (channel << 4)
+    bus.write_i2c_block_data(ADS_ADDR, 1, [config, 0xE3])
+    deadline = time.monotonic() + .02
+    while True:
+        time.sleep(.001)
+        if bus.read_i2c_block_data(ADS_ADDR, 1, 2)[0] & 0x80:
+            break
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f'ADC A{channel} conversion timed out')
+    volts = s16(bus, ADS_ADDR, 0) * 4.096 / 32768
+    if not -.05 <= volts <= 3.4:
+        raise ValueError(f'ADC A{channel} voltage out of expected 3.3 V range')
+    return volts
+
+
+def remove_ecg_mains(values):
+    """Remove 50 Hz pickup from uniformly sampled 125 Hz ECG data."""
+    b, a = iirnotch(50, 30, fs=125)
+    return filtfilt(b, a, values)
+
+
 def ecg_signal_status(values):
-    """Describe electrode input quality without inferring a cardiac diagnosis."""
+    """Check raw input for rail saturation or a flat signal."""
     if len(values) < 50:
         return 'Checking ECG electrode signal'
     values = np.asarray(values)
@@ -253,8 +277,6 @@ def ecg_signal_status(values):
         return 'Input at rail - check cable and electrodes'
     if np.std(values) < .002:
         return 'ECG signal too weak - check electrode contact'
-    if np.std(values) > .65:
-        return 'Movement or noise - check electrode contact'
     return 'ECG input active - verify electrode contact'
 
 
@@ -274,8 +296,7 @@ def filtered_ecg(trace):
     if len(grid) < 80:
         return None
     raw = np.interp(grid, times, values)
-    b, a = iirnotch(50, 30, fs=125)
-    clean = filtfilt(b, a, raw)
+    clean = remove_ecg_mains(raw)
     clean = sosfiltfilt(butter(3, [.5, 35], fs=125, btype='bandpass', output='sos'), clean)
     return grid, clean, raw
 
@@ -297,6 +318,9 @@ def estimate_ecg(trace):
     # from a qualified heart-rate value if clipping or noise invalidates it.
     if np.mean((raw < .03) | (raw > 3.23)) > .02:
         input_warning = 'ECG clipping - check electrode contact'
+    elif np.std(raw) > .65 and np.std(remove_ecg_mains(raw)) > .65:
+        # Test movement on resampled data after removing mains pickup.
+        input_warning = 'Movement or noise - check electrode contact'
     qrs = sosfiltfilt(butter(3, [5, 20], fs=125, btype='bandpass', output='sos'), clean)
     slope = np.diff(qrs, prepend=qrs[0])
     energy = np.convolve(slope*slope, np.ones(13)/13, mode='same')
@@ -307,7 +331,8 @@ def estimate_ecg(trace):
     peaks, _ = find_peaks(energy, distance=34, prominence=prominence,
                           height=floor+prominence, width=(4, 32))
     # Discard filter edges and require a visible QRS, not residual filter noise.
-    peaks = np.array([p for p in peaks if 32 < p < len(qrs)-32
+    edge = 32
+    peaks = np.array([p for p in peaks if edge < p < len(qrs)-edge
                       and np.ptp(qrs[p-12:p+13]) >= .025], dtype=int)
     if len(peaks) < 4:
         return unavailable(input_warning or 'No clear ECG beats - check electrodes')
@@ -329,11 +354,13 @@ def estimate_ecg(trace):
     similarity = float(np.median(similarities))
     if not np.isfinite(similarity) or similarity < .75:
         return unavailable('Noisy ECG - check electrode contact')
-    # Require most QRS-band energy to be concentrated around detected beats.
+    # Measure beat concentration over the same interior used for detection.
     mask = np.zeros(len(qrs), dtype=bool)
     for p in peaks:
         mask[p-16:p+17] = True
-    concentration = float(np.sum(qrs[mask]**2)/max(1e-12, np.sum(qrs**2)))
+    interior_power = qrs[edge:-edge]**2
+    concentration = float(np.sum(interior_power[mask[edge:-edge]]) /
+                          max(1e-12, np.sum(interior_power)))
     if concentration < .60:
         return unavailable('ECG noise exceeds beat signal')
     return dict(heart_rate_bpm=round(bpm, 1), candidate_bpm=round(bpm, 1),
@@ -656,6 +683,8 @@ class SensorMonitor:
     def publish(self, name, status, **values):
         with self.lock:
             prior = self.states[name]['status']
+            if name == 'ecg' and not values:
+                self.ecg_trace.clear()
             self.states[name] = dict(status=status, values=values,
                                      updated_mono=time.monotonic())
         if prior != status:
@@ -749,24 +778,34 @@ class SensorMonitor:
                 self.stop.wait(3)
 
     def ecg_worker(self):
-        # ADS1115 A0, gain=1 (+/-4.096 V), continuous conversion at 250 SPS.
-        # Poll at 125 Hz using real timestamps; this is a display trace, not a
-        # diagnostic ECG recorder or a substitute pulse-rate calculation.
+        # AD8232 OUTPUT is on ADS1115 A0. LO+ and LO− are active high
+        # on A1 and A2. Keep the waveform loop at a nominal 125 Hz.
         while not self.stop.is_set():
             try:
                 with smbus2.SMBus(BUS_NO) as bus:
-                    bus.write_i2c_block_data(ADS_ADDR, 1, [0xC2, 0xA3])
-                    self.stop.wait(.02)
                     last_publish = 0
                     recent = deque(maxlen=250)
                     last_estimate = 0
                     estimate = dict(heart_rate_bpm=None, quality_percent=0)
+                    next_lead_check = 0.
+                    disconnected = []
                     while not self.stop.is_set():
+                        cycle_start = time.monotonic()
+                        if cycle_start >= next_lead_check:
+                            next_lead_check = cycle_start + .1
+                            disconnected = [label for channel, label in ((1, 'LO+'), (2, 'LO−'))
+                                            if read_ecg_adc(bus, channel) >= 1.65]
+                            if disconnected:
+                                recent.clear()
+                                last_publish = last_estimate = 0
+                                estimate = dict(heart_rate_bpm=None, quality_percent=0)
+                                status = f"Lead off: {', '.join(disconnected)}"
+                                self.publish('ecg', status if self.ecg_enabled else 'ECG monitoring off')
+                        if disconnected:
+                            self.stop.wait(max(0, next_lead_check-time.monotonic()))
+                            continue
+                        volts = read_ecg_adc(bus, 0)
                         start = time.monotonic()
-                        raw = s16(bus, ADS_ADDR, 0)
-                        volts = raw * 4.096 / 32768
-                        if not -.05 <= volts <= 3.4:
-                            raise ValueError('ADC voltage out of expected 3.3 V range')
                         recent.append(volts)
                         with self.lock:
                             if self.ecg_enabled:
@@ -802,11 +841,9 @@ class SensorMonitor:
                                          quality_percent=estimate['quality_percent'],
                                          max_sample_gap_ms=round(max_gap*1000, 1))
                             last_publish = start
-                        self.stop.wait(max(0, .008-(time.monotonic()-start)))
+                        self.stop.wait(max(0, .008-(time.monotonic()-cycle_start)))
             except Exception as exc:
                 self.publish('ecg', f'ECG ADC unavailable: {exc}')
-                with self.lock:
-                    self.ecg_trace.clear()
                 self.stop.wait(3)
 
     def bmp_worker(self):

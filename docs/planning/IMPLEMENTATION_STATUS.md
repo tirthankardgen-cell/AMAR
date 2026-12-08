@@ -45,6 +45,24 @@ acceptance is established by this document adoption.
 
 ## Decisions and implementation differences
 
+- **8 December bench prototype review.** The December wiring draft assigns ECG
+  to a Nano over a one-way optocoupled UART and ADS1115 A0 to battery voltage.
+  Sender v2 still reads ECG on A0 and lead-off on A1/A2. Automatic recording
+  also depends on the earlier sensor set. The new three-module wiring is
+  **In progress** at design review and **Not started / planned** for the
+  recorded integrated bench acceptance. See the
+  [prototype and project review](../hardware/PROTOTYPE_REVIEW_2026-12-08.md)
+  for corrected pin references, module tests and milestone gaps.
+
+- **8 December Module 3 bench build.** Current numbering is Module 1 (Pi 5),
+  Module 2 (Pi tab), and Module 3 (ESP32 weight and height station).
+  Module 3 firmware is **Implemented but not fully verified**. The ESP32
+  Dev Module build compiles on Windows with Arduino ESP32 core 2.0.17.
+  Sensor accuracy and calibration, BLE on hardware, the two-contact power
+  path, eight-hour runtime and Pi 5 integration still need bench evidence.
+  [Wiring and power](../hardware/MODULE3_SCALE_WIRING.md) ·
+  [Firmware and test steps](../../Module3_Scale/README.md)
+
 - **15 December prototype milestone, owner clarification on 16 November 2026:**
   demonstrate working hardware and software on green double-sided prototyping
   board, with a rough/cardboard case mock-up if useful. Fabricated enclosure and
@@ -93,7 +111,7 @@ acceptance is established by this document adoption.
   Provisional [Excel BOM](../hardware/bom/history/Immortals_Prototype_BOM_2026-11-16.xlsx)
   research and local workbook validation are **Done and verified** on 16 November,
   with [recorded evidence](../../artifacts/validation/BOM_RESEARCH_2026-11-16.md).
-  Layout/mechanical design remains **In progress**. Detachable-client, ESP32 and combined
+  Layout/mechanical design remains **In progress**. Detachable-client and combined
   hardware integration are **Not started / planned** against this new design.
   Existing release/deployment evidence is preserved and has not been re-certified.
 - **Data and connectivity:** patient IDs use `IMM-YYYYMMDD-DEVICE8-COUNTER`;

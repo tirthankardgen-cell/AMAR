@@ -1,7 +1,8 @@
 # Immortals hardware inventory
 
 Updated 3 December 2026 from documented ownership, the owner's purchase update,
-and the Rana Electronics purchase register.
+and the Rana Electronics purchase register. The 8 December additions follow
+the owner's inventory request and the [circuit build guide](../../Immortals_Circuit_Build_Guide.pdf).
 
 ## Other inventory
 
@@ -27,6 +28,8 @@ solar panel specifications.
 | Waveshare 7-inch touchscreen | 1 | Module BOM, Table 3 | Exact model and connector details pending. |
 | Raspberry Pi 5 MP camera module with cable | 1 | Owner, 3 Dec 2026 | Purchased. Fixed focus with 1080p video. Sensor model and cable connector type pending. |
 | AD8232 ECG module | 1 | Owner, 3 Dec 2026 | Confirmed on hand as part of the existing wired sensor set. |
+| Arduino Nano | Count pending | Owner, 8 Dec 2026 | M1 ECG sampler. Draft specifies 5 V ATmega328P. Confirm board variant and stock count. |
+| EL817GAS10 optocoupler | 1 | Build guide, 4 Dec 2026 | Surface-mount part for the draft M1 ECG UART link. Verify package marking. |
 | ECG lead wires | Count pending | Owner, 3 Dec 2026 | Lead wires confirmed on hand. Count and connector type pending. |
 | ADS1115 ADC module | 1 | Module BOM, Table 1 | Part of the existing wired sensor set. |
 | MAX30102 optical sensor module | 1 | Module BOM, Table 1 | Part of the existing wired sensor set. |

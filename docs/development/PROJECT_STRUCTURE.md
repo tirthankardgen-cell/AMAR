@@ -14,6 +14,7 @@ Immortals/
 ├── Receiver_v2/                           current receiver gateway
 ├── Website/                               standalone website Git repository
 ├── Speech_Test_Phase3/                     standalone offline speech tester
+├── Module3_Scale/                          ESP32 weight and height firmware
 ├── Sender/                                preserved sender baseline/versions
 ├── Receiver/                              preserved receiver baseline/versions
 ├── docs/
@@ -34,6 +35,7 @@ Immortals/
 | `Sender_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` | Offline patient touchscreen and Zigbee sender |
 | `Receiver_v2/` | `/home/pi/Desktop/Immortals_Receiver_v2` | Receiver gateway and Firebase uploader |
 | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` | Standalone local speech tester |
+| `Module3_Scale/` | ESP32 DevKit flash | Arduino firmware for the detachable weight and height station |
 | `Sender/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved sensor/Zigbee release |
 | `Receiver/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved receiver release |
 | `Website/` | Its own Git repository/Vercel root | Cloud patient dashboard |
