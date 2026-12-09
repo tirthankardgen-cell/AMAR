@@ -1511,3 +1511,54 @@ entries and append corrections. Never include secrets or patient information.
 - **Recovery** The original A wiring and a default build restore A/128 and
   its saved calibration. The previously flashed A diagnostic image remains
   in `.work/cache/module3-scale-build`, with its source at `263a128`.
+
+## 2026-12-09 — Record Module 3 inventory while the load-cell mount is being made
+
+- **Date and time** 2026-12-09 22:16:49 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, at the project owner's request.
+- **Changed paths** `docs/hardware/bom/Inventory.md`,
+  `docs/hardware/bom/Inventory.xlsx` and this log.
+- **What changed and why** Recorded the ten stock entries assigned to the
+  weight and height station. Corrected the owned load-cell count to five.
+  Four form the bridge and one is spare. The final inventory-parts circuit
+  allocates one 21700 cell, one TP4056, the sole MT3608, one MBR4045PT
+  and one two-pin pogo pair. The XL6009E1 stays spare. Photos 2, 6 and 7
+  show the electronics carrier and the temporary green platform. The
+  purchase source of the brown carrier and jumper leads is unknown.
+- **Decision** Added a filterable numeric `Module 3 qty` column alongside
+  the stock and cost records. Allocations do not reduce purchase quantities.
+  The owner reported one TP4056 for the scale. The Rana invoice records
+  two purchased. Power and dock allocations record the chosen circuit.
+  The recorded sensor checks used laptop USB.
+- **Earlier bench evidence** The B/32 upload on COM7 verified four flash
+  regions. The 19:08:35 boot printed `HX711 input=B gain=32`. After the
+  owner seated the board, 21 empty readings had a median of −177,878 counts.
+  At 19:15:47 the empty `TARE` returned `OK saved`. A subsequent 193 g
+  run gave a median of +1,894 tared counts. The 24 readings after the last
+  confirmed removal had a median of +4,202. The recorder skipped the
+  calibration command and the ESP32 still reported `kg=NA`. Sources are
+  the local upload log `.work/cache/module3-b32-upload-20261209-190535.txt`
+  and the boot, seated-empty, empty-tare, centre-cal193 and repeat-cycle
+  captures under `artifacts/validation/module3-b32-*.txt`.
+- **Inventory validation** On the Windows laptop, the saved Markdown and
+  XLSX matched on all 47 item names, ten assigned entries and all 27 Rana
+  bill lines (₹6,075). Excel 16.0 opened the saved workbook. Filtering
+  `Module 3 qty > 0` returned exactly the ten assigned rows. The full
+  ledger shows 75 recorded units including packs and ₹14,471. Live totals,
+  direct-amount overrides, formula propagation to an added row, row heights
+  and free scrolling passed in a disposable Excel session. The original
+  drawing, table style and cost formulas were preserved. Formula and
+  worksheet-order checks passed. Reviewed the rendered entries and header.
+  Workbook SHA-256 is `f773a39074be3a379fdca0742e0839abe789af993c31d1f5fa387580ad516c64`.
+  `python -B tools/project/check_workspace.py` passed 6 components,
+  30 documents and 213 links. `git diff --check` passed.
+- **Tool recovery** The calculation-settings helper called POSIX-only
+  `os.fchmod` on Windows. Re-ran it on the staged workbook with a Windows
+  file-handle adapter, then checked the saved package and opened it in Excel.
+- **Known gaps** Testing is paused at the owner's request while the load-cell
+  mount is made. Repeat tare on the finished platform before calibration.
+  Weight repeatability, the height reference, charging, battery runtime and
+  continuity of power through docking still need bench verification.
+- **Recovery and publication** Both previous inventory files are at
+  `ccb0e6e`. The owner requested this inventory and the four pending Module 3
+  commits on GitHub `main`. The remote tip before publication was `f253e40`.
