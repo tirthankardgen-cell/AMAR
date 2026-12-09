@@ -70,6 +70,12 @@ acceptance is established by this document adoption.
   BLE, docking, runtime and Pi integration remain open.
   [Module 3 bench results](../../Module3_Scale/README.md)
 
+  A later four-cell test found invalid weight readings empty and with 193 g.
+  The empty HX711 reached its negative ADC limit. Both BLE notifications and
+  reconnection were verified against a Windows laptop. Bridge balance, weight
+  and height calibration, docking, runtime and Pi integration remain open.
+  [Four-cell bench measurements](../../Module3_Scale/tests/BENCH.md)
+
 - **15 December prototype milestone, owner clarification on 16 November 2026:**
   demonstrate working hardware and software on green double-sided prototyping
   board, with a rough/cardboard case mock-up if useful. Fabricated enclosure and

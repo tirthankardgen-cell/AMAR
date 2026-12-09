@@ -40,6 +40,13 @@ second known load, and height against a flat target of known height. The
 station uses signed raw counts and accepts either bridge response direction
 during calibration.
 
+When the HX711 rejects a conversion, USB serial reports the rejected `raw`
+count and `dout_after_25` at most once every five seconds. A value of `1`
+means DOUT returned high after clock pulse 25. With DOUT high, `-8388608`
+and `8388607` indicate the negative and positive ADC limits respectively.
+A value of `0` means DOUT stayed low after the clock pulses. These diagnostic
+counts describe the fault. The weight field stays unavailable.
+
 ## BLE test
 
 Scan for **IMM-SCALE** in nRF Connect. Connect and enable notifications for
@@ -73,7 +80,9 @@ durable capture are future integration work.
 Status is **Implemented but not fully verified**. On 9 December 2026 the
 Module 3 ESP32 passed flash verification and sent 36 consecutive readings
 over USB. LiDAR distance ranged from 77 to 83 mm, with a median of 80 mm.
-The HX711 reported raw counts with the load cells disconnected. `kg` and
-`height_mm` were both `NA`. The four-cell bridge, calibration against known
-weights and distances, BLE and dock transitions still need the
-[bench checks](tests/BENCH.md).
+The HX711 reported raw counts with the load cells disconnected. In a later
+run with the four cells connected, the empty bridge saturated at the negative
+ADC limit, and a 193 g load also gave invalid weight readings. A Windows BLE
+client received both notifications on two successive connections. Bridge
+repair, weight and height calibration, and dock checks are pending.
+[Bench measurements and checks](tests/BENCH.md)

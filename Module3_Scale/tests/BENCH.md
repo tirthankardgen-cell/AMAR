@@ -21,3 +21,25 @@ These checks require the actual hardware.
 Record the date, exact board and cell markings, fixture geometry, measured
 power rails and observed results in the project development log. Record
 battery runtime separately against the eight-hour target.
+
+## 9 December 2026 — First four-cell bridge test
+
+| Platform condition | USB readings | LiDAR distance | HX711 |
+|---|---:|---:|---|
+| Owner's 193 g reference on the platform | 14 | 424–450 mm | All invalid |
+| Platform empty after removal | 14 | 310–463 mm | All invalid |
+| Empty, firmware with HX711 diagnostic | 24 | 107–112 mm | Three fault reports at raw −8,388,608 with DOUT high after pulse 25 |
+
+The owner measured 2.69 V at `E+`, 0.90 V at `A+` and 1.34 V at `A−`,
+all relative to `E−`. The unloaded signal `A+` minus `A−` was −0.44 V.
+Its sign agreed with the negative clipping reported over USB. An empty
+balanced bridge with this excitation should put both A inputs near 1.345 V.
+No tare or calibration was saved during this test. Check the `A+` tap and
+its two adjacent splices. With all power removed and all four red leads
+lifted from the HX711, the intact ring of eight 1 kΩ arms should measure
+about 1.5 kΩ between adjacent red taps and 2 kΩ between opposite taps.
+
+The Windows laptop connected to the station twice over BLE. On each
+connection it received 12 raw notifications and 12 measurement packets.
+Eleven packets overlapped with the USB capture and matched in sequence,
+sample timestamps, raw readings and unavailable calibrated fields.

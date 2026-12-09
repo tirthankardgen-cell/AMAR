@@ -1353,3 +1353,51 @@ entries and append corrections. Never include secrets or patient information.
   `python -B tools/project/check_workspace.py` and `git diff --check` passed.
 - **Recovery** The three documentation files at `f253e40` provide the
   pre-test reference. Append a follow-up for subsequent bench readings.
+
+## 2026-12-09 — Diagnose the four-cell bridge and test the BLE station
+
+- **Date and time** 2026-12-09 17:58:19 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths and target** `Module3_Scale/firmware/ImmortalsScale/ScaleSensors.cpp`,
+  `Module3_Scale/README.md`, `Module3_Scale/tests/BENCH.md`,
+  `docs/planning/IMPLEMENTATION_STATUS.md`, this log, and the Module 3 ESP32 on COM7.
+- **What changed and why** The owner connected all four cells. USB returned
+  `weight=invalid` on all 14 frames with the owner's 193 g reference in place
+  and all 14 frames after removal. Added a rate-limited serial report of the
+  rejected signed 24-bit word and the data-pin state after pulse 25 to locate
+  the fault. The report runs outside the clock critical section. The rejection
+  rule and BLE measurement format are the same as the preceding image.
+- **Build and deployment** `arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all`
+  passed using Arduino ESP32 core 2.0.17 and the existing local build path.
+  Program storage was 1,138,401 bytes and static RAM 39,428 bytes. The COM7
+  upload with `--verify` passed all four region hashes. Diagnostic application
+  SHA-256 `52260661d2e6195b06b44ec4b1095833db12ab38bf9dfd1f87f2bfb3d55617ea`.
+  The initial COM7 capture reported Windows access denied while Arduino Serial
+  Monitor was active. Opening COM7 succeeded for all three later USB captures.
+- **Evidence** Local files under `artifacts/validation/` are
+  `module3-bridge-usb-20261209-174930.txt` (with 193 g),
+  `module3-bridge-usb-20261209-175031.txt` (empty), and
+  `module3-empty-hx-diagnostic-20261209-175458.txt` (after verified upload).
+  The latter captured 24 consecutive frames with three negative full-scale
+  reports and DOUT high. The owner measured E+ 2.69 V, A+ 0.90 V and A−
+  1.34 V relative to E−. The −0.44 V differential agrees with the clipping.
+  USB LiDAR ranges in each capture are tabulated in the bench guide.
+- **BLE check** A Windows Bleak client connected, subscribed to both
+  characteristics, disconnected, rediscovered `IMM-SCALE` and resubscribed.
+  `module3-ble-20261209-175504.txt` and `module3-ble-20261209-175517.txt`
+  each hold 12 raw and 12 measurement notifications. A Python cross-check
+  matched all 11 overlapping sequence numbers against USB for both timestamps
+  and sensor fields. The laptop Bluetooth radio was temporarily enabled and
+  restored to its original off state after the second disconnect.
+- **Other checks** `python -B .work/cache/module3-scale-host-check/check.py`
+  passed. A C++11 host probe passed both rails, stuck-low DOUT, suppression
+  of repeated fault lines within five seconds and normal conversions.
+  `python -B tools/project/check_workspace.py` passed all 6 components,
+  30 documents and 210 links. `git diff --check` passed.
+- **Known gaps** No tare, weight factor or mount reference was saved. Locate
+  the bridge imbalance, then repeat empty, known-load, corner and return-to-zero
+  measurements. A ruler reference and docking under load also require physical
+  checks. The final GitHub push is pending completion of the build.
+- **Recovery** Prior source is in `f514814`. The verified previous app image
+  is `.work/backups/module3-f253e40-app0.bin` for the existing app0 partition
+  at `0x10000`. The complete pre-project flash backup is recorded above.

@@ -67,7 +67,20 @@ bool readHx711(int32_t &raw) {
   if (bits & 0x800000) {
     raw -= 0x1000000;
   }
-  return dataReleased && raw != -8388608 && raw != 8388607;
+  if (dataReleased && raw != -8388608 && raw != 8388607) {
+    return true;
+  }
+
+  // Log rejected conversions outside the timing-critical clock pulses.
+  // DOUT high here distinguishes a completed conversion from a stuck line.
+  static uint32_t lastFaultReportMs = 0;
+  const uint32_t now = millis();
+  if (now - lastFaultReportMs >= 5000) {
+    Serial.printf("HX711 invalid raw=%ld dout_after_25=%u\n",
+                  static_cast<long>(raw), static_cast<unsigned>(dataReleased));
+    lastFaultReportMs = now;
+  }
+  return false;
 }
 
 void sampleWeight(void *) {
