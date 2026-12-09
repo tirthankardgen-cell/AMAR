@@ -63,6 +63,13 @@ acceptance is established by this document adoption.
   [Wiring and power](../hardware/MODULE3_SCALE_WIRING.md) ·
   [Firmware and test steps](../../Module3_Scale/README.md)
 
+- **9 December Module 3 USB bench test.** The ESP32 passed flash verification.
+  On COM7 the laptop received 36 consecutive frames with fresh LiDAR distances
+  (77–83 mm). The HX711 sent raw counts with its bridge inputs open. The
+  four-cell bridge, weight calibration, height reference and a ruler check,
+  BLE, docking, runtime and Pi integration remain open.
+  [Module 3 bench results](../../Module3_Scale/README.md)
+
 - **15 December prototype milestone, owner clarification on 16 November 2026:**
   demonstrate working hardware and software on green double-sided prototyping
   board, with a rough/cardboard case mock-up if useful. Fabricated enclosure and

@@ -1294,3 +1294,62 @@ entries and append corrections. Never include secrets or patient information.
   The preceding GitHub `main` was
   `a5799624a81e4688f453aa23f7fc003c1cbfeaf3`. Append corrections to
   this log.
+
+## 2026-12-09 — Flash Module 3 and capture its first USB LiDAR readings
+
+- **Date and time** 2026-12-09 17:20:04 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths and target** `Module3_Scale/README.md`,
+  `docs/planning/IMPLEMENTATION_STATUS.md`, this log, and the firmware on the
+  Module 3 ESP32-D0WD-V3 revision 3.1 (4 MB, CH9102 on COM7). The local trace
+  is `artifacts/validation/module3-usb-20261209-171824.txt`.
+- **What changed and why** Uploaded the current sketch from `f253e40` on the
+  owner's assembled LiDAR circuit. The four load cells still await connection
+  to the HX711. Used the laptop serial port to read both channels while the
+  Pi 5 is unavailable. A raw range requires no mount calibration. No tare,
+  reference weight or mount distance was entered.
+- **Build and upload** `arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all`
+  for `Module3_Scale/firmware/ImmortalsScale` succeeded with the local Arduino
+  IDE configuration and `.work/cache/module3-scale-build`. Program storage
+  was 1,138,297 bytes and static RAM was 39,428 bytes. `arduino-cli upload
+  --fqbn esp32:esp32:esp32 --port COM7 --verify` from that build succeeded.
+  Espressif's uploader verified all four flash region hashes and reset the
+  board. Application binary SHA-256 was
+  `d7f5d6bdd76fbdae115011be21218f7a4a44dd0d5e5bbd701321ba5178e116a1`.
+- **Bench evidence** PySerial at 115200 baud received frames 60 through 95
+  over 17.5 seconds, from 17:18:24.947 to 17:18:42.447 local time. All 36
+  distance timestamps advanced. Min/median/max range was 77/80/83 mm. The
+  last frame had `w=-6515 d=80 kg=NA weight=needs_tare height_mm=NA
+  height=needs_mount`. The HX711's open bridge inputs produced counts from
+  -23415 to -6144. An independent parse checked sequences, timestamps,
+  range statistics and both unavailable calibrated fields.
+- **Checks and gaps** Windows `Win32_SerialPort` returned no rows. Plug and
+  Play and PySerial both found COM7. The laptop BLE scan returned
+  `POWERED_OFF`, so notifications were untested. Target distance was not
+  independently measured. Bridge loading, weight/height calibration, dock
+  transitions, battery runtime and Pi integration still require bench work.
+  `python -B tools/project/check_workspace.py` passed (6 components, 30
+  documents and 209 links), and `git diff --check` passed.
+- **Recovery** The private full pre-upload image was saved with `esptool
+  read_flash 0 0x400000` at
+  `.work/backups/module3-com7-preupload-20261209-171536.bin` (4,194,304
+  bytes, SHA-256 `03f052890545db53ae02de1f7da1791819578c5ea2252ee2ced9937819f53cde`).
+  That image can restore this same board at flash address `0x0`. Append any
+  corrected measurements as a follow-up.
+
+## 2026-12-09 — Prepare the Module 3 bench results for the final push
+
+- **Date and time** 2026-12-09 17:24:55 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths and decision** This log, `Module3_Scale/README.md` and
+  `docs/planning/IMPLEMENTATION_STATUS.md` record the USB bench run above.
+  The owner requested a GitHub `main` push after completion. Prepared the
+  verified observations as a local commit while awaiting the physical bridge.
+- **Validation and gaps** `git ls-remote --heads origin refs/heads/main`
+  reported `f253e4035c0cb08ac32230a19089fa1542bbf9cf`, which contains the
+  flashed sketch. The working firmware matched that commit. A fresh serial
+  read returned Windows access denied on COM7. Used the saved USB trace for
+  the reported values. The four-cell response still needs a measured load.
+  `python -B tools/project/check_workspace.py` and `git diff --check` passed.
+- **Recovery** The three documentation files at `f253e40` provide the
+  pre-test reference. Append a follow-up for subsequent bench readings.

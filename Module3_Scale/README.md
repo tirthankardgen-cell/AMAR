@@ -70,6 +70,10 @@ capture time refers to the same latest sensor sample. This is a live bench
 stream. Pi client integration, pairing, patient/session association and
 durable capture are future integration work.
 
-Status is **Implemented but not fully verified**. The build has been checked
-for a classic ESP32 Dev Module. Flashing, calibration on the actual platform,
-BLE radio and dock transitions require the [bench checks](tests/BENCH.md).
+Status is **Implemented but not fully verified**. On 9 December 2026 the
+Module 3 ESP32 passed flash verification and sent 36 consecutive readings
+over USB. LiDAR distance ranged from 77 to 83 mm, with a median of 80 mm.
+The HX711 reported raw counts with the load cells disconnected. `kg` and
+`height_mm` were both `NA`. The four-cell bridge, calibration against known
+weights and distances, BLE and dock transitions still need the
+[bench checks](tests/BENCH.md).
