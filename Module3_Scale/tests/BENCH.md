@@ -39,6 +39,29 @@ its two adjacent splices. With all power removed and all four red leads
 lifted from the HX711, the intact ring of eight 1 kΩ arms should measure
 about 1.5 kΩ between adjacent red taps and 2 kΩ between opposite taps.
 
+With all four red leads lifted and the splices intact, the owner measured
+1.488, 1.486, 1.488 and 1.488 kΩ around the four adjacent pairs (1–2,
+2–3, 3–4, 4–1). With only excitation connected, the direct red 2 minus
+red 4 reading was −0.001 V. After both signal leads were attached, the
+meter showed +0.43 V with its red probe on `A−` and black on `A+`, or
+−0.43 V in `A+` minus `A−` polarity. The large imbalance appeared at the
+connected inputs. These measurements do not identify a defective part.
+
+For an equal-input check, the owner lifted red 2 and jumpered `A+` to `A−`
+with red 4 still on `A−`. On laptop USB, VCC was 3.33 V, excitation was
+2.70 V, the joined inputs were at 0.96 V relative to `E−`, and the meter
+read 0 V between them. The laptop received 12 finite raw HX711 counts from
+−165,919 to −165,817 over BLE. The last was −165,876 and the weight status
+was `needs_tare`. No calibration command was sent with the inputs joined.
+If `E−` is analog ground and `E+` is AVDD on this breakout, the HX711's
+specified common-mode range at 2.70 V is 1.20–1.40 V. The 0.96 V reading
+falls below that range. [HX711 datasheet, Table 2](https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf)
+
+After removing the jumper and reversing the signal leads (red 4 on `A+`,
+red 2 on `A−`), the owner measured 0.96 V at `A+` and 1.53 V at `A−`
+relative to `E−`. All 12 BLE weight samples were again invalid. The lower
+voltage stayed at `A+` with either signal lead attached.
+
 The Windows laptop connected to the station twice over BLE. On each
 connection it received 12 raw notifications and 12 measurement packets.
 Eleven packets overlapped with the USB capture and matched in sequence,

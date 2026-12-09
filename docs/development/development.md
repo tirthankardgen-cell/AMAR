@@ -1401,3 +1401,56 @@ entries and append corrections. Never include secrets or patient information.
 - **Recovery** Prior source is in `f514814`. The verified previous app image
   is `.work/backups/module3-f253e40-app0.bin` for the existing app0 partition
   at `0x10000`. The complete pre-project flash backup is recorded above.
+
+## 2026-12-09 — Compare the isolated bridge and the connected HX711 inputs
+
+- **Date and time** 2026-12-09 18:16:22 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, recording the owner's meter readings.
+- **Changed paths and reason** `Module3_Scale/tests/BENCH.md` and this log.
+  Recorded the individual measurements to locate where the unloaded offset
+  arose before attempting a calibration write.
+- **Validation and decision** The four adjacent resistances with the reds
+  disconnected were 1.488, 1.486, 1.488 and 1.488 kΩ. Initial excitation-only
+  measurements to E− implied a 110 mV differential, conflicting with a direct
+  0.6 mV measurement. Repeated the direct measurement at the free wires and
+  the connected pads on the same DC range. The owner reported −0.001 V for
+  red 2 minus red 4 and explicitly confirmed +0.43 V with red probe on A−
+  and black probe on A+. This establishes −0.43 V in signal polarity on the
+  connected board. The previous empty capture showed the negative ADC limit.
+- **Known gaps** COM7 was absent on the attempted reconnect capture. The
+  equal-input jumper check requires laptop USB and owner confirmation of the
+  temporary wiring. The meter readings alone do not distinguish a bad joint,
+  incorrect pad connection or a fault on the amplifier board.
+- **Recovery** Remove the temporary input jumper with all supplies unplugged
+  before restoring red 2 to A+ and red 4 to A− for the next bridge test.
+  Source and the previous bench notes are in `263a128`.
+
+## 2026-12-09 — Run equal-input and signal-swap checks over BLE
+
+- **Date and time** 2026-12-09 18:30:27 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, with owner-performed wiring and meter measurements.
+- **Changed paths and decision** `Module3_Scale/tests/BENCH.md` and this
+  log. Used BLE to capture both physical tests because the laptop supplied
+  power but no serial port was enumerated. Kept the same firmware and
+  calibration throughout to compare the effect of the signal wiring.
+- **Evidence** With red 2 lifted and A+ jumpered to red 4 at A−, the owner
+  measured 0 V differential, 0.96 V on the joined inputs, 2.70 V excitation
+  and 3.33 V VCC. `artifacts/validation/module3-ble-input-jumper-20261209-182014.txt`
+  contains 12 finite raw counts (−165,919 to −165,817), sequences 557–568,
+  and weight status 3. With the jumper removed and the signal leads swapped,
+  the owner measured A+ 0.96 V and A− 1.53 V, a differential of −0.57 V.
+  `artifacts/validation/module3-ble-swap-20261209-182844.txt` contains 12
+  consecutive invalid weights, sequences 408–419. A Python readback checked
+  both packet series. The laptop radio returned to its original off state.
+  AVIA Semiconductor HX711 Table 2, p. 3, gives the common-mode limit as
+  AGND + 1.2 V through AVDD − 1.3 V. `pypdf` text extraction and a Poppler
+  page render confirmed the table after PyMuPDF was unavailable. Poppler
+  reported two missing display fonts, but the limits were legible.
+- **Gaps and recovery** Verify continuity from the cell-side wires through
+  their connections to the actual A input pads. No reference was saved and
+  the equal-input jumper was removed before the swap. The baseline wiring
+  is red 1 to E+, red 2 to A+, red 3 to E− and red 4 to A−. Make wiring
+  changes with the supplies disconnected. Source is at `263a128`.
+- **Workspace validation** `python -B tools/project/check_workspace.py`
+  passed 6 components, 30 documents and 210 local links. `git diff --check`
+  passed for the bench notes and this log.
