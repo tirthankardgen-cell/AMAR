@@ -1562,3 +1562,64 @@ entries and append corrections. Never include secrets or patient information.
 - **Recovery and publication** Both previous inventory files are at
   `ccb0e6e`. The owner requested this inventory and the four pending Module 3
   commits on GitHub `main`. The remote tip before publication was `f253e40`.
+
+## 2026-12-09 — Organize project documentation around the three physical modules
+
+- **Date and time** 2026-12-09 22:45:37 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, at the project owner's request.
+- **Changed paths** Root `README.md`, `AGENTS.md` and `.gitignore`.
+  Under `docs/`, the documentation index, `architecture/`, `hardware/`
+  (including `bom/README.md` and both inventory formats), `planning/`,
+  `research/patents/`, `development/PROJECT_STRUCTURE.md`, this log and
+  `development/organization/2026-12-09-moves.json`. Also changed
+  `Module3_Scale/README.md`, `Module3_Scale/tests/BENCH.md`, the archive and
+  artifact indexes, `archive/references/legacy-project-report-2025/README.md`,
+  `tools/project/README.md`, `tools/project/check_workspace.py` and
+  `tools/project/build_wiring_pdf.py`. The move record gives all source and
+  destination paths, including the new dated documentation archive.
+- **What changed and why** The December drafts gave the tab and scale the
+  opposite numbers. The master, documentation index, status pages and bench
+  guides now use Module 1 for the Raspberry Pi 5 main unit, Module 2 for the
+  Raspberry Pi Zero 2 W touchscreen tab and Module 3 for the ESP32 weight
+  and height station. The gateway has its own role. Added a guide per module
+  and a shared interface reference. The station guide matches the B/32 bench
+  build, four wired cells, one spare and the two-contact power dock. The Pi 2
+  stock note identifies the earlier tab trial. The Pi Zero 2 W is the target.
+- **Organization decisions** Removed 14 superseded documents from active
+  navigation and preserved their originals in `archive/documentation/2026-12-09/`.
+  Moved four current research files to `docs/research/patents/` and seven owner
+  photos to `artifacts/validation/module3/2026-12-09/photos/` on the bench
+  laptop. Kept deployed component roots, release evidence, master appendices
+  and the website submodule pin intact. The printable manual is generated
+  from the same three Markdown wiring guides to keep pin assignments in sync.
+- **Verification on the Windows laptop** `python -B tools/project/check_workspace.py`
+  passed for 7 component entry points, 33 documents and 184 local links.
+  With `--record docs/development/organization/2026-12-09-moves.json`, all
+  25 moves matched their hashes. An export of the Git index with the pinned
+  website checkout also passed, with all 18 published files present and
+  seven local photos correctly reported absent. The 18 published relocations
+  match their original Git blobs. The role audit covered 37 active Markdown
+  files, three PDFs, three Word files and three Excel files. The master
+  appendices matched the previous revision. `git diff --cached --check` passed.
+- **Printable and stock records** Visually reviewed all five pages and
+  verified the PDF links. Rebuilding with ReportLab 4.2.0 and markdown-it-py
+  3.0.0 reproduced SHA-256
+  `367bdfd1a9155dce38f3e4b59a7a82e5132721a1fb24fe982a87ee83c495c23c`.
+  Only `Inventory.xlsx` cells `J12` and `J13` changed. Excel 16 opened the
+  workbook and passed the allocation filter, cost totals, amount override
+  and formula propagation checks.
+- **Regression and corrections** `tools/project/run_checks.ps1` passed workspace,
+  receiver, patient v2, model-free speech and website checks, including the
+  production build. The legacy sender suite requires Linux `fcntl` and was
+  skipped on Windows. Corrected an unsupported subscript glyph in the manual
+  and a role-audit expression that had flagged the ESP32's own controller row.
+  The bundled audit interpreter lacks the Markdown parser. The documented
+  Python 3.11 environment rebuilt the manual and produced the matching hash.
+  The local reports, rendered pages and comparison build are under
+  `.work/cache/docs-organization-20261209/`.
+- **Open work and recovery** Physical testing is paused while the owner makes
+  the load-cell mount. Weight and height calibration, battery and dock
+  acceptance, runtime and Pi collection remain open. For published files,
+  revert the documentation commit or recover an original from `a8121d1`.
+  To restore local photo locations, use the move record's source, destination
+  and SHA-256 values on the bench laptop.

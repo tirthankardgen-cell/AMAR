@@ -1,6 +1,7 @@
-# Module 3 ESP32 weight and height station
+# Module 3 — ESP32 weight and height station
 
-Build the first circuit on USB using the [wiring and power guide](../docs/hardware/MODULE3_SCALE_WIRING.md).
+The current four-cell circuit is wired to HX711 channel B at gain 32. Weight
+testing is paused while the platform mount is being made. [Wiring and power](../docs/hardware/MODULE3_SCALE_WIRING.md)
 
 ## Build and upload
 
@@ -10,23 +11,25 @@ Build the first circuit on USB using the [wiring and power guide](../docs/hardwa
    The sketch includes the HX711 reader.
 2. Open [ImmortalsScale.ino](firmware/ImmortalsScale/ImmortalsScale.ino).
    For a classic ESP32-WROOM DevKit, choose **ESP32 Dev Module**, select its
-   COM port and upload. Use the board label to verify the target.
+   COM port and confirm the target. For the current B-wired board use the
+   B/32 compile and upload commands below.
 3. Open Serial Monitor at **115200 baud** with **Newline** selected. A live
    line appears about twice per second. `w` is the average HX711 count, with
    the saved tare subtracted when present. `d` is the distance below the
    sensor in millimetres. Available calibrated values appear as `kg` and
    `height_mm`. `NA` is accompanied by its status.
 
-From the repository root, the equivalent build is
+From the repository root, build for the current wiring and upload from the
+same build directory. Substitute the actual USB port if it differs from COM7.
 
 ```powershell
-arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all Module3_Scale/firmware/ImmortalsScale
+arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all --build-property "compiler.cpp.extra_flags=-DIMMORTALS_HX711_INPUT_B=1" --build-path .work/cache/module3-scale-b32-build Module3_Scale/firmware/ImmortalsScale
+arduino-cli upload -p COM7 --fqbn esp32:esp32:esp32 --input-dir .work/cache/module3-scale-b32-build Module3_Scale/firmware/ImmortalsScale
 ```
 
-The default build selects HX711 channel A at gain 128. For a bridge wired
-to `B+` and `B−`, add `--build-property "compiler.cpp.extra_flags=-DIMMORTALS_HX711_INPUT_B=1"`
-to the compile command, using a separate build directory. Upload from that
-directory. The serial boot message identifies the selected input and gain.
+The serial boot message for this station is `HX711 input=B gain=32`.
+For hardware wired to channel A, omit the B build property and use a separate
+build directory. The default then selects A/128.
 Each input has its own saved calibration, including the mount reference.
 The default A build reads the original calibration record. After power-up
 or a gap, the B build discards the first word and four settling conversions
@@ -89,9 +92,9 @@ durable capture are future integration work.
 Status is **Implemented but not fully verified**. On 9 December 2026 the
 Module 3 ESP32 passed flash verification and sent 36 consecutive readings
 over USB. LiDAR distance ranged from 77 to 83 mm, with a median of 80 mm.
-The HX711 reported raw counts with the load cells disconnected. In a later
-run with the four cells connected, the empty bridge saturated at the negative
-ADC limit, and a 193 g load also gave invalid weight readings. A Windows BLE
-client received both notifications on two successive connections. Bridge
-repair, weight and height calibration, and dock checks are pending.
+Channel A clipped with the four cells connected. With the same bridge on B,
+the flashed B/32 image reported live counts and saved an empty tare. The 193 g
+load did not give a repeatable result. Calibrated weight and height remain
+unavailable. A Windows BLE client received both notifications on two successive
+connections. The next weight test uses the completed mount and a fresh tare.
 [Bench measurements and checks](tests/BENCH.md)

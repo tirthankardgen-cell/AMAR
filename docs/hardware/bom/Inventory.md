@@ -32,11 +32,11 @@ termination still need verification. [Bench notes](../../../Module3_Scale/tests/
 
 ## Other inventory
 
-The module BOM identifies existing hardware in Tables 1, 3 and 4. Rows O01–O05
+The archived purchasing BOM identifies existing hardware in Tables 1, 3 and 4 under its original numbering. Rows O01–O05
 in the prototype workbook corroborate five entries. The editable BOM records
 the existing ECG leads, and the master plan documents the open battery and
 solar panel specifications.
-[Module BOM](Immortals_Purchase_BOM_by_Module_v2.pdf) ·
+[Module BOM](../../../archive/documentation/2026-12-09/hardware/bom/Immortals_Purchase_BOM_by_Module_v2.pdf) ·
 [Prototype workbook](history/Immortals_Prototype_BOM_2026-11-16.xlsx) ·
 [Editable BOM](Immortals_Purchase_BOM.xlsx) ·
 [Master plan, Sections 3.4 and 16.5](../../planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
@@ -44,8 +44,8 @@ solar panel specifications.
 | Item | Quantity recorded | Source | Identification or count notes |
 |---|---:|---|---|
 | Raspberry Pi 5 | 2 | Owner, 3 Dec 2026 | One for the sender suitcase and one for the receiver gateway. |
-| Raspberry Pi 2 | 1 | Owner, 3 Dec 2026 | Received from Amazon. First choice for the detachable controller trial. |
-| Raspberry Pi Zero 2 W | 1 | Owner, 3 Dec 2026 | In use on another project. Borrow only if the Raspberry Pi 2 trial fails. |
+| Raspberry Pi 2 | 1 | Owner, 3 Dec 2026 | Received from Amazon. Earlier tab bench-trial option. |
+| Raspberry Pi Zero 2 W | 1 | Owner, 3 Dec 2026 | Module 2 touchscreen tab target. Last reported in use on another project. |
 | ESP32 board | 1 | Owner, 2 Dec 2026 | Module 3 controller. USB identified an ESP32-D0WD-V3 rev. 3.1 with a CH9102 USB bridge. |
 | Three-wire half-bridge load cells | 5 | Owner, 8 Dec 2026 | Four wired to the HX711, one spare. Red is the centre tap. Capacity unconfirmed. |
 | HX711 load-cell amplifier / ADC board | 1 | Owner, 3 Dec 2026 | Module 3 bridge inputs B+ and B−. The ESP32 reads channel B at gain 32. |

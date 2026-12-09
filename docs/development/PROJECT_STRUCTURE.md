@@ -18,13 +18,14 @@ Immortals/
 ├── Sender/                                preserved sender baseline/versions
 ├── Receiver/                              preserved receiver baseline/versions
 ├── docs/
-│   ├── planning/                          current master, requirements, implementation status
-│   ├── architecture/                      supplied architecture images
+│   ├── planning/                          master requirements and implementation status
+│   ├── architecture/                      module interfaces and system drawings
 │   ├── hardware/                          wiring, prototype decisions, bom/ and dated BOM history
+│   ├── research/patents/                  patent briefs, principal's note and keyword expansion
 │   └── development/                       development.md, structure, organization/move records
-├── tools/project/                         reusable local checks
+├── tools/project/                         repository checks and wiring PDF generator
 ├── artifacts/                             local evidence, browser captures, logs
-├── archive/                               historical sessions/snapshots/references
+├── archive/                               retired guides, sessions, snapshots and original sources
 └── .work/                                 private access note, backups, caches
 ```
 
@@ -32,10 +33,10 @@ Immortals/
 
 | Local component | Documented deployment | Role |
 |---|---|---|
-| `Sender_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` | Offline patient touchscreen and Zigbee sender |
+| `Sender_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` | Module 1 Raspberry Pi 5 main unit, offline patient workflow and Zigbee sender |
 | `Receiver_v2/` | `/home/pi/Desktop/Immortals_Receiver_v2` | Receiver gateway and Firebase uploader |
 | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` | Standalone local speech tester |
-| `Module3_Scale/` | ESP32 DevKit flash | Arduino firmware for the detachable weight and height station |
+| `Module3_Scale/` | ESP32 DevKit flash | Module 3 ESP32 weight and height station |
 | `Sender/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved sensor/Zigbee release |
 | `Receiver/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved receiver release |
 | `Website/` | Its own Git repository/Vercel root | Cloud patient dashboard |
@@ -46,6 +47,9 @@ documented environment; Pi environments and website dependencies are retained.
 The receiver v2 service is `immortals-receiver-v2.service`. Source synchronization
 is available from [sender v2 sync](../../Sender_v2/sync.py) and
 [gateway v2 sync](../../Receiver_v2/sync.py).
+
+Module 2 is the Raspberry Pi Zero 2 W touchscreen tab. Its [wiring guide](../hardware/MODULE2_TAB_WIRING.md)
+is active. A separately deployed tab application is planned.
 
 The root `.gitmodules` maps `Website/` to its standalone GitHub repository. A
 complete fresh checkout uses `git clone --recurse-submodules`; an existing clone
@@ -71,6 +75,7 @@ components; future integration follows the [master/status mapping](../planning/I
 | Cross-component specification or status | `docs/planning/` |
 | Architecture drawings and diagrams | `docs/architecture/` |
 | Wiring, hardware references | `docs/hardware/` |
+| Current patent research and principal's handoff | `docs/research/patents/` |
 | Current purchase workbook and print checklist | `docs/hardware/bom/` |
 | Distinct superseded BOM research | `docs/hardware/bom/history/` |
 | Mandatory append-only development log | `docs/development/development.md` |
@@ -78,13 +83,17 @@ components; future integration follows the [master/status mapping](../planning/I
 | Reusable workspace checks | `tools/project/` |
 | Screenshots and browser evidence | `artifacts/screenshots/`, `artifacts/browser/` |
 | Captured validation and logs | `artifacts/validation/`, `artifacts/logs/` |
+| Original module photos | `artifacts/validation/module3/2026-12-09/photos/` (local evidence) |
+| Superseded published guides and planning sources | `archive/documentation/2026-12-09/` |
 | Historical one-off scripts and session notes | `archive/work-sessions/` |
 | Previous source snapshots / reference downloads | `archive/source-snapshots/`, `archive/references/` |
 | Private access, Pi backups, download/model cache | `.work/PI_ACCESS.md`, `.work/backups/`, `.work/cache/` |
 
 Private local material and generated evidence are excluded by the root
 `.gitignore`, except the archive/evidence indexes and the two explicitly tracked
-16 November BOM validation summaries and the narrowly allowlisted original 2025 project report/source index under `archive/references/legacy-project-report-2025`. The [20 November move record](organization/2026-11-20-legacy-report-move.json) records that source move. `Website/.gitignore` continues to govern its separate repository.
+16 November BOM validation summaries, the 2025 project report and the tracked
+December documentation archive. The [20 November move record](organization/2026-11-20-legacy-report-move.json)
+records the original report. `Website/.gitignore` governs its separate repository.
 Keep runtime patient databases/results and gateway credentials on their intended
 devices and outside source synchronization.
 
@@ -127,16 +136,10 @@ The historical record checks file preservation against that date's baseline.
 Later intentional feature changes can differ from that snapshot; routine
 structure/link checks use the command without `--record`.
 
-## 17 November documentation consolidation
+## Document history
 
-The master now lives in `docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md`.
-The root planning shortcuts were removed; original requirements and notes remain
-in `docs/planning`. BOMs live in `docs/hardware/bom`, with dated historical files
-kept separately. Same-directory duplicate v2 `project.md` manuals were removed;
-the corresponding README remains canonical. Runtime/release manuals, independent
-website documentation and synchronized speech evidence retain their deployment
-boundaries and are discoverable through [the central index](../README.md).
-
-Read and update [development.md](development.md) for every change. The
-[consolidation report](ORGANIZATION_REPORT_2026-11-17.md) and
-[move record](organization/2026-11-17-moves.json) explain the changes.
+The [documentation index](../README.md) links active module guides, procurement,
+research and software manuals. The [9 December move record](organization/2026-12-09-moves.json)
+maps the retired guides, relocated research files and local photographs.
+Earlier consolidation is recorded in the [17 November manifest](organization/2026-11-17-moves.json).
+Append each new change to [development.md](development.md).

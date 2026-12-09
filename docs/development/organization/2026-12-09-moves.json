@@ -1,0 +1,159 @@
+{
+  "schema_version": 2,
+  "state": "verified",
+  "recorded_at": "2026-12-09T22:24:41+05:30",
+  "baseline_commit": "a8121d10f8055bab0c1f8bbe01a97b3df932f0db",
+  "checksum": "SHA-256 of file bytes, with CRLF normalized to LF for Markdown",
+  "moves": [
+    {
+      "source": "docs/Immortals_Agent_Spec.md",
+      "target": "archive/documentation/2026-12-09/Immortals_Agent_Spec.md",
+      "category": "retired",
+      "sha256": "1e3c467611dbed4e45138d8242a2abcff4aecf2b32b9496061214241b38e64d2"
+    },
+    {
+      "source": "docs/Immortals_Circuit_Build_Guide.pdf",
+      "target": "archive/documentation/2026-12-09/Immortals_Circuit_Build_Guide.pdf",
+      "category": "retired",
+      "sha256": "a28a4cbdd66bcbbece0417e601b65c7fcfee2a000a034e79878aa8d59f2c8c40"
+    },
+    {
+      "source": "docs/Immortals_Wiring_Guide.md",
+      "target": "archive/documentation/2026-12-09/Immortals_Wiring_Guide.md",
+      "category": "retired",
+      "sha256": "bc27352ae320656dab56767e41f0e20e1bf6b27ed037c78afba3c905b9e295ac"
+    },
+    {
+      "source": "docs/Immortals_Wiring_Guide.pdf",
+      "target": "archive/documentation/2026-12-09/Immortals_Wiring_Guide.pdf",
+      "category": "retired",
+      "sha256": "3ed7250c126fb835fd4112b274b8914b73e048829e02e9b53fb070d7b122d403"
+    },
+    {
+      "source": "docs/hardware/PROTOTYPE_ARCHITECTURE_2026-11-16.md",
+      "target": "archive/documentation/2026-12-09/hardware/PROTOTYPE_ARCHITECTURE_2026-11-16.md",
+      "category": "retired",
+      "sha256": "fd9f5c4c4aadce04dcfb48ad134e3e3848ed921f1fc0d02435001c79e155f9de"
+    },
+    {
+      "source": "docs/hardware/PROTOTYPE_REVIEW_2026-12-08.md",
+      "target": "archive/documentation/2026-12-09/hardware/PROTOTYPE_REVIEW_2026-12-08.md",
+      "category": "retired",
+      "sha256": "bf0342d570a25fc542016abe6b5a2381f648d4373ceacfd2dbf53683eb60c1d4"
+    },
+    {
+      "source": "docs/hardware/Raspberry_Pi_5_Sensor_Wiring_Guide.docx",
+      "target": "archive/documentation/2026-12-09/hardware/Raspberry_Pi_5_Sensor_Wiring_Guide.docx",
+      "category": "retired",
+      "sha256": "d6427d27e23524d61fa792ab35645f3200ae9d725d9104a728a00b343ee83696"
+    },
+    {
+      "source": "docs/hardware/bom/Immortals_Purchase_BOM_by_Module_v2.pdf",
+      "target": "archive/documentation/2026-12-09/hardware/bom/Immortals_Purchase_BOM_by_Module_v2.pdf",
+      "category": "retired",
+      "sha256": "c0266bfaa8b2a939e5957d0c016bba98a2db0b8fe8f79b3a5f7625b11575d435"
+    },
+    {
+      "source": "docs/planning/GOAL_REQUIREMENTS.md",
+      "target": "archive/documentation/2026-12-09/planning/GOAL_REQUIREMENTS.md",
+      "category": "retired",
+      "sha256": "950ba5764b38d030f93d58662c5016546e71d8c1c5467ed30a7ac9a1defd3f54"
+    },
+    {
+      "source": "docs/planning/PROJECT_UPGRADE_PLAN.md",
+      "target": "archive/documentation/2026-12-09/planning/PROJECT_UPGRADE_PLAN.md",
+      "category": "retired",
+      "sha256": "202b70e08e7840e8311d9a2865fe40f2983a8d01ce7fa233fe3ffba433215f3e"
+    },
+    {
+      "source": "docs/planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.docx",
+      "target": "archive/documentation/2026-12-09/planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.docx",
+      "category": "retired",
+      "sha256": "b00297fc2ad51eb63c916e4dd55d137e2b0b98ee494178a80b85bb51fab392dd"
+    },
+    {
+      "source": "docs/planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.pdf",
+      "target": "archive/documentation/2026-12-09/planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-19.pdf",
+      "category": "retired",
+      "sha256": "85cfb7d1879021aa20f3e849f4131888cdb4d5e6e4b0d43bb00e30740b4f33f0"
+    },
+    {
+      "source": "docs/development/ORGANIZATION_REPORT.md",
+      "target": "archive/documentation/2026-12-09/development/ORGANIZATION_REPORT.md",
+      "category": "retired",
+      "sha256": "e605473140acb82538267658599f4cde69f1eadf95a375f61326658da3cd6b50"
+    },
+    {
+      "source": "docs/development/ORGANIZATION_REPORT_2026-11-17.md",
+      "target": "archive/documentation/2026-12-09/development/ORGANIZATION_REPORT_2026-11-17.md",
+      "category": "retired",
+      "sha256": "8d6bdc5aa1defb44c67eb9a404e9c354ae2b49cea0e03cc39a8343e13633abc9"
+    },
+    {
+      "source": "docs/planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx",
+      "target": "docs/research/patents/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx",
+      "category": "current",
+      "sha256": "eef7808055459fc2f38e214cb0daad7a4de571dd2b8de2f8407a9fb484f77a62"
+    },
+    {
+      "source": "docs/planning/IMMORTALS_PATENT_SEARCH_NOTE_FOR_PRINCIPAL_2026-11-20.docx",
+      "target": "docs/research/patents/IMMORTALS_PATENT_SEARCH_NOTE_FOR_PRINCIPAL_2026-11-20.docx",
+      "category": "current",
+      "sha256": "806d7ebfbc7e5dfd4f839b3253a3ac3f0587fc1be4d11ddbb9d3f91d7d5814f8"
+    },
+    {
+      "source": "docs/planning/IMMORTALS_PATENT_SEARCH_NOTE_2026-11-20.pdf",
+      "target": "docs/research/patents/IMMORTALS_PATENT_SEARCH_NOTE_2026-11-20.pdf",
+      "category": "current",
+      "sha256": "95714722048b9f29bd8b9fce40d247c2e5a0d960fcdff4f841c59547b1de9987"
+    },
+    {
+      "source": "docs/planning/IMMORTALS_Patent_Search_Keyword_Expansion_Dec_2026.docx",
+      "target": "docs/research/patents/IMMORTALS_Patent_Search_Keyword_Expansion_Dec_2026.docx",
+      "category": "current",
+      "sha256": "48d7ebf56a3a6b2fd122e618b7fe60687d6857a56b67c193fba18b15b859e7d5"
+    },
+    {
+      "source": "1.jpeg",
+      "target": "artifacts/validation/module3/2026-12-09/photos/1.jpeg",
+      "category": "local-evidence",
+      "sha256": "f35ed3fc25a41ee813c358cc73c661231f18a6ac359f1319da181b37ee104628"
+    },
+    {
+      "source": "2.jpeg",
+      "target": "artifacts/validation/module3/2026-12-09/photos/2.jpeg",
+      "category": "local-evidence",
+      "sha256": "4e53517975536e90215749a16a5562c38d06a7e39dfd5aef5fb6092ac87a99c8"
+    },
+    {
+      "source": "3.jpeg",
+      "target": "artifacts/validation/module3/2026-12-09/photos/3.jpeg",
+      "category": "local-evidence",
+      "sha256": "a17c032a59214e14d76e55a7cbaffc2bddb4f99ce6f375532de67b454b3df96d"
+    },
+    {
+      "source": "4.jpeg",
+      "target": "artifacts/validation/module3/2026-12-09/photos/4.jpeg",
+      "category": "local-evidence",
+      "sha256": "6cfe7b56b1e2a90e0f2d92bc0dcd65fb2c4ac189557aa492912c288aa33278e2"
+    },
+    {
+      "source": "5.jpeg",
+      "target": "artifacts/validation/module3/2026-12-09/photos/5.jpeg",
+      "category": "local-evidence",
+      "sha256": "8194edfbd5d22bfa64729cd8983f1794425f5aed120cbc89491f185dc78cd506"
+    },
+    {
+      "source": "6.jpeg",
+      "target": "artifacts/validation/module3/2026-12-09/photos/6.jpeg",
+      "category": "local-evidence",
+      "sha256": "f6e51b507a3b26f8104e56329a6f619b848ae97be32c1ecbe6e74a73ab1e8282"
+    },
+    {
+      "source": "7.jpeg",
+      "target": "artifacts/validation/module3/2026-12-09/photos/7.jpeg",
+      "category": "local-evidence",
+      "sha256": "348e1c198ab1d6a39183f144c55ee462acdf735bca1a3444c6dfb79c9c246986"
+    }
+  ]
+}

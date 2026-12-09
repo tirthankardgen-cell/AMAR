@@ -2,6 +2,9 @@
 .work/
 archive/*
 !archive/README.md
+!archive/documentation/
+archive/documentation/*
+!archive/documentation/2026-12-09/
 !archive/references/
 archive/references/*
 !archive/references/legacy-project-report-2025/

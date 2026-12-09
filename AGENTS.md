@@ -15,6 +15,11 @@ superseding updates; earlier stage restrictions do not override later scope.
 Record implementation gaps against the master instead of silently changing its
 requirements or marking unverified work complete.
 
+Use Module 1 for the Raspberry Pi 5 main unit, Module 2 for the Raspberry Pi
+Zero 2 W touchscreen tab, and Module 3 for the ESP32 weight and height station.
+The receiver gateway is separate. The [current hardware guides](docs/hardware/README.md)
+govern module wiring. Dated originals live in the [archive](archive/README.md).
+
 ## Architecture and implementation
 
 - Sender operation is offline-first. Gateway Firebase credentials and cloud
@@ -34,7 +39,7 @@ requirements or marking unverified work complete.
 
 Use the [project structure guide](docs/development/PROJECT_STRUCTURE.md).
 Keep the established component roots `Sender`, `Receiver`, `Sender_v2`,
-`Receiver_v2`, `Website`, and `Speech_Test_Phase3`; the master documents their
+`Receiver_v2`, `Website`, `Speech_Test_Phase3`, and `Module3_Scale`; the master documents their
 source and deployment locations. Keep `Website/.git` and its standalone
 deployment root intact. Component launchers, tests, configs, and sync scripts
 stay with their component.

@@ -1,30 +1,14 @@
 # Historical project material
 
-This local archive preserves previous work. This navigation index is tracked;
-archived contents are excluded by the root `.gitignore`, except the explicitly allowlisted original 2025 project report and its source index. Active components remain
-at the project root; the
-[master project plan](../docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
-is in the shared documentation hub.
+Current build instructions are in the [hardware index](../docs/hardware/README.md). The archive preserves original source documents, dated design decisions and release evidence.
 
-| Folder | Purpose |
+| Collection | Contents |
 |---|---|
-| `work-sessions/2026-11/scripts/` | Original one-off audit/deployment/repair/helper scripts |
-| `work-sessions/2026-11/commands/` | Original command payloads and console text |
-| `work-sessions/2026-11/notes/` | Original work-state and protocol notes |
-| `source-snapshots/close-button-before/` | Sender UI sources before the Close control update |
-| `source-snapshots/whisper-before-indic/` | Speech tester sources before the IndicConformer update |
-| `references/` | Downloaded Indic/romanization/Whisper reference code |
-| [Original project report, 2025](<references/legacy-project-report-2025/Healthcare Progress Report 1.pdf>) | Preserved report from the unfinished original project; see [source index](references/legacy-project-report-2025/README.md) and [20 November move record](../docs/development/organization/2026-11-20-legacy-report-move.json) |
-| `generated/` | Preserved bytecode from the old work and component folders |
-| `organization/2026-11-13/` | File inventory, bounded move script, manifest, original document backups |
+| [Superseded documentation](documentation/2026-12-09) | December wiring, firmware and purchasing drafts with earlier module numbers, earlier prototype decisions, planning inputs, original Pi wiring and earlier patent-search and organization reports. |
+| [Original 2025 project report](<references/legacy-project-report-2025/Healthcare Progress Report 1.pdf>) | Report and [source record](references/legacy-project-report-2025/README.md). |
+| `work-sessions/`, `source-snapshots/`, `references/` | Local audit scripts, previous source versions and reference downloads. |
+| `organization/2026-11-13/` | Local inventory, bounded move script, manifest and original document backups. |
 
-Historical scripts retain their original paths and import/working-directory
-assumptions. They record earlier operations; use the component guides and
-component `sync.py` for current supported source synchronization. The
-[organization report](../docs/development/ORGANIZATION_REPORT.md) explains how
-to trace an original path to its preserved file.
+The [9 December move record](../docs/development/organization/2026-12-09-moves.json) maps each source path to its destination and checksum. Archived originals retain their original text and relative links. To follow those links in their original layout, [browse the repository before reorganization](https://github.com/tirthankardgen-cell/Immortals/tree/a8121d10f8055bab0c1f8bbe01a97b3df932f0db).
 
-Device backup archives remain private under `.work/backups/pi`; staged model
-and package downloads remain under `.work/cache`. Sensor/Zigbee release
-snapshots stay within `Sender/versions` and `Receiver/versions` as specified by
-the master plan.
+The tracked documentation archive and 2025 report travel with a checkout. Private Pi backups and download caches live under `.work`. Version-specific application manuals remain beside the preserved releases in `Sender/versions` and `Receiver/versions`.

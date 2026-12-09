@@ -8,7 +8,7 @@ unfinished project; it is not current implementation or clinical acceptance.
 
 The owner-approved comparison and selective adoption are in
 [master Section 16](../../../docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
-and the [20 November patent-search brief](../../../docs/planning/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx).
+and the [20 November patent-search brief](../../../docs/research/patents/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx).
 The owner does not know the public-disclosure history; prior patent filings are
 also unknown. The cover date does not establish publication or legal ownership.
 

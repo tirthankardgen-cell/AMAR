@@ -1,90 +1,32 @@
 # Immortals
 
-Portable, offline-first health screening and patient monitoring on Raspberry Pi 5.
+Immortals is an offline-first Raspberry Pi system for multilingual health screening and patient monitoring. The sender records encounters locally. A separate receiver gateway queues uploads to Firebase when connectivity returns.
 
-Start with the [master project plan](docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md).
-It is the main plan for the whole project: scope, architecture, hardware direction,
-December 2026 target, and acceptance criteria. The [implementation status index](docs/planning/IMPLEMENTATION_STATUS.md)
-connects that plan to the current components and their recorded evidence.
+## Hardware and software
 
-## Architecture
-
-**Sensors → sender/local patient record → Zigbee → receiver gateway → Firebase → website.**
-
-The sender operates offline. The gateway owns Firebase uploads. Patient identity,
-monitoring sessions, original capture times, durable queues, and independent
-acquisition/UI/transport workers are shared requirements across the project.
-Offline speech, document capture, VLM processing, and Qwen summaries extend this
-same patient workflow under the master plan.
-
-## Components
-
-| Folder | Purpose | Start here |
+| Hardware | Responsibility | Build and implementation |
 |---|---|---|
-| `Sender_v2/` | Current patient touchscreen, sensor acquisition, recordings, Zigbee outbox | [Sender guide](Sender_v2/README.md) |
-| `Receiver_v2/` | Current Zigbee gateway, durable storage, Firebase upload worker | [Gateway guide](Receiver_v2/README.md) |
-| `Website/` | Patient dashboard; independent Git repository and Vercel application | [Website guide](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md) |
-| `Speech_Test_Phase3/` | Standalone Hindi/Bengali offline speech and speaker tester | [Speech guide](Speech_Test_Phase3/README.md) |
-| `Sender/` | Preserved sensor/Zigbee baseline, original references, three sender versions | [Sender baseline](Sender/project.md) |
-| `Receiver/` | Preserved receiver baseline, original references, release snapshot | [Receiver baseline](Receiver/project.md) |
+| Module 1 — Raspberry Pi 5 main unit | Owns patient sessions, acquisition, offline inference and the Zigbee outbox. | [Main-unit wiring](docs/hardware/MODULE1_MAIN_WIRING.md) and [Sender v2](Sender_v2/README.md) |
+| Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Detachable display, camera, microphones and IR surface-temperature capture. Tab integration is planned. | [Tab wiring](docs/hardware/MODULE2_TAB_WIRING.md) |
+| Module 3 — ESP32 weight and height station | Four load cells, HX711 and VL53L0X. Bench firmware streams over USB and BLE. Weight calibration awaits the mount. | [Station wiring](docs/hardware/MODULE3_SCALE_WIRING.md) and [ESP32 firmware](Module3_Scale/README.md) |
+| Receiver gateway | Receives Zigbee records, persists them and owns Firebase uploads. | [Receiver v2](Receiver_v2/README.md) |
+| Patient dashboard | Displays synchronized records. The website is an independent Git repository and Vercel application. | [Website guide](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md) |
 
-These component folder names and their Pi deployment paths follow the master
-plan. Their launchers, environments, and source synchronization remain component-local.
+The [master project plan](docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md) defines requirements and acceptance. The [implementation status](docs/planning/IMPLEMENTATION_STATUS.md) identifies what has been demonstrated. Start a build with the [hardware guides](docs/hardware/README.md) and [current stock inventory](docs/hardware/bom/Inventory.md).
 
-For a complete checkout, including the independent website repository:
+## Working with the repository
 
-```powershell
+Clone with the website submodule, or run `git submodule update --init --recursive` in an existing clone.
+
+```sh
 git clone --recurse-submodules https://github.com/tirthankardgen-cell/Immortals.git
 ```
 
-For an existing clone, run `git submodule update --init --recursive` from its
-root. `.gitmodules` records the website repository; the project pins its exact
-commit. Website document links use its GitHub repository so they work in the
-published documentation. The same files are available locally under `Website/`.
-
-## Project resources
-
-| Location | Contents |
-|---|---|
-| [Documentation index](docs/README.md) | Single hub for the master, planning, BOMs, wiring, decisions and component manuals |
-| [BOM and purchase files](docs/hardware/bom/README.md) | Latest print checklist, editable purchase workbook and dated research history |
-| [development.md](docs/development/development.md) | Mandatory dated change, decision, validation and recovery history |
-| [Project structure](docs/development/PROJECT_STRUCTURE.md) | Folder map, file placement rules, legacy versions, validation commands |
-| `tools/project/` | Workspace verification and local regression-check runner |
-| [Artifacts index](artifacts/README.md) | Local screenshots, browser captures, logs, validation evidence |
-| [Archive index](archive/README.md) | Historical scripts, source snapshots, references, organization records |
-| `.work/` | Private Pi access note, device backups, reusable download/model caches |
-
-All shared documents are under `docs/`; start with its index. Redundant root
-planning shortcuts have been removed. Component manuals stay beside their
-operational code and are linked from the same index. Supporting plans and
-historical snapshots are interpreted through the master plan.
-
-## Local checks
-
-From this project folder:
+Run the workspace checker from the repository root. On Windows the project runner also executes the component suites using their documented environments.
 
 ```powershell
 python -B tools/project/check_workspace.py
 ./tools/project/run_checks.ps1
 ```
 
-The runner checks workspace links, receiver tests, the v2 cross-role contract,
-model-free speech tests, and the website's lint/type/test/build checks. Sender
-baseline tests run on Linux and are explicitly reported as skipped on Windows.
-Pi hardware and full field acceptance use the component guides and the master
-plan's acceptance lists.
-
-For website development:
-
-```powershell
-./Website/scripts/with-node.ps1 npm run dev
-```
-
-The [organization report](docs/development/ORGANIZATION_REPORT.md) records the
-13 November 2026 folder changes, preservation checks, and local test results.
-
-The [17 November consolidation record](docs/development/ORGANIZATION_REPORT_2026-11-17.md)
-records document/BOM choices, duplicate removals and exact source-to-destination paths.
-Every agent must update [development.md](docs/development/development.md) in the
-same commit as every repository change.
+The [documentation index](docs/README.md) covers the hardware, interface contracts, component manuals and patent research. The [structure guide](docs/development/PROJECT_STRUCTURE.md) lists active source roots, deployment paths and preserved releases. Record changes in the [development log](docs/development/development.md).

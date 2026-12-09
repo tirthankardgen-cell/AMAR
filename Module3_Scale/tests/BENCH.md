@@ -1,4 +1,4 @@
-# Module 3 bench checks
+# Module 3 — ESP32 weight and height bench checks
 
 Load the [firmware](../README.md) and bring up the
 [sensor circuit](../../docs/hardware/MODULE3_SCALE_WIRING.md) one board at
@@ -90,3 +90,19 @@ The Windows laptop connected to the station twice over BLE. On each
 connection it received 12 raw notifications and 12 measurement packets.
 Eleven packets overlapped with the USB capture and matched in sequence,
 sample timestamps, raw readings and unavailable calibrated fields.
+
+## 9 December 2026 — Channel B and the mounting handoff
+
+Four flash regions verified on COM7. The board booted with `HX711 input=B gain=32`.
+With red 1 on E+, red 3 on E−, red 2 on B+ and red 4 on B−, the ESP32
+returned 21 empty readings with a median of −177,878 raw counts. The empty
+`TARE` returned `OK saved`. The 193 g centre reference later gave a median
+of +1,894 counts above tare. After the final removal, 24 readings with the
+platform confirmed empty had a median of +4,202. The recorder skipped
+`CAL 0.193` and the device continued to report `kg=NA`.
+
+The green board served as a temporary platform. Testing is paused while the
+four-cell mount is made. Resume with a fresh empty tare, repeatable centre
+and corner loads and an independently checked height reference. Battery and
+dock transitions have yet to be measured. The dated captures and firmware
+upload are identified in the [development log](../../docs/development/development.md).

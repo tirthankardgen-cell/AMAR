@@ -1,30 +1,19 @@
-# BOM and purchase documents
+# Inventory and purchasing
 
-The [hardware inventory](Inventory.md) lists on-hand equipment and the Rana
-Electronics purchases. Edit or filter the list in [Inventory.xlsx](Inventory.xlsx).
-
-All BOM workbooks and the supplied print checklist live here. Use the dates and
-roles below instead of treating every workbook as the same purchase list.
-
-| Document | Role and source date |
+| Record | Purpose |
 |---|---|
-| [Purchase print checklist](Immortals_Purchase_BOM_Print.pdf) | Latest supplied purchase checklist, 17 November 2026. Automatic BP inflation parts, selected fixed-focus camera, handwritten update column. INR 11,408.40 for priced items; several BP parts and shipping remain unpriced. |
-| [Editable purchase workbook](Immortals_Purchase_BOM.xlsx) | Latest supplied editable workbook, saved 17 November 2026 at 01:54:29 IST, originally `purchase bom.xlsx`. Retains earlier BP/camera alternatives and battery calculations. INR 10,535.48 under its saved selection. |
-| [16 November purchase costing](history/Immortals_Purchase_Only_BOM_Dec15_2026-11-16.xlsx) | Superseded purchase costing associated with the recorded 16 November validation, INR 10,593.50 under its original selection. Historical comparison only. |
-| [16 November broad research BOM](history/Immortals_Prototype_BOM_2026-11-16.xlsx) | Historical four-sheet supplier research, design notes and power scenarios. Retains unique research that is absent from the purchase-only files. |
+| [Current inventory](Inventory.md) and [editable workbook](Inventory.xlsx) | Stock, identification, and parts allocated to Module 3. In Excel, filter `Module 3 qty` to values greater than zero. |
+| [Rana Electronics register](Immortals_Rana_Electronics_Purchase_Register_UPDATED.md) and [source workbook](Immortals_Rana_Electronics_Purchase_Register_UPDATED.xlsx) | Supplier record of 27 purchase lines totaling ₹6,075. Invoices and quantities used in a build have different meanings. |
+| [17 November purchase checklist](Immortals_Purchase_BOM_Print.pdf) | Printed procurement estimate for automatic BP inflation and the selected fixed-focus camera. Priced lines total ₹11,408.40. |
+| [17 November editable costing](Immortals_Purchase_BOM.xlsx) | Includes other BP and camera choices and battery calculations. Saved selection totals ₹10,535.48. |
+| [16 November purchase costing](history/Immortals_Purchase_Only_BOM_Dec15_2026-11-16.xlsx) and [research BOM](history/Immortals_Prototype_BOM_2026-11-16.xlsx) | Historical cost and power estimates retained with their assumptions. |
 
-The print checklist and spreadsheet differ in BP scope and total. The later
-checklist requests automatic inflation; the spreadsheet retains a manual bulb
-route. Organization preserves both originals without silently changing prices,
-engineering requirements or formulas. Reconcile the chosen purchase configuration
-before buying. Earlier verification records apply to their dated source files.
+## Components by module
 
-All four files were moved without modifying bytes. Original paths and SHA-256
-hashes are in the [move record](../../development/organization/2026-11-17-moves.json).
-See the [master plan](../../planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md),
-[hardware decisions](../PROTOTYPE_ARCHITECTURE_2026-11-16.md) and
-[development log](../../development/development.md).
+| Module | Main components | Allocation or procurement status |
+|---|---|---|
+| Module 1 — Raspberry Pi 5 main unit | Pi 5, ADS1115, AD8232, MAX30102 and XBee. Proposed additions include Nano ECG isolation, GPS, HX710B and actuator drivers. | The current sender uses ADS1115 for ECG. Check the stock and driver protection for each actuator before allocating parts to the proposed wiring. |
+| Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Waveshare 7-inch display, 5 MP camera, two INMP441 microphones, GY-906 and proposed INA219 battery monitoring. | Confirm the Zero 2 W is available from the other project. The battery regulator and dock interface remain open. |
+| Module 3 — ESP32 weight and height station | ESP32, four three-wire cells, HX711, VL53L0X and a single-cell supply with a two-pin dock. | The [allocation table](Inventory.md#module-3-parts-in-use-or-allocated) records exact stock quantities, including the sole MT3608. |
 
-Keep one current file per purpose. Put superseded versions with unique content
-in `history/` with a date, and link the current file here. Do not use generated
-output folders as the long-term home for project purchase documents.
+Use the [module wiring guides](../README.md) for physical connections. The earlier by-module purchasing PDF uses superseded station numbers and is filed with the [archived source documents](../../../archive/README.md).

@@ -18,6 +18,7 @@ COMPONENT_ENTRYPOINTS = (
     "Sender_v2/main.py",
     "Receiver_v2/main.py",
     "Speech_Test_Phase3/speech_test.py",
+    "Module3_Scale/firmware/ImmortalsScale/ImmortalsScale.ino",
     "Website/package.json",
 )
 LINK = re.compile(r"!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\n]*)\)")
@@ -63,9 +64,13 @@ def check_links(errors: list[str]) -> dict:
             "artifacts/README.md", "archive/README.md", "tools/project/README.md",
             "artifacts/validation/BOM_RESEARCH_2026-11-16.md",
             "artifacts/validation/PURCHASE_BOM_2026-11-16.md",
+            "Module3_Scale/README.md", "Module3_Scale/tests/BENCH.md",
+            "Sender_v2/README.md", "Receiver_v2/README.md", "Speech_Test_Phase3/README.md",
+            "archive/references/legacy-project-report-2025/README.md",
         )
     ]
     documents.extend(sorted((ROOT / "docs").rglob("*.md")))
+    documents.extend(sorted((ROOT / "archive/documentation").glob("*/README.md")))
     documents.extend(sorted((ROOT / "Website/docs").rglob("*.md")))
     local_links = 0
     for document in documents:
@@ -100,8 +105,29 @@ def verify_file(relative: str, expected: str, errors: list[str]) -> None:
 
 def check_record(relative: str, errors: list[str]) -> dict:
     manifest = json.loads(workspace_path(relative).read_text(encoding="utf-8-sig"))
+    if manifest.get("schema_version") == 2 and manifest.get("state") == "verified":
+        checked = local_absent = 0
+        for item in manifest["moves"]:
+            original, target = workspace_path(item["source"]), workspace_path(item["target"])
+            if original.exists():
+                errors.append(f"Former path still exists: {item['source']}")
+            if not target.is_file():
+                if item["category"] == "local-evidence":
+                    local_absent += 1
+                else:
+                    errors.append(f"Missing relocated file: {item['target']}")
+                continue
+            content = target.read_bytes()
+            if target.suffix.lower() == ".md":
+                content = content.replace(b"\r\n", b"\n")
+            if hashlib.sha256(content).hexdigest() != item["sha256"]:
+                errors.append(f"Relocated file differs from snapshot: {item['target']}")
+            checked += 1
+        return {"move_operations": len(manifest["moves"]), "moved_files_checked": checked,
+                "local_evidence_absent": local_absent}
     if manifest.get("schema_version") != 1 or manifest.get("state") not in {"applied", "verified"}:
-        errors.append("Organization record must have schema_version 1 and an applied or verified state.")
+        errors.append("Unsupported organization record version or state.")
+        return {}
     edits = {item["target"]: item for item in manifest["document_edits"]}
     for item in manifest["moved_files"]:
         if item["target"] in edits:

@@ -1,27 +1,11 @@
-# Hardware references
+# Hardware build guides
 
-The original [Raspberry Pi 5 sensor wiring guide](Raspberry_Pi_5_Sensor_Wiring_Guide.docx)
-is preserved without editing. Its text and wiring tables are also included in
-Appendix C of the [master project plan](../planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md).
+| Module | Hardware and scope | Bench status on 9 December 2026 |
+|---|---|---|
+| [Module 1 — Raspberry Pi 5 main unit](MODULE1_MAIN_WIRING.md) | Suitcase sender, sensors, processing, Zigbee and dock supplies | Sender v2 uses the ADS1115 ECG path. Nano ECG, battery monitoring and bench BP are proposed revisions. |
+| [Module 2 — Raspberry Pi Zero 2 W touchscreen tab](MODULE2_TAB_WIRING.md) | Display, touch, camera, stereo microphones and infrared surface temperature | Tab application, battery power path and local links await integration. |
+| [Module 3 — ESP32 weight and height station](MODULE3_SCALE_WIRING.md) | Four half-bridge cells, HX711 B/32, VL53L0X and two-contact power dock | USB readings and BLE reconnect recorded. Weight calibration is paused while the mount is built. Height and dock acceptance are open. |
 
-The guide describes the earlier Pi 5 sensor wiring. Use master Sections 4, 9, 12,
-13, and 15 for the intended sensor inventory, measurement interpretation,
-validation, and unresolved hardware choices. DHT22/BMP180 removal candidates,
-temperature choice, weight/height/BP additions, power, and enclosure requirements
-are tracked in the [implementation status index](../planning/IMPLEMENTATION_STATUS.md).
+The [printable wiring guide](MODULE_WIRING_GUIDE.pdf) is generated from these three build guides. The [stock inventory](bom/Inventory.md) lists the parts assigned to Module 3. The [BOM index](bom/README.md) distinguishes on-hand stock, supplier receipts and cost estimates.
 
-## Purchasing and prototype
-
-Build the ESP32 station using the [current Module 3 wiring guide](MODULE3_SCALE_WIRING.md).
-Current numbering is Module 1 for the Pi 5 main unit, Module 2 for the Pi tab
-and Module 3 for weight and height. The scale uses a two-pin power dock and
-continues sampling while docked.
-
-The [8 December prototype and project review](PROTOTYPE_REVIEW_2026-12-08.md)
-reconciles the updated three-module wiring with the current Sender v2 release
-and lists the checks required for the 15 December bench demonstration.
-
-Use the [BOM index](bom/README.md) for the latest supplied print checklist,
-editable workbook and explicitly dated historical research. The
-[16 November prototype notes](PROTOTYPE_ARCHITECTURE_2026-11-16.md) retain the
-original decisions; the BOM index records the later supplied document differences.
+Use the [hardware interfaces](../architecture/HARDWARE_INTERFACES.md) for transport and capture contracts, and the [recorded bench checks](../../Module3_Scale/tests/BENCH.md) for the ESP32. The [archive](../../archive/README.md) holds earlier board revisions and numbered purchasing drafts.

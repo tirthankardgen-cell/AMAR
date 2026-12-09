@@ -16,6 +16,7 @@ capture times, and patient/session provenance when adding new evidence.
 | `browser/root-session/` | Earlier root Playwright YAML and console logs |
 | `browser/website-session/` | Earlier website Playwright YAML and console logs |
 | `validation/work-sessions/2026-11/` | Original local sensor/radio/patient/speech verification JSON |
+| `validation/module3/2026-12-09/photos/` | Owner's original seven JPEGs of the ESP32 weight and height station, load cells, HX711 and temporary platform |
 | `validation/speech/fixtures/` | Retained reference WAVs and their metadata |
 | `logs/website/` | Captured website/emulator logs |
 
@@ -24,6 +25,6 @@ The current speech tester's `validation_indic/` tree remains in
 New organization/check results are stored under `validation/organization/` and
 `logs/organization/`.
 
-Use the [organization report](../docs/development/ORGANIZATION_REPORT.md) and
+Use the [organization report](../archive/documentation/2026-12-09/development/ORGANIZATION_REPORT.md) and
 move manifest to locate evidence mentioned by its former `output/` or `.work/`
 path. Existing evidence keeps its original content and date.

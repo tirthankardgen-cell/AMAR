@@ -1,14 +1,13 @@
 # Implementation status against the master plan
 
-**Index date:** 13 November 2026. **Main plan:**
+**Updated 9 December 2026.** Main plan
 [IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
-This index maps the master to the inspected local workspace and dated component
-reports. Those reports describe prior device/deployment checks. The folder
-organization performed on 13 November does not re-certify live hardware or cloud
-state. Local checks for the organization are recorded separately in the
-[organization report](../development/ORGANIZATION_REPORT.md).
+This index maps the master to the software releases and dated bench results.
+The module entries below identify the hardware used for each check and the
+acceptance work still open. Repository checks are recorded in the
+[development log](../development/development.md).
 
 ## Workstreams
 
@@ -18,7 +17,7 @@ state. Local checks for the organization are recorded separately in the
 | Stage B: patient workflow and local recordings | [Sender v2](../../Sender_v2/README.md), [patient contract tests](../../Sender_v2/tests/test_patient_flow.py), [patient wire protocol](../../Sender_v2/ZIGBEE_PROTOCOL.md) | Implemented but not fully verified | Complete field acceptance for patient choice/registration, stable recording, immutable context, outages, queue limits, restart and operator usability |
 | Stage C: gateway, radio and cloud | [Gateway v2](../../Receiver_v2/README.md), [gateway validation](../../Receiver_v2/VALIDATION.md) | Implemented but not fully verified | Complete combined radio/internet/power-loss and restart checks, acknowledgement semantics, patient isolation, durable recovery and measured latency |
 | Stage C: website and patient views | [Website](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md), its local tests and dated deployment notes | Implemented but not fully verified | Complete integrated patient-to-website acceptance and the master plan's release access review; future document/summary views remain separate work |
-| Stage D: physical product integration | [Hardware references](../hardware/README.md), master Sections 4 and 15 | In progress | USB microphone is documented/tested; Bluetooth scale, validated LiDAR height, dedicated BP, GPS/camera, battery/isolation, enclosure and IP testing remain open/planned |
+| Stage D: physical product integration | [Module wiring and bench status](../hardware/README.md), master Sections 4 and 15. Module 3 produced raw bridge and LiDAR readings on USB. BLE reconnect and a USB speech microphone have separate bench evidence. | In progress | Finish the four-cell mount, calibrate weight and height, and verify battery and dock operation. Tab integration, BP, GPS/camera, ECG electrical isolation and enclosure ingress testing remain open. |
 | Stage E: standalone speech testing | [Speech tester](../../Speech_Test_Phase3/README.md), [Pi validation report](../../Speech_Test_Phase3/VALIDATION.md) | Implemented but not fully verified | Real live speakers, overlap/noise, sustained sensor/radio/thermal checks and English coverage required by the full plan |
 | Stage E: patient-linked speech synchronization | Master Sections 8, 12, 13 and 14; website has a transcript view | Not started / planned | Patient/session audio capture, transcript outbox/transport, gateway persistence, Firebase delivery and end-to-end patient transcript acceptance |
 | Stage F: documents, offline VLM and Qwen summaries | Master Section 14 | Not started / planned | Camera workflow, original image retention, local model benchmarks, source-linked summaries, durable records, image transport and patient review UI |
@@ -28,7 +27,7 @@ state. Local checks for the organization are recorded separately in the
 
 These rows update planning scope, not live implementation/deployment acceptance.
 See master Sections 7.5, 14.8 and 16 and the
-[new patent-search brief](IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx).
+[new patent-search brief](../research/patents/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx).
 
 | Workstream | Status | Acceptance / next decision |
 |---|---|---|
@@ -45,36 +44,29 @@ acceptance is established by this document adoption.
 
 ## Decisions and implementation differences
 
-- **8 December bench prototype review.** The December wiring draft assigns ECG
+- **Module 1 — Raspberry Pi 5 main unit.** The proposed wiring assigns ECG
   to a Nano over a one-way optocoupled UART and ADS1115 A0 to battery voltage.
   Sender v2 still reads ECG on A0 and lead-off on A1/A2. Automatic recording
   also depends on the earlier sensor set. The new three-module wiring is
   **In progress** at design review and **Not started / planned** for the
   recorded integrated bench acceptance. See the
-  [prototype and project review](../hardware/PROTOTYPE_REVIEW_2026-12-08.md)
-  for corrected pin references, module tests and milestone gaps.
+  [main-unit wiring guide](../hardware/MODULE1_MAIN_WIRING.md)
+  for corrected pin references and the staged ECG and battery cutover.
 
-- **8 December Module 3 bench build.** Current numbering is Module 1 (Pi 5),
-  Module 2 (Pi tab), and Module 3 (ESP32 weight and height station).
-  Module 3 firmware is **Implemented but not fully verified**. The ESP32
-  Dev Module build compiles on Windows with Arduino ESP32 core 2.0.17.
-  Sensor accuracy and calibration, BLE on hardware, the two-contact power
-  path, eight-hour runtime and Pi 5 integration still need bench evidence.
-  [Wiring and power](../hardware/MODULE3_SCALE_WIRING.md) ·
-  [Firmware and test steps](../../Module3_Scale/README.md)
+- **Module 2 — Raspberry Pi Zero 2 W touchscreen tab.** Hardware integration
+  is **In progress** at design level. The integrated tab application,
+  patient-bound capture, local media transfer, battery supply and dock
+  acceptance are **Not started / planned**. [Tab wiring](../hardware/MODULE2_TAB_WIRING.md)
 
-- **9 December Module 3 USB bench test.** The ESP32 passed flash verification.
-  On COM7 the laptop received 36 consecutive frames with fresh LiDAR distances
-  (77–83 mm). The HX711 sent raw counts with its bridge inputs open. The
-  four-cell bridge, weight calibration, height reference and a ruler check,
-  BLE, docking, runtime and Pi integration remain open.
-  [Module 3 bench results](../../Module3_Scale/README.md)
-
-  A later four-cell test found invalid weight readings empty and with 193 g.
-  The empty HX711 reached its negative ADC limit. Both BLE notifications and
-  reconnection were verified against a Windows laptop. Bridge balance, weight
-  and height calibration, docking, runtime and Pi integration remain open.
-  [Four-cell bench measurements](../../Module3_Scale/tests/BENCH.md)
+- **Module 3 — ESP32 weight and height station.** Firmware is **Implemented
+  but not fully verified**. On 9 December the laptop received 36 consecutive
+  LiDAR readings (77–83 mm) over USB and received both BLE characteristics
+  across two connections. Channel A clipped. With the four cells on B/32,
+  the ESP32 passed flash verification, returned counts and saved an empty
+  tare. The 193 g response was inconsistent. Weight calibration is paused
+  until the mount is ready. Height calibration, charge-and-run through the
+  two-pin dock, eight-hour runtime and Pi integration remain open.
+  [Wiring](../hardware/MODULE3_SCALE_WIRING.md) and [bench results](../../Module3_Scale/tests/BENCH.md)
 
 - **15 December prototype milestone, owner clarification on 16 November 2026:**
   demonstrate working hardware and software on green double-sided prototyping
@@ -84,9 +76,9 @@ acceptance is established by this document adoption.
   BP transfer is required: build with a suitable pressure module, or inspect and
   integrate a consumer BP machine as a fallback. Both routes need implementation
   evidence; internal wires are not assumed to provide a supported Pi interface.
-  See master Section 3.5. New device integration remains **Not started / planned**.
+  See master Section 3.5. The combined offline demonstration remains open.
   The owner requests a costing for the principal and retains sold-out camera
-  choices for Chandni Market/Robu comparison. The current
+  choices for Chandni Market/Robu comparison. The 16 November
   [purchase-only costing](../hardware/bom/history/Immortals_Purchase_Only_BOM_Dec15_2026-11-16.xlsx)
   contains 35 priced component/alternative rows, both camera choices and two BP
   routes, with one of each counted in the selected total. Default cost is
@@ -115,7 +107,7 @@ acceptance is established by this document adoption.
   Pi 5 remains in the suitcase for main inference, GPS, Zigbee and other retained
   wired sensors. Scale battery target is eight hours and two magnetic pogo-pin
   sets are requested. See [master Section 3.4](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
-  and [dated hardware notes](../hardware/PROTOTYPE_ARCHITECTURE_2026-11-16.md).
+  and [dated hardware notes](../../archive/documentation/2026-12-09/hardware/PROTOTYPE_ARCHITECTURE_2026-11-16.md).
   The owned Pi 5, Zigbee module, solar panel, main battery and Waveshare 7-inch
   touchscreen are excluded from new purchase totals. Reuse the display in the
   detachable control unit and add one green double-sided prototyping board.
@@ -124,9 +116,9 @@ acceptance is established by this document adoption.
   Provisional [Excel BOM](../hardware/bom/history/Immortals_Prototype_BOM_2026-11-16.xlsx)
   research and local workbook validation are **Done and verified** on 16 November,
   with [recorded evidence](../../artifacts/validation/BOM_RESEARCH_2026-11-16.md).
-  Layout/mechanical design remains **In progress**. Detachable-client and combined
-  hardware integration are **Not started / planned** against this new design.
-  Existing release/deployment evidence is preserved and has not been re-certified.
+  At the 16 November review, mechanical design was **In progress** and integrated
+  hardware testing was **Not started / planned**. The module entries above
+  record the December bench results.
 - **Data and connectivity:** patient IDs use `IMM-YYYYMMDD-DEVICE8-COUNTER`;
   sessions and submissions use separate identities. Gateway acceptance follows
   durable storage and is separate from cloud completion. The gateway owns
