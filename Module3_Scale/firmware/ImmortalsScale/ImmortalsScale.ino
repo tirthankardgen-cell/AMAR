@@ -13,6 +13,7 @@ constexpr char kRawUuid[] = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
 constexpr char kMeasurementUuid[] = "586834b0-a010-48f7-bcf5-a4fd24dcb972";
 constexpr uint32_t kPublishIntervalMs = 500;
 constexpr uint32_t kCalibrationVersion = 1;
+constexpr const char *kCalibrationKey = kHx711ChannelB ? "cal-b" : "cal";
 constexpr int32_t kMinCalibrationCounts = 100;
 
 struct Calibration {
@@ -79,8 +80,8 @@ void loadCalibration() {
     return;
   }
   Calibration saved{};
-  if (storage.getBytesLength("cal") == sizeof(saved) &&
-      storage.getBytes("cal", &saved, sizeof(saved)) == sizeof(saved) &&
+  if (storage.getBytesLength(kCalibrationKey) == sizeof(saved) &&
+      storage.getBytes(kCalibrationKey, &saved, sizeof(saved)) == sizeof(saved) &&
       saved.version == kCalibrationVersion && saved.tareSet <= 1 &&
       saved.tareOffset >= -8388608 && saved.tareOffset <= 8388607 &&
       isfinite(saved.countsPerKg)) {
@@ -90,7 +91,7 @@ void loadCalibration() {
 
 void saveCalibration(const Calibration &updated) {
   if (!storageReady ||
-      storage.putBytes("cal", &updated, sizeof(updated)) != sizeof(updated)) {
+      storage.putBytes(kCalibrationKey, &updated, sizeof(updated)) != sizeof(updated)) {
     Serial.println("ERR could not save calibration");
     return;
   }
@@ -266,6 +267,7 @@ void publishReadings() {
 
 void setup() {
   Serial.begin(115200);
+  Serial.println(kHx711ChannelB ? "HX711 input=B gain=32" : "HX711 input=A gain=128");
   loadCalibration();
   startSensors();
   startBle();

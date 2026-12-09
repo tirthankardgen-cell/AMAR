@@ -65,8 +65,12 @@ corner-load test checks that all four cells respond in the same direction.
 
 Check for clean, insulated joints and mount all four cells in the same intended
 load direction. Start with a rigid bench platform and known test weights.
-Confirm centre and corner loading before finalising the fixture. If the
-amplifier has `B+`/`B−` terminals, leave them open. If the cells have four
+Confirm centre and corner loading before finalising the fixture. Leave the
+`B+`/`B−` terminals open for the standard channel A build. To test channel B
+on the photographed board, move red 2 to `B+` and red 4 to `B−` with power
+disconnected, keeping the same excitation and four splices. Use the channel B
+[firmware build](../../Module3_Scale/README.md) for readings on those pads.
+If the cells have four
 signal/excitation leads each, identify the full-bridge model before wiring.
 Multiple full bridges share one HX711 input through a summing junction.
 Size the excitation supply for the combined current and calibrate the

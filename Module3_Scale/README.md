@@ -23,6 +23,15 @@ From the repository root, the equivalent build is
 arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all Module3_Scale/firmware/ImmortalsScale
 ```
 
+The default build selects HX711 channel A at gain 128. For a bridge wired
+to `B+` and `B−`, add `--build-property "compiler.cpp.extra_flags=-DIMMORTALS_HX711_INPUT_B=1"`
+to the compile command, using a separate build directory. Upload from that
+directory. The serial boot message identifies the selected input and gain.
+Each input has its own saved calibration, including the mount reference.
+The default A build reads the original calibration record. After power-up
+or a gap, the B build discards the first word and four settling conversions
+before filling the weight average.
+
 ## Bench calibration
 
 | Serial command | What to do |

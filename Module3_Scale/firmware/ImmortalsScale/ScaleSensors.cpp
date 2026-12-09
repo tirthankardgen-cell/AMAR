@@ -20,6 +20,9 @@ constexpr uint8_t kTofAddress = 0x29;
 constexpr uint32_t kHxMaxAgeMs = 350;
 constexpr uint32_t kTofMaxAgeMs = 500;
 constexpr uint8_t kHxWindow = 5;
+// On reset the first word is A/128. A channel change can take four
+// conversion periods to settle at either of the HX711's internal rates.
+constexpr uint8_t kHxDiscardAfterReset = kHx711ChannelB ? 5 : 0;
 constexpr uint8_t kRangeComplete = 11;
 constexpr uint16_t kMinRangeMm = 30;
 constexpr uint16_t kMaxRangeMm = 1200;
@@ -43,7 +46,7 @@ SensorSample freshSample(QueueHandle_t queue, uint32_t maxAgeMs) {
   return {0, 0, ReadingStatus::NoData};
 }
 
-bool readHx711(int32_t &raw) {
+bool readHx711(int32_t &raw, bool reportFault = true) {
   // The caller has already seen DOUT go low. Keep PD_SCK high for well
   // under 50 us per pulse, even if another task becomes runnable.
   uint32_t bits = 0;
@@ -55,12 +58,19 @@ bool readHx711(int32_t &raw) {
     digitalWrite(kHxClock, LOW);
     delayMicroseconds(1);
   }
-  // Pulse 25 selects channel A, gain 128, for the next conversion.
+  // DOUT should rise on pulse 25. Stopping here selects A for the next word.
   digitalWrite(kHxClock, HIGH);
   delayMicroseconds(1);
   digitalWrite(kHxClock, LOW);
   delayMicroseconds(1);
   const bool dataReleased = digitalRead(kHxData) == HIGH;
+  if (kHx711ChannelB) {
+    // Pulse 26 selects B at gain 32 for the next conversion.
+    digitalWrite(kHxClock, HIGH);
+    delayMicroseconds(1);
+    digitalWrite(kHxClock, LOW);
+    delayMicroseconds(1);
+  }
   portEXIT_CRITICAL(&hxClockLock);
 
   raw = static_cast<int32_t>(bits);
@@ -75,7 +85,7 @@ bool readHx711(int32_t &raw) {
   // DOUT high here distinguishes a completed conversion from a stuck line.
   static uint32_t lastFaultReportMs = 0;
   const uint32_t now = millis();
-  if (now - lastFaultReportMs >= 5000) {
+  if (reportFault && now - lastFaultReportMs >= 5000) {
     Serial.printf("HX711 invalid raw=%ld dout_after_25=%u\n",
                   static_cast<long>(raw), static_cast<unsigned>(dataReleased));
     lastFaultReportMs = now;
@@ -92,21 +102,29 @@ void sampleWeight(void *) {
   int32_t sum = 0;
   uint8_t count = 0;
   uint8_t index = 0;
+  uint8_t discard = kHxDiscardAfterReset;
   uint32_t previousMs = millis();
 
   for (;;) {
     if (digitalRead(kHxData) == LOW) {
       const uint32_t capturedMs = millis();
       int32_t raw = 0;
-      const bool valid = readHx711(raw);
-      if (!valid || capturedMs - previousMs > kHxMaxAgeMs) {
+      const bool gap = capturedMs - previousMs > kHxMaxAgeMs;
+      if (gap) {
+        discard = kHxDiscardAfterReset;
+      }
+      const bool valid = readHx711(raw, discard == 0);
+      if (!valid || gap) {
         sum = 0;
         count = 0;
         index = 0;
       }
       previousMs = capturedMs;
 
-      if (!valid) {
+      if (discard > 0) {
+        --discard;
+        publish(weightQueue, 0, capturedMs, ReadingStatus::Collecting);
+      } else if (!valid) {
         publish(weightQueue, 0, capturedMs, ReadingStatus::Invalid);
       } else {
         if (count < kHxWindow) {

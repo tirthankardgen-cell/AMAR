@@ -62,6 +62,30 @@ red 2 on `A−`), the owner measured 0.96 V at `A+` and 1.53 V at `A−`
 relative to `E−`. All 12 BLE weight samples were again invalid. The lower
 voltage stayed at `A+` with either signal lead attached.
 
+The owner's 9 December board photos show `P2` along the input edge of the
+green HX711 breakout. Viewed from the component side with `P2` across the
+top and `P1` at the bottom, the `P2` pads run left to right `B+`, `B−`,
+`A+`, `A−`, `E−`, `E+`. `P1` reads `VCC`, `SCK`, `DT`, `GND` in the
+same view. The red signal leads have inline jumper connectors. With USB,
+battery and dock disconnected, probe the metal crimp through the window
+on the red-wire half of each joined connector and the corresponding `P2`
+pad. Compare with the resistance of the meter probes touching. This tests
+the connector and carrier wiring without disturbing the sealed gauges.
+The five photos show the component side of the carrier. The routing on its
+solder side is outside these views.
+
+In the swapped wiring the owner then measured 0.8 Ω from cell 4's red-wire
+crimp to `A+`, and 0.5 Ω from cell 2's crimp to `A−`. Both paths conduct.
+For the channel B comparison on this board, keep red 1 on `E+` and red 3
+on `E−`. With all power removed, move red 2 to `B+` and red 4 to `B−` and
+remove the temporary A-input connections. Record the empty differential
+at the B pads, upload the B build, and check the raw response to the same
+193 g reference before calibrating.
+
+After moving the leads, the owner measured 1.34 V from each B input to
+`E−` and 0 V directly between `B+` and `B−` at the meter's displayed
+resolution. These measurements were taken before uploading the B build.
+
 The Windows laptop connected to the station twice over BLE. On each
 connection it received 12 raw notifications and 12 measurement packets.
 Eleven packets overlapped with the USB capture and matched in sequence,

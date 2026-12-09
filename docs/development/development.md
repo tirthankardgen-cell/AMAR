@@ -1454,3 +1454,60 @@ entries and append corrections. Never include secrets or patient information.
 - **Workspace validation** `python -B tools/project/check_workspace.py`
   passed 6 components, 30 documents and 210 local links. `git diff --check`
   passed for the bench notes and this log.
+
+## 2026-12-09 — Identify the Module 3 HX711 pads and accessible probe points
+
+- **Date and time** 2026-12-09 18:44:56 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex.
+- **Changed paths and reason** `Module3_Scale/tests/BENCH.md`, this log and
+  the local annotated image `artifacts/validation/module3-hx711-probe-points.jpg`.
+  The owner supplied five photographs after reporting that glue covered
+  the load-cell connections. Identified probe points at the jumper crimps
+  and the HX711 instead of requiring access to the gauges.
+- **Inspection** Reviewed the owner's `1.jpeg` through `5.jpeg` at the workspace
+  root. Photos 4 and 5 show the same six `P2` pads in different orientations.
+  Photo 5 establishes that both channel B signal pads are exposed. Photos
+  2–4 show the removable signal jumpers. Crops of photos 3 and 5 were
+  annotated in a separate local image. The first preview clipped a crimp
+  label; the corrected preview showed each probe point and the full text.
+- **Limits and recovery** The underside of the carrier is outside these
+  views. Electrical continuity and weight calibration remain open. No
+  firmware or calibration was changed in this step. The original photos
+  remain as supplied; the prior bench text is at `74376b9`.
+
+## 2026-12-09 — Prepare a channel B comparison on the same HX711
+
+- **Date and time** 2026-12-09 19:00:59 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, with owner-performed wiring and meter measurements.
+- **Changed paths** `Module3_Scale/firmware/ImmortalsScale/ImmortalsScale.ino`,
+  `ScaleSensors.h` and `ScaleSensors.cpp` in that sketch directory,
+  `Module3_Scale/README.md`, `Module3_Scale/tests/BENCH.md`,
+  `docs/hardware/MODULE3_SCALE_WIRING.md` and this log.
+- **What changed and why** The crimps on cell 4 to A+ and cell 2 to A−
+  measured 0.8 Ω and 0.5 Ω respectively in the swapped wiring. The photo
+  confirmed that B is accessible. Added a compile-time B/32 build to test
+  the same bridge on the other input. A/128 remains the default. The B build
+  clocks pulse 26, discards the reset word and four settling conversions at
+  startup or after a sample gap, and has a separate calibration record. The
+  A build reads the original record. Firmware prints the input at boot.
+- **Local validation** Arduino CLI with ESP32 core 2.0.17 built both targets
+  with `--fqbn esp32:esp32:esp32 --warnings all`. The default used 1,138,461
+  bytes of program storage and the build with `--build-property
+  compiler.cpp.extra_flags=-DIMMORTALS_HX711_INPUT_B=1` used 1,138,545 bytes.
+  Both used 39,428 bytes of static RAM. B application SHA-256 is
+  `8c4ffb681f61880c04e26b6cd3c33ba2d41638bc99c8a8c73399fa3808afdc85`
+  and the binary contains the B/32 boot message. The existing host suite
+  `.work/cache/module3-scale-host-check/check.py` passed. A separate C++11
+  probe in `.work/cache/module3-channel-tests` passed for 25/26 clock
+  pulses, starting and post-gap samples, clipping recovery, and independent
+  calibration keys including legacy A data. `python -B tools/project/check_workspace.py`
+  passed 6 components, 30 documents and 211 links. `git diff --check` passed.
+- **Bench status** With red 2 on B+ and red 4 on B− and the platform empty,
+  the owner measured 1.34 V on each B pad relative to E− and 0 V directly
+  across the pads. The laptop reported USB descriptor failure (Code 43) at
+  the same physical hub location as the previously identified CH9102. The
+  targeted device restart reported access denied. Asked the owner to change
+  USB port or cable. At entry time the B image had yet to reach the ESP32.
+- **Recovery** The original A wiring and a default build restore A/128 and
+  its saved calibration. The previously flashed A diagnostic image remains
+  in `.work/cache/module3-scale-build`, with its source at `263a128`.
