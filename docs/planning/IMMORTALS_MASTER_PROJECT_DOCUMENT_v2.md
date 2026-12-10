@@ -383,6 +383,10 @@ Show the patient profile, mobile number and available portrait, session-linked c
 
 A visit can contain one sensor, a transcript alone, a care note alone, a session alone, or a combination. The history and full downloadable PDF must work for all these cases. Store clinical records in Firestore and patient portraits, prescriptions and injury images in Firebase Storage. The receiver owns device uploads. The dashboard can correct profile details and attach images. Record the creator on the patient and the actual operator on each measurement, clinical entry, profile edit and image when supplied. A later operator may differ from the creator or an earlier operator. Each vitals capture shows its own recorded GPS location, time and fix availability. Carry this provenance into the PDF. The owner has deferred login and patient/doctor authentication. The renamed standalone checkout is `Immortals-dashboard/`. Its [record and PDF contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md) defines the fields and display behavior. Track target verification in the [implementation status](IMPLEMENTATION_STATUS.md).
 
+#### 7.3.2 Website staff pilot — 11 December 2026
+
+The owner directed implementation of the [website architecture](IMMORTALS_WEBSITE_ARCHITECTURE.md). The standalone source now includes a public home and fictional demo, invited doctor profiles with email verification, MFA and administrator credential review, clinical access grants, scoped operator intake and report auditing. The local emulator and browser evidence covers the invitation-to-revocation workflow. The 10 December public access posture below describes the preceding deployment. The hosted pilot, approval of real staff and coordinated rules cutover are separate acceptance steps. [Staff setup and rollout](../../Immortals-dashboard/docs/STAFF_ACCESS.md)
+
 ### 7.4 Current access posture — important
 
 The 10 December 2026 update in Section 7.3.1 adds profile corrections and Storage uploads to the existing public workspace. Operator names are self-reported.
