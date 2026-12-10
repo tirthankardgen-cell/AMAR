@@ -1,6 +1,6 @@
 # Implementation status against the master plan
 
-**Updated 10 December 2026.** Main plan
+**Updated 11 December 2026.** Main plan
 [IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
@@ -14,7 +14,7 @@ acceptance work still open. Repository checks are recorded in the
 | Master workstream | Current implementation / evidence | Status against full master acceptance | Remaining work |
 |---|---|---|---|
 | Stage A: reliable sensor monitor | [Sender v2](../../Sender_v2/README.md), [preserved sensor/Zigbee baseline](../../Sender/project.md), [sender validation](../../Sender_v2/VALIDATION.md) | Implemented but not fully verified | Complete real sensor/signal acceptance, safe ECG verification, retained sensor inventory, touchscreen/startup and sustained operation |
-| Stage B: patient workflow and local recordings | [Sender v2](../../Sender_v2/README.md), [patient contract tests](../../Sender_v2/tests/test_patient_flow.py), [patient wire protocol](../../Sender_v2/ZIGBEE_PROTOCOL.md) | Implemented but not fully verified | Complete field acceptance for patient choice/registration, stable recording, immutable context, outages, queue limits, restart and operator usability |
+| Stage B: patient workflow and local recordings | [Module 2 kiosk](../../Module2_Tab/README.md), [Sender v2](../../Sender_v2/README.md), [patient contract tests](../../Sender_v2/tests/test_patient_flow.py), [patient wire protocol](../../Sender_v2/ZIGBEE_PROTOCOL.md) | Implemented but not fully verified | Complete field acceptance for patient choice/registration, stable recording, immutable context, outages, queue limits, restart and operator usability |
 | Stage C: gateway, radio and cloud | [Gateway v2](../../Receiver_v2/README.md), [gateway validation](../../Receiver_v2/VALIDATION.md) | Implemented but not fully verified | Complete combined radio/internet/power-loss and restart checks, acknowledgement semantics, patient isolation, durable recovery and measured latency |
 | Stage C: website and patient views | [Website](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md), the [patient views, PDF and Firestore contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md), and its tests | Implemented but not fully verified | Verify physical operator/GPS capture and receiver original-image transfer in the field. The dashboard supports profile correction, operator attribution and Storage images. Integrated model generation and the owner's access architecture remain open |
 | Stage D: physical product integration | [Module wiring and bench status](../hardware/README.md), master Sections 4 and 15. Module 3 produced raw bridge and LiDAR readings on USB. BLE reconnect and a USB speech microphone have separate bench evidence. | In progress | Finish the four-cell mount, calibrate weight and height, and verify battery and dock operation. Tab integration, BP, GPS/camera, ECG electrical isolation and enclosure ingress testing remain open. |
@@ -32,7 +32,7 @@ See master Sections 7.5, 14.8 and 16 and the
 | Workstream | Status | Acceptance / next decision |
 |---|---|---|
 | Consented patient/doctor access | Not started / planned | Design patient/doctor authorization, consent scope, revocation and audit; no mandatory health-worker role or live policy change |
-| Nationwide multilingual application and transcription | Not started / planned against expanded integrated scope | Hindi/Bengali standalone testing retains dated component evidence. English, localized patient UI, integration and Indian/local-language/dialect/accent coverage need per-language offline benchmarks and acceptance |
+| Nationwide multilingual application and transcription | In progress | The deployed tab loads 23 offline UI catalogs and native-script keyboards. Clinical terminology needs native-speaker review. Hindi/Bengali speech testing has separate standalone evidence. Integrated transcription and regional accent coverage still need per-language benchmarks. |
 | Optional thermal respiratory-rate sensing, current product | Not started / planned | Research a thermistor/temperature sensor near nose/mouth; compare breathing cycles and invalid states with an appropriate reference. Include only if feasibility/validation succeed; no belt commitment or mandatory December gate |
 | Blood glucose, B Immortals 2.0 only | Not started / planned | Next-product device/method/interface and reference validation; excluded from current product and 15 December prototype |
 | Original-project disclosure/filing history | Not started / planned | Public disclosure and earlier filings unknown; obtain dated records before legal conclusions |
@@ -61,11 +61,13 @@ acceptance is established by this document adoption.
   Battery-only Pi/XBee operation under load and a durable gateway acknowledgement
   on that power path remain open.
 
-- **Module 2 — Raspberry Pi Zero 2 W touchscreen tab.** Hardware integration
-  is **In progress** at design level. The integrated tab application,
-  patient-bound capture on the tab, battery supply and dock acceptance are
-  **Not started / planned**. Module 1 implements the receiving and display
-  response protocol. A real tab and offline reconnect acceptance remain open.
+- **Module 2 — Raspberry Pi Zero 2 W touchscreen tab.** The [native kiosk](../../Module2_Tab/README.md) is
+  **Implemented but not fully verified**. On 11 December 2026 the Zero booted into the
+  1024 × 600 kiosk, completed the offline patient workflow and accepted taps and
+  scrolling from a virtual USB touchscreen. The app switched among English and
+  all 22 scheduled Indian languages. The [37 individual screen captures](../../artifacts/screenshots/module2/2026-12-10/README.md)
+  use a fictional profile. Physical finger accuracy, native-speaker review, Module 1
+  pairing, sensors, recording hardware, battery and dock acceptance remain open.
   The stock-based circuit assigns one
   TP4056 and one MBR4045PT to the tab. It needs one additional 1S booster.
   Verify its actual screen/processor load and the shunt and regulator ratings.

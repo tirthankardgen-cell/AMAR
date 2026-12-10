@@ -5,7 +5,7 @@
 | Module | Build guide | Software and bench evidence |
 |---|---|---|
 | Module 1 — Raspberry Pi 5 main unit | [Main-unit wiring](hardware/MODULE1_MAIN_WIRING.md) | [Sender v2](../Sender_v2/README.md) and [sender validation](../Sender_v2/VALIDATION.md) |
-| Module 2 — Raspberry Pi Zero 2 W touchscreen tab | [Tab wiring](hardware/MODULE2_TAB_WIRING.md) | [Local links and capture requirements](architecture/HARDWARE_INTERFACES.md) |
+| Module 2 — Raspberry Pi Zero 2 W touchscreen tab | [Tab wiring](hardware/MODULE2_TAB_WIRING.md) | [Touchscreen app and kiosk](../Module2_Tab/README.md) and [local links](architecture/HARDWARE_INTERFACES.md) |
 | Module 3 — ESP32 weight and height station | [Station wiring](hardware/MODULE3_SCALE_WIRING.md) | [Firmware and BLE format](../Module3_Scale/README.md) and [bench measurements](../Module3_Scale/tests/BENCH.md) |
 
 For the bench, use the [printable wiring guide](hardware/MODULE_WIRING_GUIDE.pdf). Check parts against the [inventory](hardware/bom/Inventory.md) and [purchase records](hardware/bom/README.md).

@@ -1,0 +1,886 @@
+#!/usr/bin/env python3
+"""Immortals touchscreen shell for the Raspberry Pi Zero 2 W."""
+
+import argparse
+from datetime import datetime
+import json
+import logging
+import os
+from pathlib import Path
+import threading
+import time
+
+from widgets import (
+    Gtk,
+    Gdk,
+    GLib,
+    box,
+    label,
+    clear,
+    css_class,
+    Keyboard,
+    palette,
+    picture,
+    tile_icon,
+    icon_image,
+    register_font,
+)
+from encounters import EncounterScreens
+from instruments import Hardware
+from link import MainUnit, Workers
+from locale_ui import translate
+from languages import LANGUAGES
+from media import Audio, Camera
+from store import Store, SEXES, validate_profile
+
+VERSION = "1.0"
+LANGS = {"en": "English", "bn": "বাংলা", "hi": "हिन्दी"}
+
+
+def date_text(stamp):
+    if not stamp:
+        return "—"
+    try:
+        return (
+            datetime.fromisoformat(stamp).astimezone().strftime("%d %b %Y · %H:%M:%S")
+        )
+    except ValueError:
+        return stamp
+
+
+class App(EncounterScreens):
+    def __init__(self, store, workers, hw, config=None):
+        self.store, self.worker, self.hw = store, workers, hw
+        self.config = config or {}
+        self.pref = store.get("preferences", {})
+        self.audio = Audio(store, self.config.get("alsa_device", "default"))
+        self.camera = Camera(store)
+        self.audio.recover()
+        self.screen, self.arg, self.stack, self.page_update = "", None, [], None
+        self.photo, self.camera_owner = None, None
+        register_font()
+        self.set_direction()
+        self.window = Gtk.Window(title="Immortals")
+        self.window.set_default_size(1024, 600)
+        self.window.set_decorated(False)
+        self.window.connect("delete-event", lambda *_: True)
+        self.root = box(True, 0)
+        self.window.add(self.root)
+        self.top = css_class(box(spacing=12), "top")
+        self.root.pack_start(self.top, False, False, 0)
+        mark = css_class(box(), "brand-mark")
+        mark.pack_start(icon_image("activity", 26, "#173d32"), True, True, 0)
+        self.top.pack_start(mark, False, False, 0)
+        self.top.pack_start(label("Immortals", "brand", False), False, False, 0)
+        self.top_state = label("")
+        self.top.pack_start(self.top_state, True, True, 0)
+        self.clock = label("")
+        self.top.pack_start(self.clock, False, False, 0)
+        self.status_button = self.button(
+            "Device Status",
+            lambda: self.go("settings"),
+            icon="settings",
+            icon_only=True,
+        )
+        self.top.pack_start(self.status_button, False, False, 0)
+        self.strip = css_class(label(""), "strip")
+        self.root.pack_start(self.strip, False, False, 0)
+        self.context = css_class(box(), "context")
+        self.who = label("")
+        self.context.pack_start(self.who, True, True, 0)
+        self.resume_button = self.button("Return to Encounter", self.resume)
+        self.context.add(self.resume_button)
+        self.root.pack_start(self.context, False, False, 0)
+        self.audio_bar = css_class(box(), "context")
+        self.audio_status = label("")
+        self.audio_bar.pack_start(self.audio_status, True, True, 0)
+        self.pause_button = self.button("Pause", self.toggle_audio)
+        self.audio_bar.add(self.pause_button)
+        self.audio_bar.add(self.button("Stop", lambda: self.audio.stop()))
+        self.root.pack_start(self.audio_bar, False, False, 0)
+        self.message = css_class(label(""), "alert")
+        self.root.pack_start(self.message, False, False, 0)
+        self.message_until = 0
+        self.scroll = Gtk.ScrolledWindow()
+        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scroll.set_kinetic_scrolling(True)
+        self.root.pack_start(self.scroll, True, True, 0)
+        self.content = box(True, 9)
+        for side in ("start", "end", "top", "bottom"):
+            getattr(self.content, "set_margin_" + side)(
+                18 if side in ("start", "end") else 12
+            )
+        self.scroll.add(self.content)
+        self.keys = css_class(box(True, 3), "keyboard")
+        self.root.pack_start(self.keys, False, False, 0)
+        self.keyboard = Keyboard(self.keys, self.t)
+        self.footer = css_class(box(spacing=8), "footer")
+        self.root.pack_start(self.footer, False, False, 0)
+        self.style = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            self.style,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+        self.apply_theme()
+        self.window.fullscreen()
+        self.window.show_all()
+        self.show("startup")
+        self._timer = GLib.timeout_add(550, self.tick)
+        GLib.timeout_add(1600, self.after_start)
+
+    def t(self, text):
+        return translate(self.pref.get("language", "en"), text)
+
+    def set_direction(self):
+        lang = self.pref.get("language", "en")
+        Gtk.Widget.set_default_direction(
+            Gtk.TextDirection.RTL
+            if lang in ("ur", "ks", "sd")
+            else Gtk.TextDirection.LTR
+        )
+
+    def apply_theme(self):
+        theme = self.pref.get("theme", "Light")
+        dark = (
+            theme == "Dark"
+            or theme == "System"
+            and Gtk.Settings.get_default().get_property(
+                "gtk-application-prefer-dark-theme"
+            )
+        )
+        self.style.load_from_data(palette(dark, self.pref.get("size") == "Larger"))
+
+    def act(self, fn):
+        try:
+            fn()
+        except (ValueError, KeyError) as exc:
+            self.notice(str(exc))
+        except OSError:
+            logging.exception("Local input or storage unavailable")
+            self.notice("Device unavailable. Check the connection and try again.")
+        except Exception:
+            logging.exception("Operator action failed")
+            self.notice(
+                "Action could not finish. Your saved data is retained. Retry or open Device Status."
+            )
+
+    def notice(self, text):
+        self.message.set_text(self.t(text))
+        self.message_until = time.monotonic() + 8
+        self.message.show()
+
+    def button(
+        self, text, fn, primary=False, icon=None, icon_only=False, literal=False
+    ):
+        w = Gtk.Button()
+        caption = text if literal else self.t(text)
+        w.set_size_request(48, 48)
+        if not icon:
+            icon = {
+                "Back": "back",
+                "Saved / Sync": "sync",
+                "Take Photo": "camera",
+                "Patient photo": "camera",
+                "Conversation": "mic",
+                "Start Recording": "mic",
+                "Notes": "notes",
+                "Save patient": "check",
+                "Send to Gateway": "chevron",
+            }.get(text)
+        if icon:
+            tint = (
+                "#ffffff"
+                if primary
+                else (
+                    "#91d5b7"
+                    if self.pref.get("theme") == "Dark" and not icon_only
+                    else "#116b59"
+                )
+            )
+            image = icon_image(icon, 22, tint)
+            w.set_image(image)
+            w.set_always_show_image(True)
+        if not icon_only:
+            w.set_label(caption)
+            child = w.get_child()
+            if isinstance(child, Gtk.Label):
+                child.set_line_wrap(True)
+                child.set_max_width_chars(26)
+        w.get_accessible().set_name(caption)
+        if primary:
+            css_class(w, "primary")
+        w.connect("clicked", lambda *_: self.act(fn))
+        return w
+
+    def action(self, text, fn, primary=False, enabled=True):
+        w = self.button(text, fn, primary)
+        w.set_sensitive(enabled)
+        self.footer.pack_end(w, False, False, 0)
+        return w
+
+    def text(self, value, style=None, parent=None):
+        w = label(self.t(value), style)
+        (parent or self.content).pack_start(w, False, False, 0)
+        return w
+
+    def panel(self):
+        w = css_class(box(True, 5), "panel")
+        self.content.add(w)
+        return w
+
+    def field(self, title, value, changed, numeric=False, limit=1024):
+        self.text(title, "small")
+        w = Gtk.Entry()
+        w.set_max_length(limit)
+        w.set_text(str(value or ""))
+        w.set_placeholder_text(self.t(title))
+        w.connect("changed", lambda e: self.act(lambda: changed(e.get_text())))
+        w.connect(
+            "focus-in-event",
+            lambda e, _: (
+                self.keyboard.show(e, numeric, self.pref.get("language", "en")),
+                False,
+            )[1],
+        )
+        w.connect(
+            "button-press-event",
+            lambda e, _: (
+                self.keyboard.show(e, numeric, self.pref.get("language", "en")),
+                False,
+            )[1],
+        )
+        w.connect("activate", lambda *_: self.keyboard.hide())
+        self.content.add(w)
+        return w
+
+    def select(self, title, choices, initial, changed):
+        line = box()
+        line.pack_start(label(self.t(title)), True, True, 0)
+        combo = Gtk.ComboBoxText()
+        values = list(choices)
+        for key in values:
+            combo.append(
+                key, self.t(choices[key]) if isinstance(choices, dict) else self.t(key)
+            )
+        combo.set_active_id(initial if initial in values else values[0])
+        combo.connect("changed", lambda w: self.act(lambda: changed(w.get_active_id())))
+        line.add(combo)
+        self.content.add(line)
+        return combo
+
+    def confirm(self, title, body, choices):
+        self.keyboard.hide()
+        dlg = Gtk.Dialog(
+            title=self.t(title),
+            transient_for=self.window,
+            modal=True,
+            destroy_with_parent=True,
+        )
+        dlg.set_default_size(510, -1)
+        dlg.get_content_area().set_border_width(20)
+        dlg.get_content_area().add(label(self.t(title), "subtitle"))
+        dlg.get_content_area().add(label(self.t(body)))
+        for i, (name, _) in enumerate(choices):
+            dlg.add_button(self.t(name), i + 1)
+        dlg.show_all()
+        response = dlg.run()
+        dlg.destroy()
+        if 0 < response <= len(choices):
+            self.act(choices[response - 1][1])
+
+    def go(self, screen, arg=None):
+        if (screen, arg) == (self.screen, self.arg):
+            return
+        self.stack.append((self.screen, self.arg))
+        self.show(screen, arg)
+
+    def back(self):
+        if self.screen in ("encounter", "saved"):
+            self.leave()
+        elif self.stack:
+            self.show(*self.stack.pop())
+        else:
+            self.home()
+
+    def show(self, screen, arg=None):
+        if self.screen == "camera" and screen != "camera":
+            self.camera.stop()
+            if self.photo:
+                Path(self.photo["path"]).unlink(missing_ok=True)
+                self.photo = None
+        self.screen, self.arg, self.page_update = screen, arg, None
+        self.keyboard.hide()
+        clear(self.content)
+        clear(self.footer)
+        self.message.hide()
+        self.message_until = 0
+        self.top_state.set_text("")
+        if screen not in ("startup", "home", "recover", "saved"):
+            self.footer.add(self.button("Back", self.back))
+        getattr(self, "page_" + screen)(arg)
+        self.content.show_all()
+        self.footer.show_all()
+        self.footer.set_visible(bool(self.footer.get_children()))
+        self.window.set_focus(None)
+        self.keyboard.hide()
+        self.scroll.get_vadjustment().set_value(0)
+        self.tick()
+
+    def heading(self, title, sub=None):
+        self.top_state.set_text(self.t(title))
+        self.text(title, "title")
+        if sub:
+            self.text(sub, "muted")
+
+    def tick(self):
+        self.clock.set_text(datetime.now().strftime("%d %b   %H:%M"))
+        link = self.t("Connected" if self.worker.connected else "Offline")
+        live = self.worker.live if self.worker.connected else {}
+        reading = live.get("reading") or {}
+        extras = reading.get("module1", {})
+        scale = reading.get("module3", {})
+        radio = live.get("radio", {})
+        tabv = self.hw.local.get("battery_v")
+        mainv = extras.get("battery", {}).get("values", {}).get("voltage_v")
+        gps = extras.get("gps", {}).get("status") or live.get("device_status", {}).get(
+            "gps"
+        )
+        latest = radio.get("submission") or {}
+        self.strip.set_text(
+            "   ·   ".join(
+                (
+                    "Pi 5  " + link,
+                    "BLE  "
+                    + (
+                        str(scale.get("weight", {}).get("status", "—")).replace(
+                            "_", " "
+                        )
+                    ),
+                    "Zigbee  " + str(radio.get("status") or "—")[:28],
+                    self.t("Cloud")
+                    + "  "
+                    + (
+                        self.t("Confirmed")
+                        if latest.get("state") == "uploaded"
+                        else "—"
+                    ),
+                    "GPS  " + str(gps or "—")[:12],
+                    self.t("Tab") + "  " + (f"{tabv:g} V" if tabv else "—"),
+                    self.t("Main") + "  " + (f"{mainv:g} V" if mainv else "—"),
+                )
+            )
+        )
+        ctx = self.store.current()
+        self.context.set_visible(
+            bool(ctx) and self.screen not in ("startup", "recover")
+        )
+        if ctx:
+            p = self.store.patient(ctx["patient"])
+            self.who.set_text(p["name"] + "   ·   " + self.identity(p))
+            self.resume_button.set_visible(
+                self.screen
+                not in (
+                    "encounter",
+                    "review",
+                    "saved",
+                    "guide",
+                    "audio",
+                    "camera",
+                    "documents",
+                    "notes",
+                    "ai",
+                )
+            )
+        self.audio_bar.set_visible(self.audio.state in ("recording", "paused"))
+        if self.audio.state in ("recording", "paused"):
+            secs = int(self.audio.elapsed)
+            self.audio_status.set_text(
+                self.t("Recording" if self.audio.state == "recording" else "Paused")
+                + f"   {secs // 60:02}:{secs % 60:02}"
+            )
+            self.pause_button.set_label(
+                self.t("Pause" if self.audio.state == "recording" else "Resume")
+            )
+        if self.audio.error:
+            self.notice(self.audio.error)
+            self.audio.error = ""
+        if time.monotonic() > self.message_until:
+            self.message.hide()
+        if self.page_update:
+            try:
+                self.page_update()
+            except Exception:
+                logging.exception("Screen update failed")
+                self.page_update = None
+                self.notice("Display update unavailable. Reopen this screen to retry.")
+        return True
+
+    def identity(self, p):
+        return (
+            (self.t("Registration draft") + " · " + p["patient_id"][-8:])
+            if p.get("provisional")
+            else p["patient_id"]
+        )
+
+    def home(self):
+        self.stack.clear()
+        self.show("home")
+
+    def resume(self):
+        ctx = self.store.current()
+        if ctx:
+            self.stack.clear()
+            self.show("saved" if ctx["phase"] == "saved" else "encounter", ctx["id"])
+        else:
+            self.home()
+
+    def leave(self):
+        ctx = self.store.current()
+        if not ctx:
+            self.home()
+        elif ctx["phase"] == "saved":
+            self.finish(ctx["id"])
+        else:
+            self.confirm(
+                "Return to Encounter",
+                "Your draft is saved on this tab.",
+                [
+                    ("Keep working", lambda: None),
+                    ("Keep draft & go home", self.suspend),
+                    ("Review encounter", lambda: self.begin_review(ctx["id"])),
+                ],
+            )
+
+    def suspend(self):
+        self.audio.stop()
+        self.home()
+
+    def page_startup(self, _):
+        self.heading("IMMORTALS", "Connecting to the main unit…")
+        self.text("Preparing local records", "small")
+
+    def after_start(self):
+        if self.screen == "startup":
+            self.show("recover" if self.store.current() else "home")
+        return False
+
+    def page_recover(self, _):
+        ctx = self.store.current()
+        self.heading("Recover unfinished session?")
+        self.text(
+            self.store.patient(ctx["patient"])["name"]
+            + "  ·  "
+            + date_text(ctx["started"])
+        )
+        self.action("Resume Encounter", self.resume, True)
+        self.action("Keep draft & go home", self.home)
+
+    def page_home(self, _):
+        self.heading("Screening station")
+        self.top_state.set_text(self.t("Home"))
+        readiness = self.text("", "muted")
+        row = box(spacing=12)
+        row.set_homogeneous(True)
+        self.content.pack_start(row, True, True, 0)
+        ctx = self.store.current()
+        tiles = [
+            (
+                "Return to Encounter" if ctx else "Start Screening",
+                "Choose or register a patient",
+                "list-add-symbolic",
+                self.resume if ctx else lambda: self.go("patients", "screen"),
+            ),
+            (
+                "Patient Records",
+                "Find a patient and review visits",
+                "folder-open-symbolic",
+                lambda: self.go("patients", "records"),
+            ),
+            (
+                "Device & Settings",
+                "Connections and preferences",
+                "preferences-system-symbolic",
+                lambda: self.go("settings"),
+            ),
+        ]
+        for idx, (name, caption, icon, fn) in enumerate(tiles):
+            tile = css_class(Gtk.Button(), "tile")
+            tile.get_accessible().set_name(self.t(name))
+            if idx == 0:
+                css_class(tile, "primary")
+            inner = box(True, 8)
+            inner.pack_start(tile_icon(idx, idx == 0), False, False, 0)
+            inner.pack_start(box(), True, True, 0)
+            inner.add(label(self.t(name), "subtitle"))
+            inner.add(label(self.t(caption)))
+            tile.add(inner)
+            tile.set_size_request(-1, 150)
+            tile.connect("clicked", lambda _, call=fn: self.act(call))
+            row.pack_start(tile, True, True, 0)
+        bottom = box()
+        self.content.add(bottom)
+        bottom.add(self.button("Saved / Sync", lambda: self.go("queue")))
+        self.home_summary = label("", "muted")
+        bottom.pack_start(self.home_summary, True, True, 0)
+
+        def refresh():
+            readiness.set_text(
+                self.t(
+                    "Main unit connected"
+                    if self.worker.connected
+                    else "Main unit offline. You can register patients and save visits on this tab."
+                )
+            )
+            waiting = self.store.rows(
+                "SELECT count(*) AS n FROM sessions WHERE fixed IS NOT NULL AND id IN (SELECT session FROM events WHERE withdrawn=0 AND stage!='uploaded')"
+            )[0]["n"]
+            accepted = self.store.rows(
+                "SELECT observed FROM receipts WHERE stage IN ('gateway','uploaded') ORDER BY observed DESC LIMIT 1"
+            )
+            self.home_summary.set_text(
+                f"{self.t('Pending')}  {waiting}   ·   "
+                + (
+                    date_text(accepted[0]["observed"])
+                    if accepted
+                    else self.t("Local drafts are available")
+                )
+            )
+
+        self.page_update = refresh
+
+    def page_patients(self, role):
+        self.heading(
+            "Patient Records" if role == "records" else "Choose Existing Patient"
+        )
+        if role != "records":
+            self.action("Add New Patient", lambda: self.go("register"), True)
+        results = box(True, 5)
+        page = [0]
+
+        def refresh(*_):
+            clear(results)
+            rows = self.store.patients(search.get_text(), page[0])
+            for p in rows:
+                caption = (
+                    p["name"]
+                    + "    ·    "
+                    + self.identity(p)
+                    + f"    ·    {p['age']}   "
+                    + self.t(p["sex"])
+                )
+                w = self.button(
+                    caption,
+                    lambda item=p: self.go(
+                        "profile" if role == "records" else "confirm",
+                        item["patient_id"],
+                    ),
+                )
+                portrait = self.store.get("portrait:" + p["patient_id"])
+                if portrait and Path(portrait["path"]).is_file():
+                    w.set_image(picture(portrait["path"], width=42, height=40))
+                    w.set_always_show_image(True)
+                results.add(w)
+            if not rows:
+                results.add(label(self.t("No matching patients on this tab"), "muted"))
+            nav = box()
+            if page[0]:
+                nav.add(self.button("Previous", lambda: paginate(-12)))
+            if len(rows) == 12:
+                nav.add(self.button("Next", lambda: paginate(12)))
+            results.add(nav)
+            results.show_all()
+
+        def paginate(n):
+            page[0] += n
+            refresh()
+
+        def search_changed(_):
+            page[0] = 0
+            refresh()
+
+        search = self.field("Search name or patient ID", "", search_changed, limit=80)
+        self.content.add(results)
+        refresh()
+
+    def page_register(self, _):
+        self.heading("Add New Patient")
+        form = self.store.get("registration_form", {})
+
+        def set_value(k, v):
+            form[k] = v
+            self.store.put("registration_form", form)
+
+        for title, k, number in (
+            ("Full name", "name", False),
+            ("Age in years", "age", True),
+            ("Phone (optional)", "mobile", True),
+        ):
+            self.field(
+                title,
+                form.get(k, ""),
+                lambda v, key=k: set_value(key, v),
+                number,
+                80 if k == "name" else 16,
+            )
+        self.select(
+            "Sex",
+            {k: k for k in ("Select", *SEXES)},
+            form.get("sex", "Select"),
+            lambda v: set_value("sex", v),
+        )
+        if form.get("portrait"):
+            self.content.add(picture(form["portrait"]["path"]))
+        self.content.add(
+            self.button("Patient photo", lambda: self.go("camera", "portrait"))
+        )
+
+        def save():
+            profile = validate_profile(
+                form.get("name", ""),
+                form.get("age", ""),
+                form.get("sex"),
+                form.get("mobile", ""),
+            )
+            key = self.store.register(profile, form.get("portrait"))
+            self.worker.refresh()
+            self.show("confirm", key)
+
+        self.action("Save patient", save, True)
+
+    def resolved(self, key):
+        return self.store.patient(key) or self.store.patient(
+            self.store.get("resolved:" + key, "")
+        )
+
+    def page_confirm(self, key):
+        p = self.resolved(key)
+        self.heading("Confirm patient")
+        portrait = self.store.get("portrait:" + p["patient_id"])
+        if portrait:
+            self.content.add(picture(portrait["path"], width=100, height=85))
+        self.text(p["name"], "subtitle")
+        self.text(self.identity(p) + f"    ·    {p['age']}    ·    " + self.t(p["sex"]))
+        if p.get("provisional"):
+            self.text("Awaiting main-unit ID", "muted")
+        consent = Gtk.CheckButton(label=self.t("Consent to record this conversation"))
+        self.content.add(consent)
+        self.text(
+            "Microphone stays off until Start Recording is pressed. A vitals-only visit needs no audio.",
+            "small",
+        )
+
+        def start():
+            actual = self.resolved(key)["patient_id"]
+            sid = self.store.open(actual, consent.get_active())
+            self.worker.refresh()
+            self.stack.clear()
+            self.show("encounter", sid)
+
+        self.action("Start Encounter", start, True)
+
+    def page_profile(self, key):
+        p = self.resolved(key)
+        self.heading("Patient profile", p["name"] + "  ·  " + self.identity(p))
+        self.text(
+            f"{p['age']}   ·   "
+            + self.t(p["sex"])
+            + "   "
+            + str(p.get("mobile_number") or "")
+        )
+        self.text("Encounter history", "subtitle")
+        history = self.store.rows(
+            "SELECT * FROM sessions WHERE patient=? ORDER BY started DESC",
+            (p["patient_id"],),
+        )
+        if not history:
+            self.text("No encounters yet", "muted")
+        for row in history:
+            self.content.add(
+                self.button(
+                    date_text(row["started"])
+                    + "   ·   "
+                    + self.delivery_label(row["id"]),
+                    lambda s=row: self.go("history", s["id"]),
+                )
+            )
+        if not self.store.current():
+            self.action(
+                "Start Screening", lambda: self.go("confirm", p["patient_id"]), True
+            )
+
+    def page_settings(self, _):
+        self.heading("Device & Settings")
+        self.action("App Settings", lambda: self.go("preferences"), True)
+        self.action("Retry", self.worker.refresh)
+        panel = self.panel()
+        self.text("Device Status", "subtitle", panel)
+        details = self.text("", "muted", panel)
+
+        def refresh():
+            seen = self.worker.seen
+            hw = self.hw.local
+            live = self.worker.live if self.worker.connected else {}
+            r = live.get("reading", {})
+            m = r.get("module1", {})
+            z = live.get("radio", {})
+            last = z.get("submission") or {}
+            uv = self.t("Unavailable")
+            voltage = lambda v: f"{v:.2f} V" if isinstance(v, (float, int)) else uv
+            entries = [
+                (
+                    "Pi 5",
+                    self.t("Connected" if self.worker.connected else "Offline")
+                    + "  ·  "
+                    + (date_text(seen) if seen else "—"),
+                ),
+                ("BLE", r.get("module3", {}).get("weight", {}).get("status", uv)),
+                ("Zigbee", z.get("status", uv)),
+                ("Cloud", last.get("detail", self.t("Unknown"))),
+                ("Control-unit battery", voltage(hw.get("battery_v"))),
+                (
+                    "Main-unit battery",
+                    voltage(m.get("battery", {}).get("values", {}).get("voltage_v")),
+                ),
+                ("Scale battery", uv),
+                ("Main-unit temperature", uv),
+                ("Tab temperature", str(hw.get("tab_cpu_c", "—")) + " °C"),
+                (
+                    "GPS",
+                    str(
+                        m.get("gps", {}).get("status")
+                        or live.get("device_status", {}).get("gps")
+                        or uv
+                    ),
+                ),
+                (
+                    "Storage",
+                    f"{hw.get('storage', 0) / 1024**3:.1f} GiB"
+                    if hw.get("storage")
+                    else uv,
+                ),
+                (
+                    "Camera",
+                    self.t("Ready")
+                    if hw.get("camera")
+                    else self.t("Camera unavailable"),
+                ),
+                (
+                    "Audio",
+                    self.t("Ready")
+                    if hw.get("mic")
+                    else self.t("Microphone unavailable"),
+                ),
+                ("Time", datetime.now().astimezone().strftime("%d %b %Y · %H:%M %Z")),
+                ("Software", "Immortals Tab " + VERSION),
+            ]
+            details.set_text("\n".join(f"{self.t(k)}    {v}" for k, v in entries))
+
+        self.page_update = refresh
+
+    def page_preferences(self, _):
+        self.heading("App Settings")
+
+        def change(k, v):
+            self.pref[k] = v
+            self.store.put("preferences", self.pref)
+            self.apply_theme()
+            if k == "language":
+                self.set_direction()
+                self.resume_button.set_label(self.t("Return to Encounter"))
+                GLib.idle_add(lambda: (self.show("preferences"), False)[1])
+
+        self.select(
+            "Theme",
+            ["System", "Light", "Dark"],
+            self.pref.get("theme", "Light"),
+            lambda v: change("theme", v),
+        )
+        self.content.add(
+            self.button(
+                self.t("Interface language")
+                + "    ·    "
+                + LANGUAGES[self.pref.get("language", "en")][0],
+                lambda: self.go("languages"),
+                icon="keyboard",
+            )
+        )
+        self.select(
+            "Text size",
+            ["Standard", "Larger"],
+            self.pref.get("size", "Standard"),
+            lambda v: change("size", v),
+        )
+        self.select(
+            "Camera quality",
+            ["Standard", "High"],
+            self.pref.get("quality", "High"),
+            lambda v: change("quality", v),
+        )
+        self.select(
+            "Audio language",
+            LANGS,
+            self.pref.get("audio_language", "en"),
+            lambda v: change("audio_language", v),
+        )
+        self.text(
+            "Each encounter requires its own recording consent. Operator accounts are reserved for a later release.",
+            "small",
+        )
+
+    def page_languages(self, _):
+        self.heading("Interface language")
+        grid = Gtk.Grid(column_spacing=9, row_spacing=7, column_homogeneous=True)
+        self.content.add(grid)
+
+        def select_language(code):
+            self.pref["language"] = code
+            self.store.put("preferences", self.pref)
+            self.set_direction()
+            self.resume_button.set_label(self.t("Return to Encounter"))
+            self.back()
+
+        for i, (code, (native, _, _)) in enumerate(LANGUAGES.items()):
+            w = self.button(
+                native,
+                lambda c=code: select_language(c),
+                code == self.pref.get("language", "en"),
+                literal=True,
+            )
+            grid.attach(w, i % 3, i // 3, 1, 1)
+
+    def finish(self, sid):
+        self.store.close(sid)
+        self.worker.refresh()
+        self.home()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--data", type=Path, default=Path.home() / ".local/share/immortals-tab"
+    )
+    parser.add_argument(
+        "--config", type=Path, default=Path.home() / ".config/immortals-tab"
+    )
+    args = parser.parse_args()
+    os.umask(0o077)
+    store = Store(args.data)
+    config_file = args.config / "device.json"
+    config = json.loads(config_file.read_text()) if config_file.exists() else {}
+    hw = Hardware()
+    workers = Workers(store, MainUnit(args.config))
+    app = App(store, workers, hw, config)
+    threading.Thread(target=hw.poll, daemon=True).start()
+    workers.start()
+    try:
+        Gtk.main()
+    finally:
+        app.camera.stop()
+        app.audio.stop()
+        hw.stop.set()
+        workers.stop.set()
+
+
+if __name__ == "__main__":
+    main()

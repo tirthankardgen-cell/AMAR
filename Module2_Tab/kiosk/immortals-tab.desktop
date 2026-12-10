@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Immortals Touchscreen
+Comment=Module 2 operator interface
+Exec=/home/pi/Desktop/Immortals_Tab/kiosk/session.sh
+Type=Application
+DesktopNames=Immortals;wlroots

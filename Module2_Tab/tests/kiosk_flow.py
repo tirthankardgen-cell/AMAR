@@ -1,0 +1,317 @@
+"""Drive the real GTK client on the kiosk compositor with an isolated temporary database."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import App
+from instruments import Hardware
+from link import Workers, MainUnit
+from store import Store, now, uid
+from widgets import Gtk, GLib
+from languages import LANGUAGES
+
+
+def settle(delay=0.16):
+    end = time.monotonic() + delay
+    while time.monotonic() < end:
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        time.sleep(0.012)
+
+
+def children(widget):
+    yield widget
+    if isinstance(widget, Gtk.Container):
+        for child in widget.get_children():
+            yield from children(child)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--captures", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as directory:
+        store = Store(directory)
+        hw = Hardware()
+        threading.Thread(target=hw.poll, daemon=True).start()
+        worker = Workers(store, MainUnit(Path(directory) / "unpaired"))
+        app = App(store, worker, hw)
+
+        def snap(name):
+            settle(0.25)
+            if args.captures:
+                args.captures.mkdir(mode=0o700, exist_ok=True, parents=True)
+                subprocess.run(
+                    ["grim", "-o", "HDMI-A-1", str(args.captures / (name + ".png"))],
+                    check=True,
+                    timeout=8,
+                )
+
+        def button(name, container=None):
+            found = [
+                w
+                for w in children(container or app.window)
+                if isinstance(w, Gtk.Button)
+                and w.get_mapped()
+                and (w.get_label() == name or w.get_accessible().get_name() == name)
+            ]
+            assert found, "Missing button: " + name + " on " + app.screen
+            return found[0]
+
+        def click(name, container=None):
+            settle()
+            w = button(name, container)
+            assert w.get_sensitive(), "Disabled: " + name
+            assert w.get_allocated_height() >= 48, "Small button: " + name
+            w.clicked()
+            settle()
+
+        def snapshot_dialog(name, open_dialog):
+            captured = []
+
+            def capture():
+                dialog = next(
+                    w
+                    for w in Gtk.Window.list_toplevels()
+                    if isinstance(w, Gtk.Dialog) and w.get_visible()
+                )
+                try:
+                    snap(name)
+                    captured.append(True)
+                finally:
+                    dialog.response(1)
+                return False
+
+            GLib.timeout_add(350, capture)
+            open_dialog()
+            assert captured, name
+
+        def field(name):
+            return next(
+                w
+                for w in children(app.content)
+                if isinstance(w, Gtk.Entry) and w.get_placeholder_text() == name
+            )
+
+        def combo(value):
+            for w in children(app.content):
+                if isinstance(w, Gtk.ComboBoxText) and w.set_active_id(value):
+                    settle()
+                    return
+            raise AssertionError("Missing option " + value)
+
+        snap("startup")
+        settle(1.9)
+        assert app.screen == "home" and app.window.get_size() == (1024, 600), (
+            app.window.get_size()
+        )
+        snap("home")
+        click("Start Screening")
+        snap("choose-patient")
+        click("Add New Patient")
+        snap("registration")
+        click("Patient photo")
+        snap("patient-photo")
+        click("Skip Photo")
+        full = field("Full name")
+        app.keyboard.show(full, False, "en")
+        settle()
+        click("q", app.keys)
+        assert full.get_text() == "q"
+        full.set_text("Example Visitor")
+        snap("letter-keyboard")
+        field("Age in years").set_text("34")
+        combo("Prefer not to say")
+        app.keyboard.show(field("Phone (optional)"), True, "en")
+        settle()
+        click("+", app.keys)
+        click("1", app.keys)
+        assert field("Phone (optional)").get_text() == "+1"
+        field("Phone (optional)").set_text("")
+        # Both the focused input and submit action must be inside the display with the keyboard open.
+        focused = field("Phone (optional)")
+        pos = focused.translate_coordinates(app.window, 0, 0)
+        assert pos and pos[1] >= 0 and pos[1] + focused.get_allocated_height() <= 600, (
+            pos
+        )
+        assert (
+            button("Save patient").translate_coordinates(app.window, 0, 0)[1] < 552 + 1
+        )
+        snap("keyboard")
+        click("Done", app.keys)
+        click("Save patient")
+        assert app.screen == "confirm"
+        snap("identity-and-consent")
+        click("Start Encounter")
+        sid = store.current()["id"]
+        assert (
+            app.screen == "encounter"
+            and json.loads(store.current()["draft"])["provisional"]
+        )
+        snap("checklist")
+        snapshot_dialog("leave-encounter", app.leave)
+        app.go("guide", (sid, "ecg"))
+        settle()
+        assert not button("Save Reading").get_sensitive()
+        snap("ecg-gate")
+        click("Skip measurement")
+        app.go("guide", (sid, "hr"))
+        settle()
+        assert not button("Save Reading").get_sensitive()
+        snap("guide")
+        for key in ("spo2", "temp", "bp", "weight", "height"):
+            app.show("guide", (sid, key))
+            snap("guide-" + key)
+        app.show("encounter", sid)
+        click("Notes")
+        field("Enter note").set_text("Fictional note for the touchscreen check.")
+        app.keyboard.hide()
+        snap("notes")
+        click("Save note")
+        click("Images & Documents")
+        snap("documents")
+        click("Take Photo")
+        snap("camera-permission")
+        assert not button("Take Photo").get_sensitive()
+        click("Cancel")
+        app.show("audio", sid)
+        settle()
+        snap("conversation")
+        # A fictional source exercises the transcript editor without recording speech.
+        sample = {
+            "kind": "transcript",
+            "submission_id": uid(),
+            "captured_at": now(),
+            "data": {
+                "language": "en",
+                "quality": "Example only",
+                "segments": [
+                    {
+                        "start_ms": 0,
+                        "end_ms": 1200,
+                        "speaker_id": "Speaker 1",
+                        "text": "Example transcript for interface review.",
+                    }
+                ],
+            },
+        }
+        app.show("correct", (sid, sample))
+        snap("transcript-correction")
+        app.show("audio", sid)
+        assert (
+            not button("Start Recording").get_sensitive() and app.audio.state == "off"
+        )
+        app.show("ai", sid)
+        settle()
+        snap("ai-review")
+        assert any(
+            isinstance(w, Gtk.Label) and w.get_text() == "AI summary unavailable"
+            for w in children(app.content)
+        )
+        app.show("recover")
+        settle()
+        snap("recovery")
+        click("Resume Encounter")
+        assert app.arg == sid
+        click("Review encounter")
+        snap("review")
+        click("Save Encounter")
+        assert app.screen == "saved" and store.delivery(sid) == "local"
+        snap("saved")
+        snapshot_dialog("record-again", lambda: button("Record Again").clicked())
+        click("Send to Gateway")
+        assert store.current()["released"] == 1
+        click("Done")
+        assert app.screen == "home" and not store.current()
+        click("Saved / Sync")
+        snap("queue")
+        app.home()
+        click("Patient Records")
+        entry = field("Search name or patient ID")
+        entry.set_text("Example Visitor")
+        settle()
+        app.keyboard.hide()
+        snap("patient-records")
+        result = next(
+            w
+            for w in children(app.content)
+            if isinstance(w, Gtk.Button) and "Example Visitor" in (w.get_label() or "")
+        )
+        result.clicked()
+        settle()
+        assert app.screen == "profile"
+        snap("patient-profile")
+        app.show("history", sid)
+        settle()
+        snap("encounter-history")
+        app.home()
+        click("Device & Settings")
+        snap("device-status")
+        click("App Settings")
+        snap("settings")
+        app.go("languages")
+        settle()
+        snap("language-picker")
+        click(LANGUAGES["bn"][0])
+        combo("Dark")
+        combo("Larger")
+        app.home()
+        settle()
+        snap("bengali-dark")
+        assert store.get("preferences")["language"] == "bn"
+        assert button(app.t("Start Screening")).get_allocated_height() >= 48
+        app.show("preferences")
+        app.go("languages")
+        click(LANGUAGES["hi"][0])
+        app.home()
+        settle()
+        assert app.t("Start Screening") == "जाँच शुरू करें"
+        for code, (native, script, _) in LANGUAGES.items():
+            app.go("preferences")
+            app.go("languages")
+            click(native)
+            app.home()
+            settle()
+            assert app.pref["language"] == code and button(app.t("Start Screening"))
+            for w in children(app.content):
+                if isinstance(w, Gtk.Label):
+                    assert w.get_layout().get_unknown_glyphs_count() == 0, (
+                        code,
+                        w.get_text(),
+                    )
+            app.go("register")
+            entry = next(w for w in children(app.content) if isinstance(w, Gtk.Entry))
+            app.keyboard.show(entry, False, code)
+            settle()
+            key = app.keyboard.root.get_children()[0].get_children()[0]
+            key.clicked()
+            settle()
+            assert entry.get_text().endswith(key.get_label()), (code, entry.get_text())
+            if code in ("ta", "ur"):
+                snap("keyboard-" + code)
+            app.keyboard.hide()
+            app.home()
+        hw.stop.set()
+        app.window.destroy()
+        store.db.close()
+        reopened = Store(directory)
+        assert reopened.get("preferences")["theme"] == "Dark"
+        assert (
+            len(reopened.events(sid)) == 3
+            and reopened.events(sid)[0]["data"]["skipped"]
+        )
+        reopened.db.close()
+    print(
+        "PASS: 1024x600 fullscreen, primary touch targets, keyboard/input visibility, offline registration, gated measurements, consent, notes, review, queue, history, recovery, 23 interface languages, native keyboards, glyphs and persistent theme."
+    )
+
+
+if __name__ == "__main__":
+    main()

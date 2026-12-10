@@ -18,6 +18,7 @@ COMPONENT_ENTRYPOINTS = (
     "Sender_v2/main.py",
     "Receiver_v2/main.py",
     "Speech_Test_Phase3/speech_test.py",
+    "Module2_Tab/app.py",
     "Module3_Scale/firmware/ImmortalsScale/ImmortalsScale.ino",
     "Immortals-dashboard/package.json",
 )
@@ -65,6 +66,7 @@ def check_links(errors: list[str]) -> dict:
             "artifacts/validation/BOM_RESEARCH_2026-11-16.md",
             "artifacts/validation/PURCHASE_BOM_2026-11-16.md",
             "Module3_Scale/README.md", "Module3_Scale/tests/BENCH.md",
+            "Module2_Tab/README.md", "artifacts/screenshots/module2/2026-12-10/README.md",
             "Sender_v2/README.md", "Sender_v2/MODULE1.md", "Receiver_v2/README.md", "Speech_Test_Phase3/README.md",
             "archive/references/legacy-project-report-2025/README.md",
         )

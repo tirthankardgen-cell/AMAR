@@ -12,6 +12,14 @@ archive/references/legacy-project-report-2025/*
 !archive/references/legacy-project-report-2025/README.md
 !archive/references/legacy-project-report-2025/Healthcare Progress Report 1.pdf
 artifacts/*
+!artifacts/screenshots/
+artifacts/screenshots/*
+!artifacts/screenshots/module2/
+artifacts/screenshots/module2/*
+!artifacts/screenshots/module2/2026-12-10/
+artifacts/screenshots/module2/2026-12-10/*
+!artifacts/screenshots/module2/2026-12-10/*.png
+!artifacts/screenshots/module2/2026-12-10/README.md
 !artifacts/README.md
 !artifacts/validation/
 artifacts/validation/*

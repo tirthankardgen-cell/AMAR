@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <core><decoration>server</decoration></core>
+  <keyboard><keybind key="A-F4"><action name="None"/></keybind></keyboard>
+  <mouse><context name="Root"><mousebind button="Right" action="Press"><action name="None"/></mousebind></context></mouse>
+  <touch mapToOutput="HDMI-A-1" mouseEmulation="no" />
+</labwc_config>

@@ -1,0 +1,2 @@
+#!/bin/sh
+# The compositor starts the single kiosk client with its session command.

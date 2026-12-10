@@ -7,7 +7,7 @@ Immortals is an offline-first Raspberry Pi system for multilingual health screen
 | Hardware | Responsibility | Build and implementation |
 |---|---|---|
 | Module 1 — Raspberry Pi 5 main unit | Owns patient sessions, acquisition, module connections and the Zigbee outbox. Hosts the planned offline inference workflow. | [Main-unit wiring](docs/hardware/MODULE1_MAIN_WIRING.md) and [headless sender](Sender_v2/MODULE1.md) |
-| Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Detachable display, camera, microphones and IR surface-temperature capture. Tab integration is planned. | [Tab wiring](docs/hardware/MODULE2_TAB_WIRING.md) |
+| Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Fullscreen operator kiosk with offline registration, encounter drafts, guided measurements and review. | [Touchscreen app](Module2_Tab/README.md), [Pi screenshots](artifacts/screenshots/module2/2026-12-10/README.md) and [tab wiring](docs/hardware/MODULE2_TAB_WIRING.md) |
 | Module 3 — ESP32 weight and height station | Four load cells, HX711 and VL53L0X. Bench firmware streams over USB and BLE. Weight calibration awaits the mount. | [Station wiring](docs/hardware/MODULE3_SCALE_WIRING.md) and [ESP32 firmware](Module3_Scale/README.md) |
 | Receiver gateway | Receives Zigbee records, persists them and owns Firebase uploads. | [Receiver v2](Receiver_v2/README.md) |
 | Patient dashboard | Continuous patient directory, full encounter histories, ECG strips, transcripts and PDF reports. Independent Git/Vercel checkout in `Immortals-dashboard/`. | [Website guide](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md) |

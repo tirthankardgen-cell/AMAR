@@ -471,6 +471,7 @@ The supplied goal file specifies preserving prior versions and keeping the runna
 
 - Laptop: `Sender_v2` and `Receiver_v2` inside the existing project parent folder.
 - Sender Pi v2: `/home/pi/Desktop/Immortals_Monitor_v2`.
+- Module 2 kiosk, owner update 10 December 2026. The laptop sources are in [Module2_Tab](../../Module2_Tab/README.md) and the Zero 2 W launches the matching release at `/home/pi/Desktop/Immortals_Tab`. The operator UI follows the dashboard theme and supports English plus all 22 scheduled Indian languages. The current release scope is the tab UI and offline workflow. The display uses mini-HDMI with touch on a separate USB data connection. [Workflow brief](IMMORTALS_DEVICE_APP_UI_WORKFLOW_SPEC.md) · [Pi screen gallery](../../artifacts/screenshots/module2/2026-12-10/README.md)
 - Receiver Pi v2: `/home/pi/Desktop/Immortals_Receiver_v2`.
 - Gateway Firebase configuration: `/home/pi/.config/immortals/firebase.json` (private runtime configuration; not a source file).
 - Laptop-only access notes were requested under `.work/PI_ACCESS.md`; keep credentials out of public project documentation and source control.
@@ -665,6 +666,8 @@ Suggested milestone sequence:
 - [ ] Clinical, privacy, security and field-use limitations are reviewed before deployment with real patients.
 
 ### 14.8 Nationwide multilingual application and transcription — 20 November 2026
+
+**Module 2 update, 11 December 2026.** The owner requested English and all 22 scheduled Indian languages for the touchscreen interface. The deployed kiosk passed offline language selection, script rendering on Home and native-key entry in each language on the Zero 2 W. Native-speaker review of the interface and the separate speech benchmarks below remain open. [Module 2 implementation status](IMPLEMENTATION_STATUS.md)
 
 The owner targets a multilingual application and offline transcription across India, including Indian languages, local languages/dialects and accents. Hindi/Bengali have current standalone speech-test implementation and dated evidence; English, the integrated patient workflow and the wider language/application rollout remain **Not started / planned** against their full acceptance. A successful standalone language test does not establish end-to-end support or medical accuracy for every accent.
 

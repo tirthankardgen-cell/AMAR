@@ -39,7 +39,7 @@ govern module wiring. Dated originals live in the [archive](archive/README.md).
 
 Use the [project structure guide](docs/development/PROJECT_STRUCTURE.md).
 Keep the established component roots `Sender`, `Receiver`, `Sender_v2`,
-`Receiver_v2`, `Immortals-dashboard`, `Speech_Test_Phase3`, and `Module3_Scale`; the master documents their
+`Receiver_v2`, `Immortals-dashboard`, `Speech_Test_Phase3`, `Module2_Tab`, and `Module3_Scale`; the master documents their
 source and deployment locations. Keep `Immortals-dashboard/.git` and its standalone
 deployment root intact. Component launchers, tests, configs, and sync scripts
 stay with their component.

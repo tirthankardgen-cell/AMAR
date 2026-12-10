@@ -4,3 +4,6 @@
 *.xls binary
 *.docx binary
 *.doc binary
+Module2_Tab/** text eol=lf
+Module2_Tab/fonts/*.ttf binary
+artifacts/screenshots/module2/**/*.png binary

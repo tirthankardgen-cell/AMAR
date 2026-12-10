@@ -14,6 +14,7 @@ Immortals/
 ├── Receiver_v2/                           current receiver gateway
 ├── Immortals-dashboard/                               standalone website Git repository
 ├── Speech_Test_Phase3/                     standalone offline speech tester
+├── Module2_Tab/                            Zero 2 W touchscreen app, kiosk and sync
 ├── Module3_Scale/                          ESP32 weight and height firmware
 ├── Sender/                                preserved sender baseline/versions
 ├── Receiver/                              preserved receiver baseline/versions
@@ -37,6 +38,7 @@ Immortals/
 | `Receiver_v2/` | `/home/pi/Desktop/Immortals_Receiver_v2` | Receiver gateway and Firebase uploader |
 | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` | Standalone local speech tester |
 | `Module3_Scale/` | ESP32 DevKit flash | Module 3 ESP32 weight and height station |
+| `Module2_Tab/` | `/home/pi/Desktop/Immortals_Tab` | Module 2 touchscreen kiosk and recoverable local encounter drafts |
 | `Sender/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved sensor/Zigbee release |
 | `Receiver/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved receiver release |
 | `Immortals-dashboard/` | Its own Git repository/Vercel root | Cloud patient dashboard |
@@ -52,8 +54,11 @@ The Pi 5 boots `immortals-module1.service` from the existing sender checkout.
 The [Module 1 guide](../../Sender_v2/MODULE1.md) describes its headless entry
 point, private tab AP, accessory protocol and gateway delivery.
 
-Module 2 is the Raspberry Pi Zero 2 W touchscreen tab. Its [wiring guide](../hardware/MODULE2_TAB_WIRING.md)
-is active. A separately deployed tab application is planned.
+Module 2 runs the [touchscreen kiosk](../../Module2_Tab/README.md). Its
+[wiring guide](../hardware/MODULE2_TAB_WIRING.md) identifies the separate HDMI and USB touch connections.
+
+From a computer on the same local network, connect to Module 2 with `ssh pi@module2.local`.
+At the password prompt, use the Module 2 entry in the project laptop's private `.work/PI_ACCESS.md`.
 
 The [10 December move record](organization/2026-12-10-dashboard-move.md) records the dashboard rename. The root `.gitmodules` maps `Immortals-dashboard/` to its standalone GitHub repository. A
 complete fresh checkout uses `git clone --recurse-submodules`; an existing clone
