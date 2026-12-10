@@ -34,6 +34,14 @@ def date(value):
         raise ValueError('Time must include timezone')
     return result
 
+def operator_name(value):
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip() or len(value.strip()) > 80 or any(ord(c) < 32 for c in value):
+        raise ValueError('Enter an operator name of up to 80 characters')
+    return value.strip()
+
+
 def profile(value):
     if not isinstance(value, dict):
         raise ValueError('Patient details required')
@@ -50,6 +58,9 @@ def profile(value):
     for key in ('created_at', 'age_recorded_at'):
         date(value.get(key))
     result = {key: value[key] for key in ('patient_id', 'name', 'age', 'sex', 'created_at', 'age_recorded_at')}
+    creator = operator_name(value.get('created_by'))
+    if creator:
+        result['created_by'] = creator
     code = value.get('patient_code')
     if code is not None:
         if not isinstance(code, str) or not re.fullmatch(PATIENT_CODE, code):
@@ -132,6 +143,7 @@ def validate_event(message, source, session, sequence):
                 or reading.get('device_id', source) != source
                 or date(reading.get('captured_at', reading.get('timestamp'))) != date(reading.get('timestamp'))):
             raise ValueError('Saved capture differs from its envelope')
+        operator_name(reading.get('operator'))
         capture = reading.get('module2')
         if isinstance(capture, dict) and capture.get('kind') in ('note', 'input'):
             details = capture.get('data')
@@ -246,7 +258,7 @@ class Store:
                     self.db.execute('BEGIN IMMEDIATE')
                     yield
 
-    def create_patient(self, name, age, sex, device, mobile_number=None):
+    def create_patient(self, name, age, sex, device, mobile_number=None, created_by=None):
         now = datetime.now(timezone.utc)
         # Registration date is shown in the operator's India timezone.
         from datetime import timedelta
@@ -260,7 +272,7 @@ class Store:
                 counter += 1
             code = f'{prefix}-{counter:05d}'
             item = profile(dict(patient_id=code, patient_code=code, patient_uuid=str(uuid.uuid4()),
-                                name=name.strip(), age=age, sex=sex, mobile_number=mobile_number, created_at=now.isoformat(), age_recorded_at=now.isoformat()))
+                                name=name.strip(), age=age, sex=sex, mobile_number=mobile_number, created_by=created_by, created_at=now.isoformat(), age_recorded_at=now.isoformat()))
             self.db.execute('INSERT OR REPLACE INTO counters VALUES (?,?)', (prefix, counter))
             self.db.execute('INSERT INTO patients VALUES (?,?)', (item['patient_id'], json.dumps(item)))
         return item
@@ -275,6 +287,8 @@ class Store:
                 mobile = json.loads(old[0]).get('mobile_number')
                 if mobile is not None:
                     patient['mobile_number'] = mobile
+            if old and json.loads(old[0]).get('created_by'):
+                patient['created_by'] = json.loads(old[0])['created_by']
             code = patient.get('patient_code')
             if code and any(json.loads(row[0]).get('patient_code') == code and json.loads(row[0])['patient_id'] != patient['patient_id']
                             for row in self.db.execute('SELECT data FROM patients')):

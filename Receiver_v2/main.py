@@ -504,7 +504,9 @@ def main():
     radio = threading.Thread(target=receiver.radio_worker, name='zigbee-receiver', daemon=True)
     web = threading.Thread(target=server.serve_forever, name='receiver-http', daemon=True)
     cloud = threading.Thread(target=receiver.gateway.cloud_worker, name='firebase-upload', daemon=True)
+    images = threading.Thread(target=receiver.gateway.image_worker, name='firebase-images', daemon=True)
     try:
+        images.start()
         radio.start()
         web.start()
         cloud.start()
@@ -527,6 +529,7 @@ def main():
         server.server_close()
         radio.join(8)
         cloud.join(12)
+        images.join(12)
         receiver.update(radio_status='Stopped')
         atomic_json(BASE/'latest_readings.json', receiver.snapshot())
         lock.close()

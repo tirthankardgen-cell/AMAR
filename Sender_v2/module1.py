@@ -17,7 +17,7 @@ import time
 import uuid
 
 import main as sensors_v2
-from patient_common import validate_clinical_capture
+from patient_common import operator_name, validate_clinical_capture
 from module1_sensors import Acquisition
 from module1_links import INLINE_MEDIA, Links, Media
 from patient_common import date, frames, identifier, utc_now
@@ -75,14 +75,16 @@ class Controller:
                 CREATE TABLE IF NOT EXISTS m1_media(id TEXT PRIMARY KEY, name TEXT NOT NULL,
                     digest TEXT NOT NULL, size INTEGER NOT NULL, state TEXT NOT NULL);
             ''')
+            if 'operator' not in {row[1] for row in self.db.execute('PRAGMA table_info(m1_sessions)')}:
+                self.db.execute('ALTER TABLE m1_sessions ADD COLUMN operator TEXT')
         self.media.recover(self.db)
         self.start_mono = self.acq.begin()
         self.stable = []
         self.last_links = {}
 
     def current(self):
-        row = self.db.execute('SELECT id,patient,started,recording FROM m1_sessions WHERE ended IS NULL').fetchone()
-        return dict(session_id=row[0], patient_id=row[1], started_at=row[2], recording=row[3]) if row else None
+        row = self.db.execute('SELECT id,patient,started,recording,operator FROM m1_sessions WHERE ended IS NULL').fetchone()
+        return dict(session_id=row[0], patient_id=row[1], started_at=row[2], recording=row[3], operator=row[4]) if row else None
 
     def context(self, req, active=False):
         key = identifier(req.get('session_id'))
@@ -162,14 +164,14 @@ class Controller:
 
     def change(self, op, key, req):
         if op == 'register':
-            return self.radio.create_patient(small_text(req.get('name'), 80), req.get('age'), req.get('sex'), req.get('mobile_number'))
+            return self.radio.create_patient(small_text(req.get('name'), 80), req.get('age'), req.get('sex'), req.get('mobile_number'), req.get('created_by', req.get('operator', req.get('operator_name'))))
         if op == 'open':
             patient = req.get('patient_id')
             if not isinstance(patient, str) or not self.db.execute('SELECT 1 FROM patients WHERE id=?', (patient,)).fetchone():
                 raise ValueError('Select a registered patient')
             now = utc_now()
             self.db.execute('UPDATE m1_sessions SET ended=? WHERE ended IS NULL', (now,))
-            self.db.execute('INSERT INTO m1_sessions VALUES (?,?,?,NULL,NULL)', (key, patient, now))
+            self.db.execute('INSERT INTO m1_sessions(id,patient,started,operator) VALUES (?,?,?,?)', (key, patient, now, operator_name(req.get('operator', req.get('operator_name')))))
             return self.current()
         if op in ('close', 'again', 'record'):
             self.context(req, active=True)
@@ -186,7 +188,7 @@ class Controller:
                 return dict(ready=True)
             if current['recording']:
                 return dict(submission_id=current['recording'])
-            return self.record(key, current)
+            return self.record(key, current, operator=req.get('operator', req.get('operator_name')))
         if op == 'capture':
             return self.capture(key, req)
         if op == 'send':
@@ -224,7 +226,7 @@ class Controller:
         reading.update(module1=snap['module1'], module3=snap['module3'])
         return reading
 
-    def enqueue(self, key, context, reading, kind, info):
+    def enqueue(self, key, context, reading, kind, info, operator=None):
         # The source, sequence and timestamp are frozen in the original v3 envelope.
         patient_id, session, started = context
         patient = json.loads(self.db.execute('SELECT data FROM patients WHERE id=?', (patient_id,)).fetchone()[0])
@@ -232,6 +234,12 @@ class Controller:
         reading.update(sequence=message['sequence'], device_id=message['sender_id'], patient_id=patient_id,
                        patient_code=patient.get('patient_code'), monitoring_session_id=session,
                        reading_id=key, captured_at=reading['timestamp'], recording_mode='submitted_snapshot')
+        if operator is None:
+            operator = self.db.execute('SELECT operator FROM m1_sessions WHERE id=?', (session,)).fetchone()[0]
+        operator = operator_name(operator)
+        if operator:
+            reading['operator'] = operator
+            info = dict(info, operator=operator)
         message['reading'] = reading
         frames(message)
         self.store.enqueue(message, state='draft')
@@ -239,10 +247,10 @@ class Controller:
                         (key, session, kind, date(reading['timestamp']).astimezone(timezone.utc).isoformat(), compact(info)))
         return dict(submission_id=key, state='draft')
 
-    def record(self, key, current, snapshot=None):
+    def record(self, key, current, snapshot=None, operator=None):
         session = current['session_id']
         reading = self.wire_reading(snapshot if snapshot is not None else self.snapshot(session))
-        reply = self.enqueue(key, (current['patient_id'], session, current['started_at']), reading, 'record', {})
+        reply = self.enqueue(key, (current['patient_id'], session, current['started_at']), reading, 'record', {}, operator)
         self.db.execute('UPDATE m1_sessions SET recording=? WHERE id=?', (key, session))
         return reply
 
@@ -294,7 +302,7 @@ class Controller:
             reading['module2']['original_file'] = name
             if data['size'] <= INLINE_MEDIA:
                 reading['module2']['original_base64'] = base64.b64encode((self.media.directory/name).read_bytes()).decode('ascii')
-        return self.enqueue(key, (patient, req['session_id'], started), reading, kind, data)
+        return self.enqueue(key, (patient, req['session_id'], started), reading, kind, data, req.get('operator', req.get('operator_name', data.get('operator') or data.get('operator_name'))))
 
     def auto_record(self):
         while not self.acq.stop.wait(.5):

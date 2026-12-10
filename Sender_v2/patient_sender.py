@@ -7,7 +7,7 @@ import queue
 import threading
 import time
 import uuid
-from patient_common import Store, Assembler, event, frames, profile, utc_now
+from patient_common import Store, Assembler, event, frames, operator_name, profile, utc_now
 
 BASE = Path(__file__).resolve().parent
 
@@ -72,15 +72,15 @@ class PatientSender:
             self.sequence = (self.sequence+1) & 0xffffffff
             return event(kind, config['sender_address'], self.session, self.sequence, request_id, **data)
 
-    def create_patient(self, name, age, sex, mobile_number=None):
-        return self.store.create_patient(name, age, sex, self.config_loader()['sender_address'], mobile_number)
+    def create_patient(self, name, age, sex, mobile_number=None, created_by=None):
+        return self.store.create_patient(name, age, sex, self.config_loader()['sender_address'], mobile_number, created_by)
 
-    def select(self, patient):
+    def select(self, patient, operator=None):
         patient = profile(patient)
         if not any(p['patient_id'] == patient['patient_id'] for p in self.store.patients()):
             raise ValueError('Choose a saved or newly registered patient')
         with self.lock:
-            self.active = dict(patient=patient, monitoring_session_id=str(uuid.uuid4()),
+            self.active = dict(patient=patient, operator=operator_name(operator), monitoring_session_id=str(uuid.uuid4()),
                                started_at=utc_now(), started_mono=time.monotonic())
             self.stable_values = []
         with self.monitor.lock:
@@ -129,6 +129,8 @@ class PatientSender:
                                   patient_code=context['patient'].get('patient_code'),
                                   monitoring_session_id=context['monitoring_session_id'], device_id=message['sender_id'],
                                   captured_at=snapshot['timestamp'], reading_id=message['request_id'], recording_mode='submitted_snapshot')
+        if context.get('operator'):
+            message['reading']['operator'] = context['operator']
         frames(message)  # Confirm radio size before committing the user's capture.
         return message
 

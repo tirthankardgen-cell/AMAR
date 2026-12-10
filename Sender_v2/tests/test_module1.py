@@ -125,6 +125,23 @@ class HubTests(unittest.TestCase):
         self.assertIsNone(reading['sensors']['mlx']['values']['object_c'])
         self.assertEqual(reading['module3'], {})
 
+    def test_creator_session_operator_and_capture_override_survive_replay(self):
+        patient = self.command('register', name='Fixture', age=31, sex='Other', created_by='Registrar')
+        self.assertEqual(patient['created_by'], 'Registrar')
+        session = self.command('open', patient_id=patient['patient_id'], operator='First operator')
+        ctx = {k:session[k] for k in ('patient_id','session_id')}
+        self.app.store.db.close()
+        self.boot()
+        self.assertEqual(self.app.current()['operator'], 'First operator')
+        record = self.command('record', **ctx)
+        capture = dict(op='capture', id=uid(), kind='note', captured_at=utc_now(), data={'text':'Fixture', 'quality':'entered'},
+                       operator='Second operator', **ctx)
+        self.assertEqual(self.app.dispatch(capture,'wifi'), self.app.dispatch(capture,'bluetooth'))
+        for key, name in ((record['submission_id'],'First operator'),(capture['id'],'Second operator')):
+            saved = self.app.dispatch({'op':'read','submission_id':key},'wifi')['record']
+            self.assertEqual(saved['patient']['created_by'],'Registrar')
+            self.assertEqual(saved['reading']['operator'],name)
+
     def test_register_and_reply_roll_back_together(self):
         self.app.db.execute("CREATE TRIGGER fail_reply BEFORE INSERT ON m1_commands BEGIN SELECT RAISE(ABORT,'test failure'); END")
         import sqlite3

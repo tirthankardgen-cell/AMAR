@@ -95,6 +95,14 @@ installed. The hardware-owner lock is shared with the preserved original release
 `sync.py` copies only source files and verifies hashes; databases, runtime logs,
 environments and credentials remain device-local.
 
+### Image originals and operator attribution
+
+The receiver preserves `created_by` on the registration and `operator` on each submitted reading, care event and transcript. A vitals submission forwards the Module 1 GPS status, coordinates and original timing as captured. Website profile corrections live in Firestore's `profile_edits` map so outstanding offline submissions still match their original registration.
+
+For an image capture, the receiver commits the clinical manifest and queues its original in `gateway_data.sqlite3`. A separate worker uploads the original to `patients/{patientId}/images/device-{eventUuid}` in the project's Firebase Storage bucket. It verifies size, format and SHA-256, preserves the session, image type, caption, original time and operator, and uses a generation precondition on creation. A duplicate delivery checks the existing digest. Pending originals survive a restart. The gateway status field `pending_images` counts those awaiting upload. A Firestore receipt confirms the manifest.
+
+The default `storage_bucket` is `{project_id}.firebasestorage.app`. Set `image_inbox` in the existing private gateway Firebase configuration to the finalized SFTP directory (default `/home/immortals-media/originals`). Grant the gateway service account object access to the project bucket and file read access to this inbox. Small inline originals use the existing radio path. Audio continues through the existing media transport. Physical camera, SFTP and receiver service commissioning remain field checks.
+
 The sender's recording popup distinguishes **recorded locally**, **sending**,
 **saved on gateway**, and **saved in Firebase**. Failure to reach this gateway
 returns the operator to the sender main screen after confirming local storage;

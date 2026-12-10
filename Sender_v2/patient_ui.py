@@ -269,6 +269,11 @@ def dashboard_class(Base):
             self.label(name_box,'Patient name',11,self.MUTED).pack(anchor='w')
             name = self.entry(name_box,self.name_var)
             name.pack(fill='x',ipady=7,pady=5)
+            creator_box = self.tk.Frame(fields,bg=self.BG)
+            creator_box.pack(side='left',fill='x',expand=True,padx=8)
+            self.creator_var = self.tk.StringVar()
+            self.label(creator_box,'Patient creator',11,self.MUTED).pack(anchor='w')
+            self.entry(creator_box,self.creator_var).pack(fill='x',ipady=7,pady=5)
             age_box = self.tk.Frame(fields,bg=self.BG)
             age_box.pack(side='right',padx=(16,0))
             self.label(age_box,'Age (0–130)',11,self.MUTED).pack(anchor='w')
@@ -291,7 +296,7 @@ def dashboard_class(Base):
             try:
                 if not self.age_var.get().strip().isdigit():
                     raise ValueError('Enter a whole-number age from 0 to 130')
-                patient = self.monitor.zigbee.create_patient(self.name_var.get(),int(self.age_var.get()),self.sex_var.get())
+                patient = self.monitor.zigbee.create_patient(self.name_var.get(),int(self.age_var.get()),self.sex_var.get(),created_by=self.creator_var.get())
                 self.confirm(patient)
             except (ValueError,OSError) as exc:
                 self.notice_var.set(str(exc))
@@ -299,14 +304,25 @@ def dashboard_class(Base):
         def confirm(self, patient):
             self.screen = 'confirm'
             body = self.new_screen('Confirm Patient',self.choose)
-            self.label(body,patient['name'],28).pack(pady=(45,20))
+            self.keyboard_holder = self.tk.Frame(self.overlay,bg=self.PANEL)
+            self.keyboard_holder.pack(side='bottom',fill='x',before=body)
+            self.label(body,patient['name'],24).pack(pady=4)
             self.label(body,patient.get('patient_code',patient['patient_id']),20,self.BLUE).pack(pady=8)
             self.label(body,f"Age {patient['age']}  ·  {patient['sex']}",18).pack(pady=15)
-            self.label(body,'Confirm these details before checking sensor readings.',13,self.MUTED).pack(pady=18)
+            self.record_operator = self.tk.StringVar()
+            self.label(body,'Vitals recording operator',13,self.MUTED).pack()
+            name = self.entry(body,self.record_operator)
+            name.pack(pady=4)
+            self.target_entry(name)
+            self.notice(body)
             self.button(body,'Confirm & Check Readings',lambda:self.start_patient(patient),True).pack(pady=20)
 
         def start_patient(self, patient):
-            self.monitor.zigbee.select(patient)
+            try:
+                self.monitor.zigbee.select(patient, self.record_operator.get())
+            except ValueError as exc:
+                self.notice_var.set(str(exc))
+                return
             self.auto_recorded_session = None
             self.screen = 'monitor'
             if self.overlay:
@@ -439,7 +455,7 @@ def dashboard_class(Base):
                 self.popup.grab_release();self.popup.destroy()
             self.popup=None
             if self.backdrop:self.backdrop.destroy();self.backdrop=None
-            self.start_patient(patient)
+            self.confirm(patient)
 
         def sync_all(self):
             from touch_theme import backdrop,rounded_window,popup_surface

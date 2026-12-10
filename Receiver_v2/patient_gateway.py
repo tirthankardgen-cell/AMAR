@@ -10,6 +10,7 @@ import threading
 import time
 import uuid
 from patient_common import Store, date, event, profile, utc_now, validate_event
+from patient_images import image_job, upload_original
 
 BASE = Path(__file__).resolve().parent
 CONFIG_PATH = Path('/home/pi/.config/immortals/firebase.json')
@@ -25,6 +26,8 @@ def clinical_document(reading):
     body = {key: data[key] for key in fields if key in data}
     for key in ('patient_id', 'monitoring_session_id', 'device_id', 'captured_at', 'received_at', 'uploaded_at'):
         body[key] = reading[key]
+    if reading.get('operator'):
+        body['operator'] = reading['operator']
     if kind == 'transcript':
         body.update(started_at=capture['captured_at'], segments=data['segments'])
         body.update({key: data[key] for key in ('ended_at', 'transcription_model', 'diarization_model') if key in data})
@@ -42,8 +45,18 @@ class FirestoreBackend:
             raise RuntimeError('Gateway Firebase credential file missing')
         app = firebase_admin.initialize_app(credentials.Certificate(credential) if credential else credentials.ApplicationDefault(),
                                            {'projectId': config['project_id']}, name='immortals-gateway-'+uuid.uuid4().hex)
+        self.app, self.config = app, config
         self.db = firestore.client(app=app)
         self.firestore, self.timeout = firestore, config.get('request_timeout_seconds', 10)
+
+    def upload_image(self, job):
+        from firebase_admin import storage
+        patient = self.db.collection('patients').document(job['patient'])
+        def patient_open():
+            snapshot = patient.get(timeout=self.timeout, retry=None)
+            return snapshot.exists and not snapshot.to_dict().get('image_uploads_closed')
+        bucket = storage.bucket(self.config.get('storage_bucket', self.config['project_id']+'.firebasestorage.app'), app=self.app)
+        upload_original(job, self.config['image_inbox'], bucket, patient_open, self.timeout)
 
     def patients(self):
         # Limit the synchronized cache; radio pagination is ten patients per page.
@@ -52,6 +65,8 @@ class FirestoreBackend:
     def upload(self, submission):
         patient = profile(submission['patient'])
         reading = copy.deepcopy(submission['reading'])
+        if isinstance(reading.get('module2'), dict) and reading['module2'].get('kind') == 'image':
+            reading['module2'].pop('original_base64', None)
         reading.update(received_at=submission['received_at'], uploaded_at=utc_now())
         reading.setdefault('captured_at', reading['timestamp'])
         reading.setdefault('device_id', submission['sender_id'])
@@ -76,6 +91,8 @@ class FirestoreBackend:
                 if saved is not None and saved.exists:
                     prior = saved.to_dict()
                     if saved is history:
+                        if isinstance(prior.get('module2'), dict) and prior['module2'].get('kind') == 'image':
+                            prior['module2'].pop('original_base64', None)
                         prior.setdefault('reading_id', submission['request_id'])
                         prior.setdefault('captured_at', prior.get('timestamp'))
                         prior.setdefault('device_id', prior.get('sender_id'))
@@ -85,8 +102,9 @@ class FirestoreBackend:
                 old = saved_patient.to_dict()
                 if any(old.get(k) != patient[k] for k in ('name', 'age', 'sex')):
                     raise ValueError('Firebase patient ID already has different details')
-                if patient.get('mobile_number') and not old.get('mobile_number'):
-                    tx.set(patient_ref, {'mobile_number': patient['mobile_number']}, merge=True)
+                extra = {k: patient[k] for k in ('mobile_number', 'created_by') if patient.get(k) and not old.get(k)}
+                if extra:
+                    tx.set(patient_ref, extra, merge=True)
             else:
                 tx.set(patient_ref, dict(patient, updated_at=patient['created_at'], device_id=reading['device_id']))
             if history is not None and not history.exists:
@@ -121,6 +139,7 @@ class PatientGateway:
     def __init__(self, receiver, validate_reading, config=None, storage=None, backend_factory=FirestoreBackend):
         self.receiver, self.validate_reading = receiver, validate_reading
         self.config = dict(project_id='immortals-3', request_timeout_seconds=10,
+                           image_inbox='/home/immortals-media/originals',
                            max_pending_records=500, max_pending_bytes=32*1024*1024)
         if CONFIG_PATH.exists():
             self.config.update(json.loads(CONFIG_PATH.read_text()))
@@ -135,6 +154,7 @@ class PatientGateway:
         self.state = dict(status='Connecting to Firebase', last_error=None, last_uploaded_at=None,
                           uploaded_count=0, unsaved_count=0, project_id=self.config['project_id'])
         with self.store.lock:
+            self.store.db.execute('CREATE TABLE IF NOT EXISTS image_uploads(id TEXT PRIMARY KEY, job TEXT NOT NULL, retry_at REAL NOT NULL DEFAULT 0)')
             saved = self.store.db.execute('SELECT data,detail FROM outbox ORDER BY created DESC LIMIT 1').fetchone()
         if saved:
             prior = json.loads(saved[0])
@@ -145,6 +165,8 @@ class PatientGateway:
         with self.lock:
             result = dict(self.state)
         result['queue'] = self.store.counts()
+        with self.store.lock:
+            result['pending_images'] = self.store.db.execute('SELECT count(*) FROM image_uploads').fetchone()[0]
         result['patient_count'] = len(self.store.patients())
         return result
 
@@ -177,7 +199,11 @@ class PatientGateway:
                 captured = date(message['reading']['timestamp'])
                 if (captured-date(utc_now())).total_seconds() > 5:
                     raise ValueError('Sender clock ahead — synchronize clocks')
-                patient = self.store.cache(message['patient'])
+                if image_job(message) and self.store.receipt(key)['state'] == 'unknown':
+                    with self.store.lock:
+                        if self.store.db.execute('SELECT count(*) FROM image_uploads').fetchone()[0] >= self.store.limit:
+                            raise ValueError('Gateway image queue full; retry after image synchronization')
+                self.store.cache(message['patient'])
                 # Persist the exact wire message before ACK; reception metadata is stored separately at upload.
                 added = self.store.enqueue(message)
                 if added:
@@ -201,6 +227,26 @@ class PatientGateway:
                     self.state['unsaved_count'] += 1
                 self.respond('submission_ack', key, state='rejected', detail=str(exc)[:300])
 
+    def image_worker(self):
+        backend = None
+        while not self.receiver.stop.is_set():
+            with self.store.lock:
+                row = self.store.db.execute('SELECT id,job FROM image_uploads WHERE retry_at<=? ORDER BY retry_at,rowid LIMIT 1',
+                                            (time.time(),)).fetchone()
+            if not row:
+                self.receiver.stop.wait(2)
+                continue
+            try:
+                if backend is None:
+                    backend = self.backend_factory(self.config)
+                backend.upload_image(json.loads(row[1]))
+                with self.store.lock, self.store.db:
+                    self.store.db.execute('DELETE FROM image_uploads WHERE id=?', (row[0],))
+            except Exception as exc:
+                logging.warning('Image original pending: %s', type(exc).__name__)
+                with self.store.lock, self.store.db:
+                    self.store.db.execute('UPDATE image_uploads SET retry_at=? WHERE id=?', (time.time()+60, row[0]))
+
     def cloud_worker(self):
         backend, retry, next_sync = None, 2., 0.
         while not self.receiver.stop.is_set():
@@ -220,7 +266,14 @@ class PatientGateway:
                     except ValueError as exc:
                         self.store.set_state(item['request_id'], 'rejected', str(exc))
                         continue
-                    self.store.set_state(item['request_id'], 'uploaded', 'Saved to Firebase')
+                    # Commit the outstanding original and the metadata receipt together.
+                    with self.store.lock, self.store.db:
+                        job = image_job(item)
+                        if job:
+                            self.store.db.execute('INSERT OR IGNORE INTO image_uploads(id,job) VALUES(?,?)',
+                                                  (job['id'], json.dumps(job)))
+                        self.store.db.execute("UPDATE outbox SET state='uploaded', detail='Saved to Firebase' WHERE id=?",
+                                              (item['request_id'],))
                     with self.lock:
                         self.state.update(status='Connected to Firebase', last_error=None, last_uploaded_at=utc_now())
                         self.state['uploaded_count'] += 1

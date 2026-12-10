@@ -1,5 +1,7 @@
 """Cross-role contracts: immutable patient capture, durability, ACK, outage recovery."""
 import copy
+import base64
+import hashlib
 from datetime import datetime, timedelta, timezone
 import importlib.util
 import os
@@ -18,6 +20,7 @@ sys.path.insert(0,str(ROOT/'Sender_v2'))
 from patient_common import Store, Assembler, frames, event, profile, utc_now
 from patient_sender import PatientSender
 from patient_gateway import FirestoreBackend, PatientGateway
+from patient_images import image_job, original
 spec = importlib.util.spec_from_file_location('receiver_app',ROOT/'Receiver_v2/main.py')
 receiver_app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(receiver_app)
@@ -99,10 +102,12 @@ class PatientTests(unittest.TestCase):
         backend.db = Client(project='demo-immortals', credentials=AnonymousCredentials())
         backend.timeout = 8
         self.addCleanup(backend.db.close)
-        demo = dict(patient('Synthetic encounter'), mobile_number='+12025550143')
+        demo = dict(patient('Synthetic encounter'), mobile_number='+12025550143', created_by='Fixture registrar')
         gw = self.gateway()
         case = submission(demo)
         reading = case['reading']
+        reading['operator'] = 'Vitals operator'
+        reading['module1'] = {'gps':{'status':'fix','age_seconds':0,'values':{'latitude':0,'longitude':-1}}}
         reading['sensors'] = {'pulse':reading['sensors']['pulse']}
         del reading['waveforms']
         gw.accept(case)
@@ -112,11 +117,15 @@ class PatientTests(unittest.TestCase):
         self.assertEqual(ref.get().to_dict()['mobile_number'], demo['mobile_number'])
         saved = ref.collection('readings').document(case['request_id']).get().to_dict()
         self.assertEqual(list(saved['sensors']), ['pulse'])
+        self.assertEqual(saved['operator'], 'Vitals operator')
+        self.assertEqual(ref.get().to_dict()['created_by'], 'Fixture registrar')
+        self.assertEqual(saved['module1']['gps']['values']['latitude'], 0)
         self.assertNotIn('waveforms', saved)
         for kind, data, collection in [('transcript', {'segments':[{'start_ms':0,'end_ms':400,'text':'বাংলা हिन्दी'}],'language':'bn,hi'}, 'transcripts'),
                                        ('care', {'category':'ai_suggestion','text':'Fixture only','review_status':'unreviewed','source_refs':[case['request_id']]}, 'care_events')]:
             entry = submission(demo)
             capture = entry['reading']
+            capture['operator'] = kind + ' operator'
             del capture['sensors'], capture['waveforms']
             capture['module2'] = dict(kind=kind, data=data, event_id=entry['request_id'], captured_at=capture['timestamp'])
             gw.accept(entry)
@@ -124,6 +133,7 @@ class PatientTests(unittest.TestCase):
             event_ref = ref.collection(collection).document(entry['request_id'])
             backend.upload(dict(entry, received_at=utc_now()))
             before = event_ref.get().to_dict()
+            self.assertEqual(before['operator'], kind + ' operator')
             backend.upload(dict(entry, received_at=utc_now()))
             self.assertEqual(event_ref.get().to_dict(), before)
             self.assertEqual(before['monitoring_session_id'], entry['monitoring_session_id'])
@@ -343,5 +353,52 @@ class PatientTests(unittest.TestCase):
         sender._received(event('submission_ack',DEST,8,1,item['request_id'],state='uploaded',detail='Saved to Firebase'))
         sender._received(event('submission_ack',DEST,8,2,item['request_id'],state='pending',detail='Pending'))
         self.assertEqual(sender.store.receipt(item['request_id'])['state'],'uploaded')
+
+    def test_image_original_waits_independently_and_resumes_after_gateway_restart(self):
+        body = b'\x89PNG\r\n\x1a\n' + bytes(4500)
+        digest = hashlib.sha256(body).hexdigest()
+        item = submission()
+        key = item['request_id']
+        item['reading'].update(operator='Image fixture operator', module2=dict(event_id=key,kind='image',
+            captured_at=item['reading']['timestamp'],data=dict(size=len(body),sha256=digest,image_kind='injury')))
+        job = image_job(item)
+        inbox = self.path/'originals'
+        inbox.mkdir()
+        with self.assertRaises(OSError):
+            original(job, inbox)
+        with self.assertRaises(ValueError):
+            original(dict(job, inline=base64.b64encode(b'Other bytes').decode()), inbox)
+        delivered = []
+        class Backend:
+            def __init__(self, config): pass
+            def patients(self): return []
+            def upload(self, message): pass
+            def upload_image(self, pending):
+                self_body, mime = original(pending, inbox)
+                delivered.append((pending['operator'], pending['session'], mime, self_body))
+        first = self.gateway(backend_factory=Backend)
+        first.accept(item)
+        worker = threading.Thread(target=first.cloud_worker)
+        worker.start()
+        try:
+            deadline = time.monotonic()+3
+            while not first.status()['pending_images'] and time.monotonic()<deadline: time.sleep(.02)
+            self.assertEqual(first.store.receipt(key)['state'],'uploaded')
+            self.assertEqual(first.status()['pending_images'],1)
+        finally:
+            first.receiver.stop.set()
+            worker.join(3)
+        (inbox/(key+'-'+digest+'.blob')).write_bytes(body)
+        second = self.gateway(backend_factory=Backend)
+        worker = threading.Thread(target=second.image_worker)
+        worker.start()
+        try:
+            deadline = time.monotonic()+3
+            while second.status()['pending_images'] and time.monotonic()<deadline: time.sleep(.02)
+            self.assertEqual(delivered,[('Image fixture operator',item['monitoring_session_id'],'image/png',body)])
+            self.assertEqual(second.status()['pending_images'],0)
+        finally:
+            second.receiver.stop.set()
+            worker.join(3)
 
 if __name__ == '__main__':unittest.main()
