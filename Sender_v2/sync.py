@@ -11,7 +11,7 @@ HOST,REMOTE,PIN={
  'Sender_v2':('192.168.137.88','/home/pi/Desktop/Immortals_Monitor_v2','451ef3f32e84752ed6a654d74e5e684c'),
  'Receiver_v2':('immortals-recv.local','/home/pi/Desktop/Immortals_Receiver_v2','c089f27e5237d13e6418f6bb45279457')
 }[ROOT.name]
-EXCLUDED={'__pycache__','.venv','venv','logs','settings.json','latest_readings.json','last_packet.json','source-sha256.json'}
+EXCLUDED={'__pycache__','.venv','venv','logs','module1-media','settings.json','latest_readings.json','last_packet.json','source-sha256.json'}
 
 def synchronize(client,push=False):
     sources=sorted(p for p in ROOT.rglob('*') if p.is_file() and p.suffix in ('.py','.md','.json','.txt','.html','.service','.desktop')
@@ -34,9 +34,12 @@ def synchronize(client,push=False):
             if actual!=hashes[relative]:failures.append(relative)
         if failures:raise RuntimeError('Source mismatch: '+', '.join(failures))
         if push:
-            data=json.dumps(hashes,indent=2)+'\n'
-            (ROOT/'source-sha256.json').write_text(data)
-            with s.open(REMOTE+'/source-sha256.json','w') as f:f.write(data)
+            data=(json.dumps(hashes,indent=2)+'\n').encode('utf-8')
+            with s.open(REMOTE+'/source-sha256.json.sync-tmp','wb') as f:f.write(data)
+            s.posix_rename(REMOTE+'/source-sha256.json.sync-tmp',REMOTE+'/source-sha256.json')
+            with s.open(REMOTE+'/source-sha256.json','rb') as f:
+                if f.read()!=data:raise RuntimeError('Pi manifest differs after synchronization')
+            (ROOT/'source-sha256.json').write_bytes(data)
     print(f'{ROOT.name}: {len(hashes)} source files match {HOST}')
     return hashes
 

@@ -1,5 +1,6 @@
 """Patient submission protocol v3 and durable bounded storage (no hardware imports)."""
 import copy
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import math
@@ -176,13 +177,24 @@ class Store:
             detail TEXT NOT NULL DEFAULT '', created REAL NOT NULL);''')
         self.limit, self.byte_limit = limit, byte_limit
 
+    @contextmanager
+    def transaction(self):
+        """Allow a Module 1 command and its retry receipt to commit together."""
+        with self.lock:
+            if self.db.in_transaction:
+                yield
+            else:
+                with self.db:
+                    self.db.execute('BEGIN IMMEDIATE')
+                    yield
+
     def create_patient(self, name, age, sex, device):
         now = datetime.now(timezone.utc)
         # Registration date is shown in the operator's India timezone.
         from datetime import timedelta
         day = now.astimezone(timezone(timedelta(hours=5, minutes=30))).strftime('%Y%m%d')
         prefix = f'IMM-{day}-{device[-8:].upper()}'
-        with self.lock, self.db:
+        with self.transaction():
             row = self.db.execute('SELECT value FROM counters WHERE id=?', (prefix,)).fetchone()
             counter = (row[0] if row else 0)+1
             existing = {json.loads(row[0]).get('patient_code') for row in self.db.execute('SELECT data FROM patients')}
@@ -197,7 +209,7 @@ class Store:
 
     def cache(self, patient):
         patient = profile(patient)
-        with self.lock, self.db:
+        with self.transaction():
             old = self.db.execute('SELECT data FROM patients WHERE id=?', (patient['patient_id'],)).fetchone()
             if old and any(json.loads(old[0])[k] != patient[k] for k in ('name', 'age', 'sex')):
                 raise ValueError('Patient ID already has different details')
@@ -217,7 +229,7 @@ class Store:
 
     def enqueue(self, message, state='pending'):
         raw = json.dumps(message, separators=(',', ':'), allow_nan=False)
-        with self.lock, self.db:
+        with self.transaction():
             previous = self.db.execute('SELECT data FROM outbox WHERE id=?', (message['request_id'],)).fetchone()
             if previous:
                 if previous[0] != raw:
@@ -232,7 +244,7 @@ class Store:
         return True
 
     def set_state(self, key, state, detail=''):
-        with self.lock, self.db:
+        with self.transaction():
             self.db.execute('UPDATE outbox SET state=?,detail=? WHERE id=?', (state, detail[:300], key))
 
     def receipt(self, key):
@@ -242,7 +254,7 @@ class Store:
         return dict(state=row[0], detail=row[1]) if row else dict(state='unknown', detail='Not yet received')
 
     def discard_draft(self,key):
-        with self.lock,self.db:
+        with self.transaction():
             self.db.execute("DELETE FROM outbox WHERE id=? AND state='draft'",(key,))
 
     def pending(self, states=('pending',), limit=1):

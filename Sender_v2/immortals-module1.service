@@ -1,0 +1,22 @@
+[Unit]
+Description=Immortals headless Module 1
+After=bluetooth.service immortals-module1-ap.service user-runtime-dir@1000.service
+Wants=bluetooth.service immortals-module1-ap.service user-runtime-dir@1000.service
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/Desktop/Immortals_Monitor_v2
+Environment=PYTHONPATH=/home/pi/.local/share/immortals-module1/deps
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/pi/Desktop/Immortals_Monitor_v2/.venv/bin/python -B /home/pi/Desktop/Immortals_Monitor_v2/module1.py
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStopSec=8
+
+[Install]
+WantedBy=multi-user.target
+

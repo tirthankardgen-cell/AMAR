@@ -1,0 +1,17 @@
+[Unit]
+Description=Immortals direct wireless network for the tab
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -B /usr/local/libexec/immortals-module1-ap.py
+Restart=on-failure
+RestartSec=4
+RuntimeDirectory=immortals-module1-ap
+RuntimeDirectoryMode=0700
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
+

@@ -1,0 +1,273 @@
+"""Module 1 bench substitutes. No radio, hardware access or patient database."""
+from contextlib import ExitStack
+import hashlib
+import importlib.util
+import io
+import base64
+import json
+from pathlib import Path
+import shutil
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+import uuid
+
+BASE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BASE))
+with ExitStack() as stack:
+    from types import ModuleType
+    for name in ('smbus2', 'fcntl'):
+        if importlib.util.find_spec(name) is None:
+            sys.modules[name] = ModuleType(name)
+            stack.callback(sys.modules.pop, name)
+    import module1
+    from module1_links import Links, Media
+    from module1_sensors import Acquisition, gps_fix, NanoFrames, ScaleStream, SCALE_PACKET
+    from patient_common import Assembler, frames, utc_now
+
+
+def uid():
+    return str(uuid.uuid4())
+
+
+class SensorTests(unittest.TestCase):
+    def test_nano_fragmentation_duplicate_resync_gap_and_lead_off(self):
+        parser = NanoFrames()
+        self.assertEqual(list(parser.feed(bytes([7, 0xff, 0xbe, 0x0c]))), [])
+        self.assertEqual(list(parser.feed(bytes([3, 0xbf, 0x4c, 4, 0xbf, 0x4c, 4, 0x81, 0x0c, 5]))),
+                         [(387, False, 0), (388, True, 0), (389, False, 1)])
+
+    def test_independent_scale_clocks_reset_wrap_stale_and_binding(self):
+        s = ScaleStream()
+        def publish(seq, wt, ht, now, ws=6):
+            s.feed(SCALE_PACKET.pack(1, ws, 6, 0, wt, ht, 12340, 1725, seq), now, utc_now())
+        publish(65535, 0xffffff00, 1000, 1)
+        self.assertIsNone(s.snapshot(1, 0)['weight']['value'])
+        publish(0, 40, 1000, 2)
+        self.assertEqual(s.snapshot(2, 0)['weight']['value'], 12.34)
+        self.assertIsNone(s.snapshot(2, 0)['height']['value'])
+        publish(2, 50, 1020, 3, ws=4)
+        info = s.snapshot(3, 0)
+        self.assertIsNone(info['weight']['value'])
+        self.assertEqual((info['height']['value'], info['missed_notifications']), (1725, 1))
+        publish(2, 60, 1020, 4)
+        self.assertIsNone(s.snapshot(4, 0)['weight']['value'])
+        self.assertIsNone(s.snapshot(4, 3.5)['height']['value'])
+        self.assertIsNone(s.snapshot(7, 0)['height']['value'])
+        publish(0, 1, 1, 8)
+        self.assertIsNone(s.snapshot(8, 0)['height']['value'])
+
+    def test_nmea_fix_and_checksum(self):
+        sentence = '$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*6A'
+        self.assertAlmostEqual(gps_fix(sentence)['latitude'], 48.1173)
+        self.assertIsNone(gps_fix(sentence[:-2]+'00'))
+
+
+class HubTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        self.cfg = json.loads((BASE/'module1_config.json').read_text())
+        self.boot()
+        self.addCleanup(lambda: self.app.store.db.close())
+
+    def boot(self):
+        acquisition = Acquisition(self.cfg)
+        radio = module1.Module1Radio(acquisition, module1.sensors_v2.zigbee_config, module1.sensors_v2.zigbee_message, self.root)
+        self.media = Media(self.root/'media', self.root, self.cfg)
+        self.app = module1.Controller(acquisition, radio, self.media)
+        self.links = Links.__new__(Links)
+        self.links.app, self.links.token = self.app, b'local-test-key'
+
+    def command(self, op, **kwargs):
+        return self.app.dispatch(dict(op=op, id=uid(), **kwargs), 'wifi')
+
+    def session(self):
+        patient = self.command('register', name='Bench Fixture', age=30, sex='Other')
+        session = self.command('open', patient_id=patient['patient_id'])
+        return {k:session[k] for k in ('patient_id','session_id')}
+
+    def test_offline_session_switch_restart_and_dual_link_replay(self):
+        a = self.session()
+        stamp = utc_now()
+        b = self.session()
+        capture = dict(op='capture', id=uid(), **a, kind='temperature', captured_at=stamp,
+                       data={'object_c':None, 'ambient_c':24.8, 'quality':'out_of_range'})
+        reply = self.app.dispatch(capture, 'bluetooth')
+        self.assertEqual(self.app.dispatch(capture, 'wifi'), reply)
+        live = self.app.dispatch({'op':'live'}, 'wifi')
+        self.assertEqual(live['session']['session_id'], b['session_id'])
+        self.assertEqual(live['reading']['sensors']['mlx']['values'], {})
+        with self.assertRaises(ValueError):
+            self.app.dispatch(dict(capture, data={'object_c':36.7,'quality':'ok'}), 'wifi')
+        with self.assertRaises(ValueError):
+            self.command('record', **a)
+        with self.assertRaises(ValueError):
+            self.app.dispatch(dict(capture, id=uid(), **{'patient_id':b['patient_id']}), 'wifi')
+        self.app.store.db.close()
+        self.boot()
+        self.assertEqual(self.app.dispatch(capture,'wifi'), reply)
+        self.command('sync')
+        message = self.app.store.pending()[0]
+        assembler = Assembler(message['sender_id'])
+        for frame in frames(message):
+            decoded = assembler.feed(message['sender_id'], frame)
+        self.assertEqual(decoded, message)
+        reading = decoded['reading']
+        self.assertEqual(reading['patient_id'], a['patient_id'])
+        self.assertEqual(reading['module2']['captured_at'], stamp)
+        self.assertIsNone(reading['sensors']['mlx']['values']['object_c'])
+        self.assertEqual(reading['module3'], {})
+
+    def test_register_and_reply_roll_back_together(self):
+        self.app.db.execute("CREATE TRIGGER fail_reply BEFORE INSERT ON m1_commands BEGIN SELECT RAISE(ABORT,'test failure'); END")
+        import sqlite3
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.command('register', name='Bench', age=2, sex='Other')
+        self.assertEqual(self.app.store.patients(), [])
+
+    def test_media_stream_retries_and_explicit_release(self):
+        ctx = self.session()
+        body = b'example microphone bytes'
+        data = dict(quality='bench', sha256=hashlib.sha256(body).hexdigest(), size=len(body),
+                    stream_id=uid(), chunk_index=0, content_type='audio/wav')
+        req = dict(op='capture', id=uid(), kind='audio', captured_at=utc_now(), data=data, **ctx)
+        class Transfer(io.BytesIO):
+            def write(self, value):
+                return len(value)
+        with self.assertRaises(ValueError):
+            self.media.receive(self.app,req,Transfer(body[:-3]))
+        self.assertEqual(list(self.media.directory.glob('*')), [])
+        with self.assertRaises(ValueError):
+            self.media.receive(self.app,req,Transfer(b'x'*len(body)))
+        reply = self.media.receive(self.app,req,Transfer(body))
+        self.assertEqual(self.media.receive(self.app,req,Transfer(body)), reply)
+        self.assertEqual(self.command('receipt',submission_id=req['id'])['media_gateway'], 'draft')
+        self.command('send', submission_id=req['id'])
+        self.assertEqual(self.command('receipt',submission_id=req['id'])['media_gateway'], 'pending')
+        self.assertEqual((self.media.directory/self.media.filename(req['id'],data)).read_bytes(), body)
+        self.assertEqual(self.app.store.pending()[0]['reading']['module2']['data']['sha256'], data['sha256'])
+        record = self.app.store.pending()[0]['reading']['module2']
+        self.assertEqual(base64.b64decode(record['original_base64']), body)
+        self.app.radio._received(dict(message_type='submission_ack',request_id=req['id'],state='pending'))
+        self.assertEqual(self.command('receipt',submission_id=req['id'])['media_gateway'], 'saved_by_gateway')
+
+    def test_same_wire_request_handler_on_both_links_and_authentication(self):
+        req = dict(op='register', id=uid(), name='Wire Fixture', age=28, sex='Other', token='local-test-key')
+        def exchange(transport):
+            with ExitStack() as stack:
+                server, peer = socket.socketpair()
+                stack.enter_context(server)
+                stack.enter_context(peer)
+                client = stack.enter_context(peer.makefile('rwb'))
+                stream = stack.enter_context(server.makefile('rwb'))
+                client.write(json.dumps(req).encode()+b'\n')
+                client.flush()
+                self.links.request(stream,transport)
+                return json.loads(client.readline())
+        self.assertEqual(exchange('wifi'), exchange('bluetooth'))
+        req['token'] = 'incorrect'
+        with self.assertRaises(ValueError):
+            exchange('wifi')
+
+    @unittest.skipUnless(Path('/usr/lib/openssh/sftp-server').is_file(), 'OpenSSH SFTP subsystem required')
+    def test_bulk_gateway_original_and_repeated_transfer(self):
+        # Exercise the real SFTP batch, fsync, rename and readback against an
+        # isolated local subsystem. Host authentication is exercised separately.
+        body = bytes(range(256))*64
+        digest = hashlib.sha256(body).hexdigest()
+        name = self.media.filename(uid(), {'size':len(body), 'sha256':digest})
+        (self.media.directory/name).write_bytes(body)
+        gateway = self.root/'gateway-sftp'
+        gateway.mkdir()
+        run = subprocess.run
+        def local_subsystem(command, **kwargs):
+            self.assertIn('-oStrictHostKeyChecking=yes', command)
+            return run(['sftp', '-q', '-b', '-', '-D', '/usr/lib/openssh/sftp-server'],
+                       cwd=gateway, **kwargs)
+        with patch.object(subprocess, 'run', side_effect=local_subsystem):
+            for _ in range(2):
+                self.media.send_original(name, digest, 'bench@gateway')
+        self.assertEqual((gateway/'originals'/name).read_bytes(), body)
+
+    @unittest.skipUnless(shutil.which('openssl'), 'OpenSSL required for TLS fixture')
+    def test_tls_upload_download_and_live_display(self):
+        key = 'fixture-token-'*4
+        (self.root/'tab.token').write_text(key)
+        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1',
+                        '-subj','/CN=module1','-addext','subjectAltName=DNS:module1',
+                        '-keyout',str(self.root/'tab.key'),'-out',str(self.root/'tab.crt')],
+                       stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=10)
+        links = Links(self.app, self.root, self.cfg)
+        tls = ssl.create_default_context(cafile=str(self.root/'tab.crt'))
+        def exchange(request, body=None):
+            server, peer = socket.socketpair()
+            slots = threading.BoundedSemaphore(1)
+            slots.acquire()
+            worker = threading.Thread(target=links.client, args=(server,slots,'wifi'))
+            worker.start()
+            try:
+                with peer, tls.wrap_socket(peer,server_hostname='module1') as sock, sock.makefile('rwb') as stream:
+                    stream.write(json.dumps(dict(request,token=key)).encode()+b'\n')
+                    stream.flush()
+                    if body is not None:
+                        self.assertTrue(json.loads(stream.readline())['ready'])
+                        stream.write(body)
+                        stream.flush()
+                    reply = json.loads(stream.readline())
+                    self.assertTrue(reply['ok'], reply)
+                    if request['op']=='download':
+                        return stream.read(reply['size'])
+                    return reply['result']
+            finally:
+                worker.join(3)
+                self.assertFalse(worker.is_alive())
+        ctx = self.session()
+        body = bytes(range(256))*64
+        event_id = uid()
+        event = dict(op='capture',id=event_id,kind='image',captured_at=utc_now(),**ctx,
+                     data=dict(size=len(body),sha256=hashlib.sha256(body).hexdigest(),quality='fixture',content_type='image/jpeg'))
+        self.assertEqual(exchange(event,body)['state'], 'draft')
+        self.assertEqual(exchange(dict(op='download',submission_id=event_id)),body)
+        self.assertEqual(exchange(dict(op='live'))['latest_tab'][0]['submission_id'],event_id)
+        self.command('send',submission_id=event_id)
+        self.app.radio._received(dict(message_type='submission_ack',request_id=event_id,state='uploaded'))
+        self.assertEqual(exchange(dict(op='receipt',submission_id=event_id))['media_gateway'], 'pending')
+
+    @unittest.skipUnless((BASE.parent/'Receiver_v2'/'main.py').is_file(), 'Gateway source is separate on the Pi')
+    def test_unchanged_gateway_durably_accepts_record_and_extension(self):
+        sys.path.insert(0, str(BASE.parent/'Receiver_v2'))
+        from patient_gateway import PatientGateway
+        spec = importlib.util.spec_from_file_location('module1_test_receiver', BASE.parent/'Receiver_v2'/'main.py')
+        receiver = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(receiver)
+        ctx = self.session()
+        self.command('capture',kind='note',captured_at=utc_now(),data=dict(quality='operator',text='Bench fixture'),**ctx)
+        self.command('record', **ctx)
+        self.command('sync')
+        class Device:
+            config = module1.sensors_v2.zigbee_config()
+            lock = threading.Lock()
+            latest = None
+            state = {'snapshots_received':0}
+        gw = PatientGateway(Device(), receiver.validate_message, storage=self.root)
+        try:
+            for item in self.app.store.pending(limit=10):
+                gw.accept(item)
+                ack = gw.responses.get_nowait()
+                self.assertEqual(ack['state'], 'pending', ack)
+                self.app.radio._received(ack)
+                self.assertEqual(self.app.store.receipt(item['request_id'])['state'], 'gateway')
+            self.assertEqual(gw.store.pending(limit=10)[0]['reading']['module2']['data']['text'],'Bench fixture')
+        finally:
+            gw.store.db.close()
+
+if __name__ == '__main__':
+    unittest.main()
+

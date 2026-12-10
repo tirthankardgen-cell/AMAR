@@ -6,7 +6,7 @@ Immortals is an offline-first Raspberry Pi system for multilingual health screen
 
 | Hardware | Responsibility | Build and implementation |
 |---|---|---|
-| Module 1 — Raspberry Pi 5 main unit | Owns patient sessions, acquisition, offline inference and the Zigbee outbox. | [Main-unit wiring](docs/hardware/MODULE1_MAIN_WIRING.md) and [Sender v2](Sender_v2/README.md) |
+| Module 1 — Raspberry Pi 5 main unit | Owns patient sessions, acquisition, module connections and the Zigbee outbox. Hosts the planned offline inference workflow. | [Main-unit wiring](docs/hardware/MODULE1_MAIN_WIRING.md) and [headless sender](Sender_v2/MODULE1.md) |
 | Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Detachable display, camera, microphones and IR surface-temperature capture. Tab integration is planned. | [Tab wiring](docs/hardware/MODULE2_TAB_WIRING.md) |
 | Module 3 — ESP32 weight and height station | Four load cells, HX711 and VL53L0X. Bench firmware streams over USB and BLE. Weight calibration awaits the mount. | [Station wiring](docs/hardware/MODULE3_SCALE_WIRING.md) and [ESP32 firmware](Module3_Scale/README.md) |
 | Receiver gateway | Receives Zigbee records, persists them and owns Firebase uploads. | [Receiver v2](Receiver_v2/README.md) |

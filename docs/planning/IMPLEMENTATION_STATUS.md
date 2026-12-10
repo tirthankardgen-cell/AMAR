@@ -44,10 +44,15 @@ acceptance is established by this document adoption.
 
 ## Decisions and implementation differences
 
-- **Module 1 — Raspberry Pi 5 main unit.** The proposed wiring assigns ECG
-  to a Nano over a one-way optocoupled UART and ADS1115 A0 to battery voltage.
-  Sender v2 still reads ECG on A0 and lead-off on A1/A2. Automatic recording
-  also depends on the earlier sensor set. The new three-module wiring is
+- **Module 1 — Raspberry Pi 5 main unit.** On 10 December the Pi was switched
+  to the [headless sender](../../Sender_v2/MODULE1.md). Its software is
+  **Implemented but not fully verified**. The Pi-hosted Wi-Fi and Bluetooth
+  listeners, authenticated local status and concurrent development SSH were
+  checked. Synthetic captures exercised the v3 gateway contract, recovery
+  and media integrity. The old desktop sender is disabled. The headless
+  sender reads isolated Nano ECG over UART and reserves ADS1115 A0 for battery
+  telemetry. Original media above 4 KiB uses a queued SFTP path; gateway
+  key enrollment and live transfer are open. The new three-module wiring is
   **In progress** at design review and **Not started / planned** for the
   recorded integrated bench acceptance. See the
   [main-unit wiring guide](../hardware/MODULE1_MAIN_WIRING.md)
@@ -58,8 +63,10 @@ acceptance is established by this document adoption.
 
 - **Module 2 — Raspberry Pi Zero 2 W touchscreen tab.** Hardware integration
   is **In progress** at design level. The integrated tab application,
-  patient-bound capture, local media transfer, battery supply and dock
-  acceptance are **Not started / planned**. The stock-based circuit assigns one
+  patient-bound capture on the tab, battery supply and dock acceptance are
+  **Not started / planned**. Module 1 implements the receiving and display
+  response protocol. A real tab and offline reconnect acceptance remain open.
+  The stock-based circuit assigns one
   TP4056 and one MBR4045PT to the tab. It needs one additional 1S booster.
   Verify its actual screen/processor load and the shunt and regulator ratings.
   [Tab wiring](../hardware/MODULE2_TAB_WIRING.md)

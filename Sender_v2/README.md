@@ -1,5 +1,9 @@
 # Immortals Sender v2 — remote health checkups
 
+**10 December 2026.** The Pi 5 now boots the [headless Module 1 service](MODULE1.md).
+It reuses the sender's sensor processing, patient store and Zigbee protocol.
+The desktop release described below is preserved for rollback.
+
 Updated 12 November 2026. This is the new sender release. The original `Sender`
 folder and the deployed `/home/pi/Desktop/Immortals_Monitor` remain preserved.
 

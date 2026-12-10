@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Headless Module 1 application. One process owns both module links, sensors and Zigbee."""
+import argparse
+import base64
+from datetime import timezone
+import fcntl
+import hashlib
+import json
+import logging
+import math
+import os
+from pathlib import Path
+import signal
+import sqlite3
+import threading
+import time
+import uuid
+
+import main as sensors_v2
+from module1_sensors import Acquisition
+from module1_links import INLINE_MEDIA, Links, Media
+from patient_common import date, frames, identifier, utc_now
+from patient_sender import PatientSender
+
+BASE = Path(__file__).resolve().parent
+PRIVATE = Path.home()/'.config/immortals-module1'
+MEDIA_KINDS = {'image', 'audio'}
+MAX_FUTURE_SECONDS = 5
+
+
+class Module1Radio(PatientSender):
+    def _received(self, message):
+        if message['message_type'] not in ('submission_ack', 'submission_status'):
+            return super()._received(message)
+        key = message['request_id']
+        with self.store.transaction():
+            super()._received(message)
+            state = self.store.receipt(key)['state']
+            if state in ('gateway', 'uploaded'):
+                self.store.db.execute("UPDATE m1_media SET state='saved_by_gateway' WHERE id=? AND size<=?",
+                                      (key, INLINE_MEDIA))
+            elif state == 'pending':
+                self.store.db.execute("UPDATE m1_media SET state='pending' WHERE id=? AND size<=?",
+                                      (key, INLINE_MEDIA))
+
+
+def compact(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False)
+
+
+def small_text(value, limit):
+    if not isinstance(value, str) or not value.strip() or len(value) > limit:
+        raise ValueError('Invalid or oversized text')
+    return value
+
+
+class Controller:
+    def __init__(self, acquisition, radio, media):
+        self.acq, self.radio, self.media = acquisition, radio, media
+        self.store = radio.store
+        self.db = self.store.db
+        self.lock = threading.RLock()
+        with self.store.lock:
+            self.db.executescript('''
+                CREATE TABLE IF NOT EXISTS m1_sessions(id TEXT PRIMARY KEY, patient TEXT NOT NULL,
+                    started TEXT NOT NULL, ended TEXT, recording TEXT);
+                CREATE UNIQUE INDEX IF NOT EXISTS m1_current ON m1_sessions((1)) WHERE ended IS NULL;
+                CREATE TABLE IF NOT EXISTS m1_commands(id TEXT PRIMARY KEY, digest TEXT NOT NULL, reply TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS m1_captures(id TEXT PRIMARY KEY, session TEXT NOT NULL,
+                    kind TEXT NOT NULL, captured TEXT NOT NULL, info TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS m1_captures_session ON m1_captures(session,kind,captured);
+                CREATE UNIQUE INDEX IF NOT EXISTS m1_audio_chunks ON m1_captures(
+                    session,json_extract(info,'$.stream_id'),json_extract(info,'$.chunk_index')) WHERE kind='audio';
+                CREATE TABLE IF NOT EXISTS m1_media(id TEXT PRIMARY KEY, name TEXT NOT NULL,
+                    digest TEXT NOT NULL, size INTEGER NOT NULL, state TEXT NOT NULL);
+            ''')
+        self.media.recover(self.db)
+        self.start_mono = self.acq.begin()
+        self.stable = []
+        self.last_links = {}
+
+    def current(self):
+        row = self.db.execute('SELECT id,patient,started,recording FROM m1_sessions WHERE ended IS NULL').fetchone()
+        return dict(session_id=row[0], patient_id=row[1], started_at=row[2], recording=row[3]) if row else None
+
+    def context(self, req, active=False):
+        key = identifier(req.get('session_id'))
+        row = self.db.execute('SELECT patient,started,ended FROM m1_sessions WHERE id=?', (key,)).fetchone()
+        if not row or row[0] != req.get('patient_id') or active and row[2] is not None:
+            raise ValueError('Patient/session mismatch')
+        return row
+
+    def dispatch(self, req, transport):
+        op = req.get('op')
+        with self.lock, self.store.lock:
+            if op == 'live':
+                context = self.current()
+                response = dict(session=context, radio=self.radio.status(), links=dict(self.last_links))
+                if context:
+                    row = self.db.execute('SELECT data FROM patients WHERE id=?', (context['patient_id'],)).fetchone()
+                    response['patient'] = json.loads(row[0])
+                    if context['recording']:
+                        response['recording_receipt'] = self.store.receipt(context['recording'])
+                    snap = self.snapshot(context['session_id'], traces=transport == 'wifi')
+                    response['reading'] = self.wire_reading(snap)
+                    response['latest_tab'] = self.history(context['session_id'], 0, 10)
+                else:
+                    idle = self.acq.snapshot(float('inf'), traces=False)
+                    response['device_status'] = {n:s['status'] for n,s in idle['sensors'].items()}
+                    response['device_status'].update({n:s['status'] for n,s in idle['module1'].items() if isinstance(s,dict)})
+                return response
+            if op == 'patients':
+                return self.store.patients(str(req.get('search', ''))[:80], self.offset(req), limit=10)
+            if op == 'history':
+                self.context(req)
+                return self.history(req['session_id'], self.offset(req), 20)
+            if op in ('receipt', 'read'):
+                key = identifier(req.get('submission_id'))
+                result = self.store.receipt(key)
+                media = self.db.execute('SELECT state FROM m1_media WHERE id=?', (key,)).fetchone()
+                if media:
+                    result['media_gateway'] = media[0]
+                if op == 'read':
+                    row = self.db.execute('SELECT data FROM outbox WHERE id=?', (key,)).fetchone()
+                    if row:
+                        result['record'] = json.loads(row[0])
+                return result
+            if op == 'saved':
+                return [dict(submission_id=i, state=s) for i, s in self.db.execute(
+                    'SELECT id,state FROM outbox ORDER BY created DESC LIMIT 25 OFFSET ?', (self.offset(req),))]
+            key = identifier(req.get('id'))
+            digest = hashlib.sha256(compact(req).encode()).hexdigest()
+            with self.store.transaction():
+                prior = self.db.execute('SELECT digest,reply FROM m1_commands WHERE id=?', (key,)).fetchone()
+                if prior:
+                    if prior[0] != digest:
+                        raise ValueError('Event ID reused with different content')
+                    return json.loads(prior[1])
+                if self.store.receipt(key)['state'] != 'unknown':
+                    raise ValueError('Event ID already exists')
+                if self.db.execute('SELECT COUNT(*) FROM m1_commands').fetchone()[0] >= 100000:
+                    raise ValueError('Command storage full')
+                reply = self.change(op, key, req)
+                self.db.execute('INSERT INTO m1_commands VALUES(?,?,?)', (key, digest, compact(reply)))
+            if op in ('open', 'close', 'again'):
+                self.start_mono = self.acq.begin()
+                self.stable.clear()
+            return reply
+
+    @staticmethod
+    def offset(req):
+        n = req.get('offset', 0)
+        if type(n) is not int or not 0 <= n <= 100000:
+            raise ValueError('Invalid page offset')
+        return n
+
+    def history(self, session, offset, count):
+        return [dict(submission_id=i, kind=k, captured_at=t, data=json.loads(info)) for i, k, t, info in
+                self.db.execute('SELECT id,kind,captured,info FROM m1_captures WHERE session=? '
+                                'ORDER BY captured DESC LIMIT ? OFFSET ?', (session, count, offset))]
+
+    def change(self, op, key, req):
+        if op == 'register':
+            return self.radio.create_patient(small_text(req.get('name'), 80), req.get('age'), req.get('sex'))
+        if op == 'open':
+            patient = req.get('patient_id')
+            if not isinstance(patient, str) or not self.db.execute('SELECT 1 FROM patients WHERE id=?', (patient,)).fetchone():
+                raise ValueError('Select a registered patient')
+            now = utc_now()
+            self.db.execute('UPDATE m1_sessions SET ended=? WHERE ended IS NULL', (now,))
+            self.db.execute('INSERT INTO m1_sessions VALUES (?,?,?,NULL,NULL)', (key, patient, now))
+            return self.current()
+        if op in ('close', 'again', 'record'):
+            self.context(req, active=True)
+            if op == 'close':
+                self.db.execute('UPDATE m1_sessions SET ended=? WHERE id=?', (utc_now(), req['session_id']))
+                return dict(closed=True)
+            current = self.current()
+            if op == 'again':
+                old = current['recording']
+                if old and self.store.receipt(old)['state'] == 'draft':
+                    self.store.discard_draft(old)
+                    self.db.execute('DELETE FROM m1_captures WHERE id=?', (old,))
+                self.db.execute('UPDATE m1_sessions SET recording=NULL WHERE id=?', (current['session_id'],))
+                return dict(ready=True)
+            if current['recording']:
+                return dict(submission_id=current['recording'])
+            return self.record(key, current)
+        if op == 'capture':
+            return self.capture(key, req)
+        if op == 'send':
+            target = identifier(req.get('submission_id'))
+            state = self.store.receipt(target)['state']
+            if state == 'unknown':
+                raise ValueError('No such saved record')
+            if state in ('draft', 'rejected'):
+                self.store.set_state(target, 'pending', 'Waiting for gateway')
+            self.db.execute("UPDATE m1_media SET state='pending' WHERE id=? AND state='draft'", (target,))
+            return dict(submission_id=target, state=self.store.receipt(target)['state'])
+        if op == 'sync':
+            cursor = self.db.execute("UPDATE outbox SET state='pending', detail='Waiting for gateway' WHERE state IN ('draft','rejected')")
+            self.db.execute("UPDATE m1_media SET state='pending' WHERE state='draft'")
+            return dict(released=cursor.rowcount)
+        raise ValueError('Unknown operation')
+
+    def snapshot(self, session, traces=True):
+        snap = self.acq.snapshot(self.start_mono, traces)
+        temperature = self.db.execute("SELECT captured,info FROM m1_captures WHERE session=? AND kind='temperature' "
+                                      "ORDER BY captured DESC LIMIT 1", (session,)).fetchone()
+        if temperature:
+            stamp, raw = temperature
+            data = json.loads(raw)
+            age = max(0, (date(snap['timestamp'])-date(stamp)).total_seconds())
+            snap['sensors']['mlx'] = dict(age_seconds=round(age, 3), captured_at=stamp,
+                status=data['quality'] if age <= 5 else 'Stale tab temperature',
+                values={'object_c':data['object_c'], 'ambient_c':data.get('ambient_c')} if age <= 5 else {})
+        return snap
+
+    def wire_reading(self, snap):
+        source = self.radio.config_loader()['sender_address']
+        reading = sensors_v2.zigbee_message(snap, source, self.radio.session,
+                    0, time.monotonic())
+        reading.update(module1=snap['module1'], module3=snap['module3'])
+        return reading
+
+    def enqueue(self, key, context, reading, kind, info):
+        # The source, sequence and timestamp are frozen in the original v3 envelope.
+        patient_id, session, started = context
+        patient = json.loads(self.db.execute('SELECT data FROM patients WHERE id=?', (patient_id,)).fetchone()[0])
+        message = self.radio._event('patient_submit', key, patient=patient, monitoring_session_id=session, started_at=started)
+        reading.update(sequence=message['sequence'], device_id=message['sender_id'], patient_id=patient_id,
+                       patient_code=patient.get('patient_code'), monitoring_session_id=session,
+                       reading_id=key, captured_at=reading['timestamp'], recording_mode='submitted_snapshot')
+        message['reading'] = reading
+        frames(message)
+        self.store.enqueue(message, state='draft')
+        self.db.execute('INSERT INTO m1_captures VALUES(?,?,?,?,?)',
+                        (key, session, kind, date(reading['timestamp']).astimezone(timezone.utc).isoformat(), compact(info)))
+        return dict(submission_id=key, state='draft')
+
+    def record(self, key, current, snapshot=None):
+        session = current['session_id']
+        reading = self.wire_reading(snapshot if snapshot is not None else self.snapshot(session))
+        reply = self.enqueue(key, (current['patient_id'], session, current['started_at']), reading, 'record', {})
+        self.db.execute('UPDATE m1_sessions SET recording=? WHERE id=?', (key, session))
+        return reply
+
+    def capture(self, key, req):
+        patient, started, ended = self.context(req)
+        stamp, kind = req.get('captured_at'), req.get('kind')
+        when = date(stamp)
+        if when < date(started) or ended and when > date(ended) or (when-date(utc_now())).total_seconds() > MAX_FUTURE_SECONDS:
+            raise ValueError('Capture time outside session')
+        data = req.get('data')
+        if not isinstance(data, dict) or len(compact(data).encode()) > 12288:
+            raise ValueError('Invalid capture data')
+        quality = small_text(data.get('quality'), 120)
+        if kind == 'temperature':
+            for name in ('object_c', 'ambient_c'):
+                value = data.get(name)
+                if value is not None and (type(value) not in (float, int) or not math.isfinite(value) or not -80 <= value <= 450):
+                    raise ValueError('Invalid surface-temperature reading')
+            if 'object_c' not in data:
+                raise ValueError('Missing surface-temperature field')
+        elif kind in ('note', 'input'):
+            small_text(data.get('text'), 4096)
+        elif kind in MEDIA_KINDS:
+            self.media.require_file(key, data)
+            if 'stream_id' in data or 'chunk_index' in data:
+                identifier(data.get('stream_id'))
+                if kind != 'audio' or type(data.get('chunk_index')) is not int or not 0 <= data['chunk_index'] < 2**31:
+                    raise ValueError('Invalid audio stream index')
+            self.db.execute('INSERT INTO m1_media VALUES(?,?,?,?,?)',
+                (key, self.media.filename(key, data), data['sha256'], data['size'], 'draft'))
+        else:
+            raise ValueError('Unknown capture kind')
+        # A detached upload describes its original session, never today's sensor buffers.
+        snapshot = self.acq.snapshot(float('inf'), traces=False)
+        snapshot.update(timestamp=stamp, module1={}, module3={})
+        for name in snapshot['sensors']:
+            snapshot['sensors'][name] = dict(status='Not sampled for this tab event', values={}, age_seconds=0)
+        if kind == 'temperature':
+            snapshot['sensors']['mlx'] = dict(status=quality, age_seconds=0,
+                                               values={n:data.get(n) for n in ('object_c','ambient_c')})
+        reading = self.wire_reading(snapshot)
+        reading['module2'] = dict(event_id=key, kind=kind, captured_at=stamp, data=data)
+        if kind in MEDIA_KINDS:
+            name = self.media.filename(key, data)
+            reading['module2']['original_file'] = name
+            if data['size'] <= INLINE_MEDIA:
+                reading['module2']['original_base64'] = base64.b64encode((self.media.directory/name).read_bytes()).decode('ascii')
+        return self.enqueue(key, (patient, req['session_id'], started), reading, kind, data)
+
+    def auto_record(self):
+        while not self.acq.stop.wait(.5):
+            try:
+                with self.lock, self.store.lock:
+                    ctx = self.current()
+                    if not ctx or ctx['recording']:
+                        continue
+                    snap = self.snapshot(ctx['session_id'])
+                    pulse, ecg, temp = (snap['sensors'][k]['values'] for k in ('pulse','ecg','mlx'))
+                    values = (pulse.get('heart_rate_bpm'), pulse.get('spo2_percent'), ecg.get('heart_rate_bpm'),
+                              temp.get('object_c'), snap['module3']['weight']['value'], snap['module3']['height']['value'])
+                    if (None in values or snap['sensors']['mlx']['status'] not in ('ready', 'good')
+                            or pulse.get('quality_percent', 0) < 70 or ecg.get('quality_percent', 0) < 50
+                            or len(snap['ecg_trace']) < 100 or len(snap['pulse_trace']) < 25):
+                        self.stable.clear()
+                        continue
+                    now = time.monotonic()
+                    self.stable = [(t,v) for t,v in self.stable if now-t < 4] + [(now,values)]
+                    if any(max(v[i] for _,v in self.stable)-min(v[i] for _,v in self.stable) > limit
+                           for i,limit in enumerate((5,2,5,.5,.2,5))):
+                        self.stable = [(now, values)]
+                    if now-self.stable[0][0] >= 3:
+                        with self.store.transaction():
+                            self.record(str(uuid.uuid4()), ctx, snap)
+            except (ValueError, OSError, sqlite3.Error) as exc:
+                logging.warning('Automatic capture deferred: %s', exc)
+                self.acq.stop.wait(5)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--config', type=Path, default=BASE/'module1_config.json')
+    parser.add_argument('--storage', type=Path, default=BASE)
+    parser.add_argument('--private', type=Path, default=PRIVATE)
+    args = parser.parse_args()
+    os.umask(0o077)
+    logging.basicConfig(level=logging.INFO, format='%(levelname)s %(message)s')
+    cfg = json.loads(args.config.read_text())
+    # Desktop v2 uses XDG_RUNTIME_DIR when present, /tmp otherwise. Lock both.
+    from contextlib import ExitStack
+    with ExitStack() as stack:
+        paths = {Path('/tmp'), Path('/run/user')/str(os.getuid())}
+        for directory in sorted(paths):
+            if directory.exists():
+                lock = stack.enter_context((directory/f'immortals-monitor-{os.getuid()}.lock').open('a'))
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        acq = Acquisition(cfg)
+        radio = Module1Radio(acq, sensors_v2.zigbee_config, sensors_v2.zigbee_message, args.storage)
+        media = Media(args.storage/'module1-media', args.private, cfg)
+        app = Controller(acq, radio, media)
+        links = Links(app, args.private, cfg)
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            signal.signal(sig, lambda *_: acq.stop.set())
+        for name, target in [('zigbee', radio.run), ('auto-record', app.auto_record),
+                             ('gateway-originals', lambda:media.forward(app)),
+                             ('wifi', lambda:links.serve('wifi')), ('bluetooth', lambda:links.serve('bluetooth'))]:
+            threading.Thread(target=target, name=name, daemon=True).start()
+        acq.start()
+        logging.info('Module 1 ready for tab connections and sensor acquisition')
+        acq.stop.wait()
+
+
+if __name__ == '__main__':
+    main()
+

@@ -247,6 +247,7 @@ class PatientSender:
         next_submit, next_sync, next_status = 0., 0., 0.
         last_sent_key = None
         retry_control_at = 0.
+        reported_error, log_again_at = None, 0.
         while not self.monitor.stop.is_set():
             device = None
             try:
@@ -261,6 +262,7 @@ class PatientSender:
                     raise RuntimeError('Sender radio has not joined Zigbee network')
                 remote = RemoteXBeeDevice(device, XBee64BitAddress.from_hex_string(config['receiver_address']))
                 assembler = Assembler(config['receiver_address'])
+                reported_error = None
                 with self.lock:
                     self.state.update(status='Ready — check readings and submit', last_error=None)
                 while not self.monitor.stop.is_set():
@@ -307,7 +309,11 @@ class PatientSender:
                                 self.state['sent_snapshots'] += 1
                     self.monitor.stop.wait(.02)
             except Exception as exc:
-                logging.warning('Patient radio: %s: %s', type(exc).__name__, exc)
+                error = (type(exc).__name__, str(exc))
+                now = time.monotonic()
+                if error != reported_error or now >= log_again_at:
+                    logging.warning('Patient radio: %s: %s', *error)
+                    reported_error, log_again_at = error, now+300
                 with self.lock:
                     self.state.update(status='Gateway unavailable — captures stay saved', last_error=str(exc)[:200])
                     self.state['failed_snapshots'] += 1

@@ -48,6 +48,10 @@ The receiver v2 service is `immortals-receiver-v2.service`. Source synchronizati
 is available from [sender v2 sync](../../Sender_v2/sync.py) and
 [gateway v2 sync](../../Receiver_v2/sync.py).
 
+The Pi 5 boots `immortals-module1.service` from the existing sender checkout.
+The [Module 1 guide](../../Sender_v2/MODULE1.md) describes its headless entry
+point, private tab AP, accessory protocol and gateway delivery.
+
 Module 2 is the Raspberry Pi Zero 2 W touchscreen tab. Its [wiring guide](../hardware/MODULE2_TAB_WIRING.md)
 is active. A separately deployed tab application is planned.
 
