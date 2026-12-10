@@ -1,4 +1,4 @@
-"""Build the printable bench manual from the three maintained module wiring guides."""
+"""Build the combined bench manual or a standalone module wiring guide."""
 from __future__ import annotations
 
 import argparse
@@ -15,7 +15,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, Preformatted, SimpleDocTemplate, Spacer, Table, TableStyle
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,6 +23,18 @@ HARDWARE = ROOT / "docs/hardware"
 GUIDES = ("MODULE1_MAIN_WIRING.md", "MODULE2_TAB_WIRING.md", "MODULE3_SCALE_WIRING.md")
 INK = "#183743"
 PARSER = MarkdownIt("commonmark", {"html": False, "xhtmlOut": True}).enable("table")
+
+
+class WiringDocument(SimpleDocTemplate):
+    """Expose the module pick lists and circuits in the PDF reader's bookmarks."""
+    section_number = 0
+
+    def afterFlowable(self, flowable):
+        if isinstance(flowable, Paragraph) and flowable.style.name in {"Title", "Heading"}:
+            self.section_number += 1
+            key = f"section-{self.section_number}"
+            self.canv.bookmarkPage(key)
+            self.canv.addOutlineEntry(flowable.getPlainText(), key, level=int(flowable.style.name == "Heading"))
 
 
 def inline(element: ET.Element, source: Path) -> str:
@@ -51,7 +63,10 @@ def inline(element: ET.Element, source: Path) -> str:
     return text
 
 
-def build(output: Path) -> None:
+def build(output: Path, module: int | None = None) -> None:
+    if module is not None and not 1 <= module <= len(GUIDES):
+        raise ValueError(f"module must be between 1 and {len(GUIDES)}")
+    guides = GUIDES if module is None else (GUIDES[module - 1],)
     fonts = Path(reportlab.__file__).parent / "fonts"
     for name, file in (("Vera", "Vera.ttf"), ("VeraBold", "VeraBd.ttf"),
                        ("VeraItalic", "VeraIt.ttf"), ("VeraBoldItalic", "VeraBI.ttf")):
@@ -65,12 +80,16 @@ def build(output: Path) -> None:
                              leading=15, textColor=INK, spaceBefore=5, spaceAfter=4, keepWithNext=True)
     cell = ParagraphStyle("Cell", parent=body, fontSize=8.6, leading=11.5, spaceAfter=0)
     label = ParagraphStyle("Label", parent=cell, fontName="VeraBold", textColor=colors.white)
+    wiring = ParagraphStyle("Wiring", parent=body, fontName="Courier", fontSize=9, leading=12,
+                            leftIndent=4, textColor=INK, spaceAfter=8)
     buffer = BytesIO()
-    document = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=42, rightMargin=42,
+    document = WiringDocument(buffer, pagesize=A4, leftMargin=42, rightMargin=42,
                                  topMargin=47, bottomMargin=43, invariant=1,
-                                 title="Immortals module wiring guide", author="Immortals")
+                                 title=("Immortals module wiring guide" if module is None
+                                        else f"Immortals Module {module} wiring guide"),
+                                 author="Immortals")
     story = []
-    for name in GUIDES:
+    for name in guides:
         if story:
             story.append(PageBreak())
         source = HARDWARE / name
@@ -80,9 +99,19 @@ def build(output: Path) -> None:
             if block.tag in {"h1", "h2"} and section:
                 story.append(KeepTogether(section))
                 section = []
-            if block.tag in {"h1", "h2", "p"}:
+            if (block.tag == "p" and len(block) == 1 and block[0].tag == "img"
+                    and not (block.text or "").strip() and not (block[0].tail or "").strip()):
+                graphic = Image(str(source.parent / block[0].attrib["src"]))
+                scale = min((document.width - 12) / graphic.imageWidth,
+                            (document.height - 120) / graphic.imageHeight)
+                graphic.drawWidth = graphic.imageWidth * scale
+                graphic.drawHeight = graphic.imageHeight * scale
+                section.extend((graphic, Spacer(1, 7)))
+            elif block.tag in {"h1", "h2", "p"}:
                 style = {"h1": title, "h2": heading, "p": body}[block.tag]
                 section.append(Paragraph(inline(block, source), style))
+            elif block.tag == "pre":
+                section.append(Preformatted("".join(block.itertext()).rstrip("\n"), wiring))
             elif block.tag == "table":
                 rows = [[Paragraph(inline(c, source), label if c.tag == "th" else cell)
                          for c in row] for row in block.findall("./*/tr")]
@@ -117,5 +146,9 @@ def build(output: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=HARDWARE / "MODULE_WIRING_GUIDE.pdf")
-    build(parser.parse_args().output)
+    parser.add_argument("--module", type=int, choices=range(1, len(GUIDES) + 1),
+                        help="Print only this module, with page numbers starting at 1.")
+    parser.add_argument("--output", type=Path, help="Override the PDF destination.")
+    args = parser.parse_args()
+    filename = "MODULE_WIRING_GUIDE.pdf" if args.module is None else f"MODULE-{args.module}_WIRING_GUIDE.pdf"
+    build(args.output or HARDWARE / filename, args.module)

@@ -2,6 +2,18 @@
 
 The current station uses four three-wire load cells, one HX711 and a VL53L0X. The ESP32-D0WD-V3 bench image reads HX711 channel B at gain 32. Laptop USB supplied the recorded tests. Weight calibration is paused while the four-cell mount is being made. [Firmware and build options](../../Module3_Scale/README.md)
 
+## Module 3 — required parts missing from inventory
+
+The controller, measurement boards, cell, charger, booster and magnetic dock are allocated. The remaining build items below have no separate stock entry. [Station stock allocation](bom/Inventory.md)
+
+| Item and quantity | When it is needed |
+|---|---|
+| 21700 holder — 1 | For the detached station if a suitable holder is not already fitted. Check retention and contact rating. Verify the TP4056 protection before fitting the cell. |
+| Four-cell mounting platform and supports — 1 assembly | The mount is being made. Finish the fixture so each corner transfers load repeatably before calibrating. The green board is the temporary platform. |
+| Telescopic height stand and sensor bracket — 1 assembly | For the planned height measurement. Make or locate a fixture that holds the sensor perpendicular to the platform at a repeatable reference. |
+
+For calibration, locate a second known mass and a ruler or known-height target. The 193 g reference was already used on the bench. A different protected 1S power-path assembly is needed only if the stock circuit fails its battery/dock tests.
+
 ## Sensor wiring
 
 | ESP32 connection | Sensor connection |
@@ -28,7 +40,7 @@ Insulate the four splices separately. Leave A+ and A− open. Viewed from the co
 
 ## Single-cell supply and two-pin dock
 
-These are the allocated stock parts. Battery operation, charging and dock transitions await bench verification. Before connecting the cell, confirm the TP4056 variant has protection and that IN− and OUT− are already common on this particular board. Keep B− dedicated to cell negative. Verify the MBR4045PT pinout and insulate its live metal tab.
+Module 3 receives one of the two complete magnetic pairs, one 21700 cell, one TP4056, one MBR4045PT and the one MT3608 already owned. Its case contacts get 5.0 V and return from the scale's own current-limited LM2596 branch on the Module 1 battery. Battery operation, charging and dock transitions await bench verification. Confirm the TP4056 variant has suitable cell protection, charge current and a common IN− / OUT− on this board. Keep B− dedicated to cell negative. Verify the MBR4045PT pinout and insulate its live metal tab. [Case distribution](MODULE1_MAIN_WIRING.md)
 
 | From | To |
 |---|---|

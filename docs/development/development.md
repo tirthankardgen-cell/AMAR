@@ -1623,3 +1623,226 @@ entries and append corrections. Never include secrets or patient information.
   revert the documentation commit or recover an original from `a8121d1`.
   To restore local photo locations, use the move record's source, destination
   and SHA-256 values on the bench laptop.
+
+## 2026-12-10 — Match the Module 1 pick list to stock and map the whole suitcase circuit
+
+- **Date and time** 2026-12-10 00:41:45 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, at the project owner's request.
+- **Changed paths** `docs/hardware/MODULE1_MAIN_WIRING.md`,
+  `docs/hardware/MODULE_WIRING_GUIDE.pdf`, the Module 1 pointer in
+  `docs/hardware/bom/Inventory.md`, and this log.
+- **What and why** The owner needed quantities for one Pi 5 suitcase and
+  terminal-to-terminal instructions. Expanded the maintained guide with
+  stock and loose-parts tables, a 40-pin header card, DC sources and returns,
+  current sensors/radio, proposed isolated ECG, GPS, pressure actuators and
+  tubing, both docks, portable power and battery sensing. Quantities describe
+  a proposed pick from existing stock. The workbook records the owner's count.
+- **Decisions** Paired the present ADS1115 ECG wiring with Sender v2. The
+  divider can use A0 only after the isolated UART and battery telemetry
+  cutover. Counted the scale's diode, mating pair and platform once. Recorded
+  the conditional shared-cathode clamp option, the open second valve air
+  route and the competing uses for the remaining perfboard. The combined
+  PDF was generated with the contemporaneous Module 2 working-tree guide.
+- **Inventory and signals, Windows laptop** A read-only openpyxl and
+  Markdown table comparison covered all 47 stock names, all ten Module 3
+  allocations and the stock figures of all 28 Module 1 pick-list entries.
+  Cross-checked the 40 physical header positions and active GPIOs, the
+  ADC/lead-off, I²C and USB settings in Sender v2, and the nominal 3.04 V
+  divider output at 16.8 V. The official Pi firmware table confirms UART0
+  on GPIO14/15 and UART3 on GPIO8/9, including the optional flow-control
+  conflict on GPIO16. Direct vendor web requests returned HTTP 403, the
+  GitHub tree API hit a certificate error and a guessed GPIO page returned
+  404. Retrieved the official power guide, Pi 5 board definition and UART
+  overlay documentation from the raw Raspberry Pi repositories.
+- **Print and workspace checks** `python -B tools/project/build_wiring_pdf.py`
+  and a separate `--output` build reproduced SHA-256
+  `38ed2128cd3e214d2d7dfcac768273abf3427ccb3ce658065338c8c175a8301d`.
+  The 17 A4 pages include Module 1 on pages 1–10. pypdf text comparison
+  matched all three Markdown sources and 18 distinct link destinations.
+  pdfplumber found all text inside the margins. Rendered with Poppler at
+  125 dpi and visually inspected the pages. Poppler warned about two
+  unavailable display fonts. The printed text uses Vera and Courier, and
+  the embedded Vera faces cover the source's non-ASCII characters.
+  Evidence is in `.work/cache/module1-inventory-wiring-20261210/`.
+  `python -B tools/project/check_workspace.py` and
+  `tools/project/run_checks.ps1 -Only workspace` passed (7 component entry
+  points, 33 documents, 204 local links). `git diff --check` passed.
+- **Known gaps** The physical integration is **In progress**. No Pi,
+  electrical, pneumatic, isolation or patient testing was performed.
+  Nano variant/count, the tab dock pair, driver and supply ratings, pack
+  markings, protection, charging and bench acceptance remain open.
+- **Recovery** Recover the previous Module 1 text from `6025a09`, remove
+  its pick-list pointer from the inventory and rebuild the combined PDF
+  from the three then-current guides to retain independent module edits.
+
+## 2026-12-10 — Finish the Module 2 stock and wiring guide and print it separately
+
+- **Date and time** 2026-12-10 01:09:30 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, at the project owner's request.
+- **Changed paths** `docs/hardware/MODULE2_TAB_WIRING.md`,
+  `docs/hardware/MODULE-2_WIRING_GUIDE.pdf`,
+  `docs/hardware/MODULE_WIRING_GUIDE.pdf`, `docs/hardware/README.md`,
+  `docs/hardware/bom/Inventory.md`, `tools/project/build_wiring_pdf.py`,
+  `tools/project/README.md` and this log.
+- **What changed and why** Completed the other chat's saved tab draft. The
+  stock and cable lists, port and sensor wiring, battery circuit and bench
+  checks now print as a standalone six-page guide. Added the 40-pin header
+  card, the separate regulator's two input connections and the perfboard
+  allocation shared with the suitcase. Linked the printable from the
+  hardware index and inventory. The workbook stock count is the source.
+- **Decision** Added a module selector to the existing PDF generator so the
+  standalone and combined editions use the same Markdown. Rebuilt the
+  missing combined manual at the path used by the documentation indexes.
+  Preserved the existing 17-page `MODULE-1_WIRING_GUIDE.pdf` with its
+  previous SHA-256 from the Module 1 entry.
+- **Stock and wiring checks on the Windows laptop** Read the 47 stock
+  entries from the Excel workbook and cross-checked the 11 rows in the tab
+  pick list and the shared stock allocations. Checked all 40 header
+  positions, active pin functions, the INA219 orientation, power path and
+  the illustrative 3.7 A battery load calculation. The 3,000 mAh flat pack
+  and a qualified charge-and-run supply have no stock rows. The only
+  confirmed dock mating pair is allocated to Module 3.
+- **PDF checks** `python -B tools/project/build_wiring_pdf.py --module 2`
+  produced six A4 pages, SHA-256
+  `57295de1795557e6fc404b68c5e416b187153fe24f1486ac860895d8171065fe`.
+  The default command produced 18 pages, SHA-256
+  `90934d2722ce26c09ae55ad32503988cae0f7d774f311c8c8ee659e47f575206`.
+  Both `--output` builds reproduced their respective file byte for byte.
+  The CLI rejected an out-of-range module in a negative test. Extracted
+  text, page numbers, six standalone and 18 combined unique link targets
+  matched their sources. pdfplumber found all text inside the margins.
+  Rendered with Poppler and visually inspected all six tab pages. PDFium
+  pixel comparisons matched all 18 combined page bodies against the
+  standalone tab or prior Module 1/3 pages. Poppler reported missing
+  display fonts Symbol and ArialUnicode. Neither is used in these PDFs.
+- **Workspace and gaps** `python -B tools/project/check_workspace.py`,
+  `tools/project/run_checks.ps1 -Only workspace` and `git diff --check`
+  passed (7 component entry points, 33 documents, 206 local links).
+  Module 2 hardware design is **In progress**. Verify Zero availability,
+  screen model, CSI ribbon, battery, dock and emitter ratings on the bench.
+  No tab assembly, hardware test, runtime deployment or patient transfer
+  was performed.
+- **Recovery** Evidence and the byte-checked pre-existing tab draft
+  `tab-before.md` are under
+  `.work/cache/module2-tab-pick-wiring-20261210/standalone/`. Restore
+  that draft and rebuild the combined manual to recover the previous tab
+  text. The earlier generator and navigation are in `6025a09`.
+
+## 2026-12-10 — Battery-powered suitcase and USB Zigbee, with both detachable docks
+
+- **Date and time** 2026-12-10 01:48:47 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, using the owner's 10 December stock and prototype clarification.
+- **Changed paths** `docs/hardware/bom/Inventory.md`, `docs/hardware/bom/Inventory.xlsx`,
+  `docs/hardware/bom/README.md`, `docs/hardware/README.md`,
+  `docs/hardware/MODULE1_MAIN_WIRING.md`, `docs/hardware/MODULE2_TAB_WIRING.md`,
+  `docs/hardware/MODULE3_SCALE_WIRING.md`, `docs/hardware/MODULE-1_WIRING_GUIDE.pdf`,
+  `docs/hardware/MODULE-2_WIRING_GUIDE.pdf`, `docs/hardware/MODULE_WIRING_GUIDE.pdf`,
+  `docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md`,
+  `docs/planning/IMPLEMENTATION_STATUS.md`, `tools/project/build_wiring_pdf.py`,
+  `tools/project/README.md` and this log.
+- **Stock and cost** Recorded two complete two-pin mating pairs, one per detachable unit,
+  and one owned Pi 5 USB-C wall adapter for testing. Kept the original ₹1,897 dock-line
+  amount as an override because the owner supplied a quantity and no additional price.
+  The unpriced adapter has blank price inputs. Reserved the owned MT3608 for Module 3 and
+  recorded the additional tab booster as a shortage. Allocated one TP4056 and one MBR4045PT
+  to each detachable unit. One dual package remains for the three actuator clamp paths.
+- **Power and interfaces** Recorded four separately regulated branches on the protected
+  main pack. Feeding both dock bucks directly from the switched pack avoids making them
+  dependent on the actuator rail's dropout. The dedicated Pi 5 USB-C source powers the
+  sender XBee via its USB/CP2102 carrier. The tab trials the scale circuit with a
+  high-side INA219 shunt and a booster sized to the actual tab load. Documented external
+  pack charging, conditional lid charging, under-load measurements and an offline gateway
+  acknowledgement test. The master differs from its pre-edit copy only by the dated
+  clarification in section 3.4. No source synchronization or hardware status promotion.
+- **Workbook verification** Authoring used the spreadsheet artifact tool. Retained the
+  workbook's original parts, drawing, table style, custom view, filters and calculated
+  columns, extending ranges for the adapter. `verify_stock.py package` reconciled
+  all 48 items and quantities to Markdown, all 27 Rana lines (₹6,075), 77 recorded
+  units, ten positive Module 3 allocations and ₹14,471 total. Native Excel 16 opened the
+  published workbook, recalculated, filtered both categories, extended the formulas to
+  a trial row and passed blank/zero/override, quantity-change and edited-row height
+  checks. Trial changes were discarded. Rendered and inspected the stock edits.
+- **Diagnostic checks** The worksheet-order/error-cache, calculation-default and scoped
+  input/summary formula checks passed. Widening the formula linter scope to the native
+  rate/amount columns also flagged the template's existing `ISNUMBER` guards, reproduced
+  on the prior workbook. Preserved these columns' handling of blank and numeric zero and
+  verified the inherited formulas in Excel. Readback used Python UTF-8 mode for rupees.
+  The gateway settings are in `Receiver_v2/receiver_config.json`. Both actual configs
+  agree on the two peer addresses, CP2102 USB serial and 115200 baud. Recalculated the
+  illustrative tab input as 3.68 A before diode/shunt losses at 5 V, 2 A, 3.2 V cell
+  and 85% efficiency. No tab load measurement is claimed.
+- **PDF and workspace verification** The generator now prints the two wiring overviews in
+  fixed-width text. Ran `python -B tools/project/build_wiring_pdf.py` and its
+  `--module 1` / `--module 2` variants. The standalone guides have 12 and 7 pages and
+  the combined guide has 21. Rebuilds were byte-identical. Checked extracted body text
+  against each Markdown source, PDF links, text bounds, page numbering and rendered body
+  pixels against the combined guide. Visually inspected Poppler renders. The renderer
+  reported missing display fonts Symbol/ArialUnicode. The PDFs reference Vera Sans,
+  Courier and Helvetica. `python -B tools/project/check_workspace.py`,
+  `tools/project/run_checks.ps1 -Only workspace` and `git diff --check` passed.
+- **Known gaps** Hardware design is **In progress**. Confirm pack label/protection and
+  charger, fuses/wiring, blue buck and USB-C delivery, dock ratings, actuator regulation
+  and clamps, tab low-cell draw and charge termination. Battery-only simultaneous loads,
+  dock transitions, Zigbee acknowledgement on battery and runtime await physical tests.
+- **Recovery** Hash-checked copies of all 15 pre-edit files, including the working
+  tree's earlier edits and 17-page combined document formerly named Module 1, are under
+  `.work/backups/20261210-013025-prototype-power/` using repository-relative paths.
+  Restore affected documents and generator from that snapshot if required. Append a
+  reversal here to preserve history. Local verification scripts, workbook renderings
+  and PDF checks are under `.work/cache/prototype-power-20261210/`.
+
+## 2026-12-10 — Pi 5 header image, module shortages and pressure circuit
+
+- **Date and time** 2026-12-10 09:54:49 +05:30 (Asia/Calcutta, UTC+05:30).
+- **Author** Codex, using the owner's workshop stock confirmation and publication request.
+- **Changed paths** `docs/hardware/MODULE1_MAIN_WIRING.md`,
+  `docs/hardware/MODULE2_TAB_WIRING.md`, `docs/hardware/MODULE3_SCALE_WIRING.md`,
+  `docs/hardware/MODULE-1_WIRING_GUIDE.pdf`, `docs/hardware/MODULE-2_WIRING_GUIDE.pdf`,
+  `docs/hardware/MODULE_WIRING_GUIDE.pdf`, `docs/hardware/figures/pi5-module1-header.png`,
+  `docs/hardware/bom/Inventory.md`, `docs/hardware/bom/Inventory.xlsx`,
+  `docs/hardware/README.md`, `tools/project/build_pi5_pin_map.py`,
+  `tools/project/build_wiring_pdf.py`, `tools/project/README.md` and this log.
+- **Stock decision** Recorded owner-confirmed tubing, bladder, pressure-release valve,
+  cables, wiring, resistors and capacitors as seven unpriced items of unreported quantity.
+  Recorded the diode confirmation against the existing three MBR4045PT packages because
+  no additional count or type was supplied. The PDF purchasing sections list the parts
+  required by each module, including conditions for substitutes and bench equipment.
+  The eight confirmed groups remain available in the pick lists and circuit instructions.
+- **Circuit decision** Generated the top-view GPIO image from the same 40-pin table
+  used on the bench. Added PDF bookmarks for module and section headings. The previous
+  pressure draft assigned one manifold branch and left the second valve role open.
+  The proposed arrangement uses the two existing normally closed solenoids on parallel
+  exhausts, with V1 metering deflation through a restriction and V2 exhausting freely. The pump,
+  bladder/test vessel, pressure sensor, reference gauge and independent release share
+  one pressure manifold. The guide specifies port directions and power-loss checks.
+- **Workbook checks** Verified all 55 stock names against the written ledger, the
+  27 original supplier lines totaling ₹6,075, 77 counted units and ₹14,471 recorded.
+  The native Excel 16 check passed for filters, formula propagation, row heights,
+  unpriced quantity-pending rows and zero-cost overrides. Workbook package features
+  and the ten positive Module 3 allocations passed preservation checks. Calculation
+  defaults, scoped formula and worksheet-order/error-cache checks passed. Reviewed
+  the saved workbook renderings.
+- **PDF checks** `python -B tools/project/build_pi5_pin_map.py` and
+  `python -B tools/project/build_wiring_pdf.py` (combined, `--module 1`, `--module 2`).
+  Checked all 40 physical pin identities against the GPIO Zero Pi 5 J8 definition and
+  orientation against Raspberry Pi documentation. Confirmed one pixel-identical
+  embedded map in each applicable PDF. Compared every PDF body to Markdown, local
+  link targets, bookmark destinations, text bounds, page numbers and rendered page
+  bodies. Standalone guides contain 13 and 7 pages and the combined manual 22.
+  The filtered lists occur on standalone page 1 and combined pages 1, 14 and 21.
+  The pin image and pneumatic circuit appear on pages 5 and 10. Rebuilds were
+  byte-identical. Visually reviewed Poppler renders. Its warnings concern unused
+  system display fonts Symbol and ArialUnicode.
+- **Workspace and diagnostics** `python -B tools/project/check_workspace.py`,
+  `tools/project/run_checks.ps1 -Only workspace` and `git diff --check` passed.
+  A preliminary inline text scan misquoted newlines. The file-based check verified
+  all three PDFs' source sections against the requested exclusions. Used explicit
+  paths for the older circuit sources after PowerShell rejected a brace pattern.
+- **Acceptance and recovery** The pneumatic layout is **In progress**. Actual flow
+  directions, sensor and release ratings, automatic venting on power loss and battery
+  runtime still need hardware tests. The owner requested publication on GitHub
+  `main` together with the preceding module documentation changes. Hash-checked
+  pre-edit files are in `.work/backups/20261210-094131-pinmap-pneumatics/`.
+  Validation outputs and scripts are in `.work/cache/pinmap-pneumatics-20261210/`.
+  A Git revert of the publication commit recovers the prior shared revision. Use the
+  private snapshot for the state immediately before these corrections.

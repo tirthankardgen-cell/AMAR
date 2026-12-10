@@ -9,6 +9,7 @@ component test dependencies are used. Website checks use its existing Node
 |---|---|
 | `check_workspace.py` | Verify component entry points and local documentation links; optionally verify a dated organization manifest by SHA-256 |
 | `run_checks.ps1` | Run workspace navigation, independent Python test suites and the website's existing lint/type/test/build command |
+| `build_pi5_pin_map.py` | Draw the Module 1 physical header, BCM numbers and circuit connections from its pin table |
 | `build_wiring_pdf.py` | Regenerate the printable module wiring manual from the three Markdown sources in `docs/hardware/` |
 
 ```powershell
@@ -28,11 +29,19 @@ The December move record covers 18 published documents and seven local bench
 photos. The checker verifies a photo's hash when it is present and reports
 local photos absent from a fresh clone separately.
 
-The checked-in wiring manual builds with `reportlab==4.2.0` and
-`markdown-it-py==3.0.0`. From the repository root, run
-`python -B tools/project/build_wiring_pdf.py` in the documentation Python
-environment. Review the generated pages with the three Markdown sources and
-commit them together.
+The checked-in wiring PDFs build with `reportlab==4.2.0` and
+`markdown-it-py==3.0.0`. From the repository root, run the following in the
+documentation Python environment to rebuild the combined manual and the
+standalone main-unit and tab guides. All use the maintained Markdown in `docs/hardware/`.
+
+```powershell
+python -B tools/project/build_pi5_pin_map.py
+python -B tools/project/build_wiring_pdf.py
+python -B tools/project/build_wiring_pdf.py --module 1
+python -B tools/project/build_wiring_pdf.py --module 2
+```
+
+The first command redraws the Pi 5 header PNG from the physical pin table in the Module 1 guide using Pillow and the ReportLab fonts. Run it when the pin assignments change. Review the image and generated pages with their Markdown sources and commit them together.
 
 These are local verification tools. Follow the component guides for hardware
 operation and source synchronization. Archived deployment/repair helpers retain

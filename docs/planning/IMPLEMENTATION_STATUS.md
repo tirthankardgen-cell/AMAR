@@ -1,6 +1,6 @@
 # Implementation status against the master plan
 
-**Updated 9 December 2026.** Main plan
+**Updated 10 December 2026.** Main plan
 [IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
@@ -51,12 +51,18 @@ acceptance is established by this document adoption.
   **In progress** at design review and **Not started / planned** for the
   recorded integrated bench acceptance. See the
   [main-unit wiring guide](../hardware/MODULE1_MAIN_WIRING.md)
-  for corrected pin references and the staged ECG and battery cutover.
+  for the ECG cutover and four battery-fed branches. On 10 December the owner
+  confirmed the Pi wall adapter is test equipment and both dock pairs are in stock.
+  Battery-only Pi/XBee operation under load and a durable gateway acknowledgement
+  on that power path remain open.
 
 - **Module 2 — Raspberry Pi Zero 2 W touchscreen tab.** Hardware integration
   is **In progress** at design level. The integrated tab application,
   patient-bound capture, local media transfer, battery supply and dock
-  acceptance are **Not started / planned**. [Tab wiring](../hardware/MODULE2_TAB_WIRING.md)
+  acceptance are **Not started / planned**. The stock-based circuit assigns one
+  TP4056 and one MBR4045PT to the tab. It needs one additional 1S booster.
+  Verify its actual screen/processor load and the shunt and regulator ratings.
+  [Tab wiring](../hardware/MODULE2_TAB_WIRING.md)
 
 - **Module 3 — ESP32 weight and height station.** Firmware is **Implemented
   but not fully verified**. On 9 December the laptop received 36 consecutive
