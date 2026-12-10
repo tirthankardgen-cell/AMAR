@@ -79,11 +79,11 @@ try {
         & $pythonPath -B -m unittest discover -s . -p 'test_*.py' -v
     } 'speech'
     $env:PYTHONPATH = $checkPreviousPythonPath
-    $nodeRuntime = Join-Path $projectRoot 'Website\.tools\node-v26.13.1-win-x64'
+    $nodeRuntime = Join-Path $projectRoot 'Immortals-dashboard\.tools\node-v26.13.1-win-x64'
     if (Test-Path -LiteralPath (Join-Path $nodeRuntime 'node.exe')) {
         $env:Path = "$nodeRuntime;$checkOriginalPath"
     }
-    Invoke-ProjectCheck 'Website lint, types, tests and build' (Join-Path $projectRoot 'Website') {
+    Invoke-ProjectCheck 'Website lint, types, tests and build' (Join-Path $projectRoot 'Immortals-dashboard') {
         & npm.cmd run check
     } 'website'
 }

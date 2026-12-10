@@ -375,6 +375,12 @@ Store the same v2 `patient_id` consistently across sender, gateway, Firestore, a
 - A reserved Transcripts view for Phase 2 with chronological, speaker-labelled segments.
 - Registration and confirmed patient deletion are currently reported to work without sign-in under temporary public-access rules. Browser profile edits and sensor-record creation/updates are denied by Firestore rules.
 
+#### 7.3.1 Continuous patient history — owner update, 10 December 2026
+
+The full patient directory and each patient's history scroll continuously. Retain search and filters. Show the patient profile, mobile number and available portrait, session-linked checkups, each captured reading with its unit and quality, ECG rhythm strip with real gaps, optical waveform, original speaker-labelled transcription and available prescription/injury images. Show clinician recommendations, explicit decisions against a recommendation, AI suggestions and review state, treatment performed and explicitly deferred or unperformed treatment. Keep each decision's original timestamp, provenance and event ID. Missing information remains unknown.
+
+A visit can contain one sensor, a transcript alone, a care note alone, a session alone, or a combination. The history and full downloadable PDF must work for all these cases. Firebase stores the non-image record data; the receiver owns the upload. Image backend design and patient/doctor authentication are deferred by the owner. The renamed standalone checkout is `Immortals-dashboard/`. Its [record and PDF contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md) defines the fields and display behavior. Track target verification in the [implementation status](IMPLEMENTATION_STATUS.md).
+
 ### 7.4 Current access posture — important
 
 As of 12 November 2026, the supplied upgrade plan says patient documents and subcollections are publicly readable without sign-in, website registration is public subject to validation and an atomic counter, and confirmed deletion is public. This is a temporary posture explicitly recorded in the supplied source. Patient health data is sensitive: before real-world deployment, review the access model, obtain appropriate authorization/consent, restrict access to authenticated authorized users, audit deletion, and test security rules. Do not treat public access as a production-healthcare security recommendation. The owner should explicitly approve any change to this posture.

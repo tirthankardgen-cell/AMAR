@@ -240,6 +240,25 @@ class HubTests(unittest.TestCase):
         self.app.radio._received(dict(message_type='submission_ack',request_id=event_id,state='uploaded'))
         self.assertEqual(exchange(dict(op='receipt',submission_id=event_id))['media_gateway'], 'pending')
 
+    def test_partial_clinical_captures_and_mobile_replay(self):
+        patient = self.command('register', name='Report Fixture', age=31, sex='Other', mobile_number='+12025550143')
+        ctx = self.command('open', patient_id=patient['patient_id'])
+        session = {key:ctx[key] for key in ('patient_id', 'session_id')}
+        for kind, payload in [('transcript', {'language':'bn', 'segments':[{'start_ms':0, 'end_ms':400, 'text':'বাংলা'}]}),
+                              ('care', {'category':'treatment_not_done', 'text':'Fixture deferred'})]:
+            capture = dict(op='capture', id=uid(), kind=kind, data=dict(payload, quality='operator'), captured_at=utc_now(), **session)
+            first = self.app.dispatch(capture, 'wifi')
+            self.assertEqual(first, self.app.dispatch(capture, 'bluetooth'))
+        with self.assertRaises(ValueError):
+            self.command('capture', kind='transcript', data={'segments':[], 'quality':'empty'}, captured_at=utc_now(), **session)
+        self.command('sync')
+        records = self.app.store.pending(limit=10)
+        self.assertEqual(len(records), 2)
+        for event in records:
+            self.assertEqual(event['patient']['mobile_number'], '+12025550143')
+            self.assertTrue(all(not sensor['values'] for sensor in event['reading']['sensors'].values()))
+            self.assertEqual(event['reading']['module2']['event_id'], event['request_id'])
+
     @unittest.skipUnless((BASE.parent/'Receiver_v2'/'main.py').is_file(), 'Gateway source is separate on the Pi')
     def test_unchanged_gateway_durably_accepts_record_and_extension(self):
         sys.path.insert(0, str(BASE.parent/'Receiver_v2'))

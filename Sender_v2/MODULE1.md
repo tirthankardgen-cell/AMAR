@@ -54,5 +54,14 @@ nmcli device status
 
 Runtime source is under `/home/pi/Desktop/Immortals_Monitor_v2`. Bleak 0.22.3 and its dependencies are installed in `~/.local/share/immortals-module1/deps` for this service. The AP uses the system wpa_supplicant, iw, NetworkManager and dnsmasq. Its root-owned helper in `/usr/local/libexec` and units in `/etc/systemd/system` are installed copies. On subsequent source changes run `python Sender_v2/sync.py --push` from the laptop. Reinstall changed units or the AP helper before restarting their service. A verify-only invocation omits `--push`. Runtime databases, media, secrets and Python environments stay on the Pi.
 
+### Clinical record extension — 10 December 2026
+
+The tab's `register` command also accepts `mobile_number` as a 7–15 digit string, optionally beginning with `+`. The existing `capture` command accepts two additional text kinds. Both carry the original `captured_at`, selected patient/session IDs, a unique request ID and `data.quality`. Explicit partial recording and these detached captures work without waiting for the automatic all-sensor stability gate.
+
+- `transcript` accepts `segments` with original text, integer `start_ms` and `end_ms` offsets, optional `speaker_id` and quality. Optional event fields include `language`, `transcription_model`, `diarization_model`, `model_version` and `ended_at`. Use separate event IDs for consecutive bounded batches that exceed the existing tab envelope limit.
+- `care` accepts `category`, `text` and optional `recorded_by`, `model`, `model_version`, `language`, `review_status` and `source_refs`. The [record contract](../Immortals-dashboard/docs/PATIENT_HISTORY.md) lists the supported decisions and Firestore paths.
+
+The existing draft, explicit send, durable acknowledgement and retry path carries these events. The operator or offline processor supplies the text. The dated source manifest still identifies the last synchronized Pi version.
+
 For the integration bench, first confirm SSH and the direct tab network after cold boot with the laptop hotspot present and absent. Pair the real tab and scale, confirm wired input identities and electrical checks, and exercise reconnect during a patient switch, audio capture and gateway outage. Verify the original timestamps, checksums and each application's acknowledgement at both ends. The [development log](../docs/development/development.md) records this deployment, tests and rollback.
 

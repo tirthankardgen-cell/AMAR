@@ -17,6 +17,7 @@ import time
 import uuid
 
 import main as sensors_v2
+from patient_common import validate_clinical_capture
 from module1_sensors import Acquisition
 from module1_links import INLINE_MEDIA, Links, Media
 from patient_common import date, frames, identifier, utc_now
@@ -161,7 +162,7 @@ class Controller:
 
     def change(self, op, key, req):
         if op == 'register':
-            return self.radio.create_patient(small_text(req.get('name'), 80), req.get('age'), req.get('sex'))
+            return self.radio.create_patient(small_text(req.get('name'), 80), req.get('age'), req.get('sex'), req.get('mobile_number'))
         if op == 'open':
             patient = req.get('patient_id')
             if not isinstance(patient, str) or not self.db.execute('SELECT 1 FROM patients WHERE id=?', (patient,)).fetchone():
@@ -262,6 +263,10 @@ class Controller:
                     raise ValueError('Invalid surface-temperature reading')
             if 'object_c' not in data:
                 raise ValueError('Missing surface-temperature field')
+        elif kind in ('transcript', 'care'):
+            validate_clinical_capture(kind, data, stamp)
+            if data.get('ended_at') and ended and date(data['ended_at']) > date(ended):
+                raise ValueError('Transcript ends outside session')
         elif kind in ('note', 'input'):
             small_text(data.get('text'), 4096)
         elif kind in MEDIA_KINDS:

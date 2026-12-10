@@ -2,6 +2,7 @@
 import copy
 from datetime import datetime, timedelta, timezone
 import importlib.util
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -16,7 +17,7 @@ sys.path.insert(0,str(ROOT/'Receiver_v2'))
 sys.path.insert(0,str(ROOT/'Sender_v2'))
 from patient_common import Store, Assembler, frames, event, profile, utc_now
 from patient_sender import PatientSender
-from patient_gateway import PatientGateway
+from patient_gateway import FirestoreBackend, PatientGateway
 spec = importlib.util.spec_from_file_location('receiver_app',ROOT/'Receiver_v2/main.py')
 receiver_app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(receiver_app)
@@ -89,6 +90,48 @@ class PatientTests(unittest.TestCase):
         sender = PatientSender(monitor,lambda:dict(sender_address=SOURCE),builder,self.path)
         self.stores.append(sender.store)
         return sender
+
+    @unittest.skipUnless(os.environ.get('FIRESTORE_EMULATOR_HOST') == '127.0.0.1:8085', 'Local Firestore emulator required')
+    def test_partial_gateway_upload_and_replay_in_firestore(self):
+        from google.auth.credentials import AnonymousCredentials
+        from google.cloud.firestore import Client
+        backend = FirestoreBackend.__new__(FirestoreBackend)
+        backend.db = Client(project='demo-immortals', credentials=AnonymousCredentials())
+        backend.timeout = 8
+        self.addCleanup(backend.db.close)
+        demo = dict(patient('Synthetic encounter'), mobile_number='+12025550143')
+        gw = self.gateway()
+        case = submission(demo)
+        reading = case['reading']
+        reading['sensors'] = {'pulse':reading['sensors']['pulse']}
+        del reading['waveforms']
+        gw.accept(case)
+        self.assertEqual(gw.store.receipt(case['request_id'])['state'], 'pending')
+        backend.upload(dict(case, received_at=utc_now()))
+        ref = backend.db.collection('patients').document(demo['patient_id'])
+        self.assertEqual(ref.get().to_dict()['mobile_number'], demo['mobile_number'])
+        saved = ref.collection('readings').document(case['request_id']).get().to_dict()
+        self.assertEqual(list(saved['sensors']), ['pulse'])
+        self.assertNotIn('waveforms', saved)
+        for kind, data, collection in [('transcript', {'segments':[{'start_ms':0,'end_ms':400,'text':'বাংলা हिन्दी'}],'language':'bn,hi'}, 'transcripts'),
+                                       ('care', {'category':'ai_suggestion','text':'Fixture only','review_status':'unreviewed','source_refs':[case['request_id']]}, 'care_events')]:
+            entry = submission(demo)
+            capture = entry['reading']
+            del capture['sensors'], capture['waveforms']
+            capture['module2'] = dict(kind=kind, data=data, event_id=entry['request_id'], captured_at=capture['timestamp'])
+            gw.accept(entry)
+            self.assertEqual(gw.store.receipt(entry['request_id'])['state'], 'pending')
+            event_ref = ref.collection(collection).document(entry['request_id'])
+            backend.upload(dict(entry, received_at=utc_now()))
+            before = event_ref.get().to_dict()
+            backend.upload(dict(entry, received_at=utc_now()))
+            self.assertEqual(event_ref.get().to_dict(), before)
+            self.assertEqual(before['monitoring_session_id'], entry['monitoring_session_id'])
+            self.assertEqual(before['patient_id'], demo['patient_id'])
+            self.assertEqual(before['captured_at'], capture['timestamp'])
+            self.assertEqual(ref.collection('monitoring').document('latest').get().to_dict(), saved)
+            self.assertFalse(ref.collection('readings').document(entry['request_id']).get().exists)
+            self.assertTrue(ref.collection('sessions').document(entry['monitoring_session_id']).get().exists)
 
     def test_patient_ids_sequence_persist_and_duplicate_names_search(self):
         store = self.store()

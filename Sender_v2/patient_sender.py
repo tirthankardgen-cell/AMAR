@@ -72,8 +72,8 @@ class PatientSender:
             self.sequence = (self.sequence+1) & 0xffffffff
             return event(kind, config['sender_address'], self.session, self.sequence, request_id, **data)
 
-    def create_patient(self, name, age, sex):
-        return self.store.create_patient(name, age, sex, self.config_loader()['sender_address'])
+    def create_patient(self, name, age, sex, mobile_number=None):
+        return self.store.create_patient(name, age, sex, self.config_loader()['sender_address'], mobile_number)
 
     def select(self, patient):
         patient = profile(patient)

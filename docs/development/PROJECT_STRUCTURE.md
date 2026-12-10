@@ -12,7 +12,7 @@ Immortals/
 ├── .gitattributes                         binary preservation of PDF/Office documents
 ├── Sender_v2/                             current sender application
 ├── Receiver_v2/                           current receiver gateway
-├── Website/                               standalone website Git repository
+├── Immortals-dashboard/                               standalone website Git repository
 ├── Speech_Test_Phase3/                     standalone offline speech tester
 ├── Module3_Scale/                          ESP32 weight and height firmware
 ├── Sender/                                preserved sender baseline/versions
@@ -39,7 +39,7 @@ Immortals/
 | `Module3_Scale/` | ESP32 DevKit flash | Module 3 ESP32 weight and height station |
 | `Sender/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved sensor/Zigbee release |
 | `Receiver/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved receiver release |
-| `Website/` | Its own Git repository/Vercel root | Cloud patient dashboard |
+| `Immortals-dashboard/` | Its own Git repository/Vercel root | Cloud patient dashboard |
 
 Component `main.py`, launchers, service files, configs, requirements, tests,
 documentation and `sync.py` remain beside their application. Use each component's
@@ -55,7 +55,7 @@ point, private tab AP, accessory protocol and gateway delivery.
 Module 2 is the Raspberry Pi Zero 2 W touchscreen tab. Its [wiring guide](../hardware/MODULE2_TAB_WIRING.md)
 is active. A separately deployed tab application is planned.
 
-The root `.gitmodules` maps `Website/` to its standalone GitHub repository. A
+The [10 December move record](organization/2026-12-10-dashboard-move.md) records the dashboard rename. The root `.gitmodules` maps `Immortals-dashboard/` to its standalone GitHub repository. A
 complete fresh checkout uses `git clone --recurse-submodules`; an existing clone
 can run `git submodule update --init --recursive`. Keep the recorded website
 commit and its independent Git/Vercel root together when publishing changes.
@@ -97,7 +97,7 @@ Private local material and generated evidence are excluded by the root
 `.gitignore`, except the archive/evidence indexes and the two explicitly tracked
 16 November BOM validation summaries, the 2025 project report and the tracked
 December documentation archive. The [20 November move record](organization/2026-11-20-legacy-report-move.json)
-records the original report. `Website/.gitignore` governs its separate repository.
+records the original report. `Immortals-dashboard/.gitignore` governs its separate repository.
 Keep runtime patient databases/results and gateway credentials on their intended
 devices and outside source synchronization.
 

@@ -19,7 +19,7 @@ COMPONENT_ENTRYPOINTS = (
     "Receiver_v2/main.py",
     "Speech_Test_Phase3/speech_test.py",
     "Module3_Scale/firmware/ImmortalsScale/ImmortalsScale.ino",
-    "Website/package.json",
+    "Immortals-dashboard/package.json",
 )
 LINK = re.compile(r"!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\n]*)\)")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
@@ -60,18 +60,18 @@ def document_text(path: Path) -> str:
 def check_links(errors: list[str]) -> dict:
     documents = [
         ROOT / name for name in (
-            "README.md", "AGENTS.md", "Website/README.md", "Website/AGENTS.md",
+            "README.md", "AGENTS.md", "Immortals-dashboard/README.md", "Immortals-dashboard/AGENTS.md",
             "artifacts/README.md", "archive/README.md", "tools/project/README.md",
             "artifacts/validation/BOM_RESEARCH_2026-11-16.md",
             "artifacts/validation/PURCHASE_BOM_2026-11-16.md",
             "Module3_Scale/README.md", "Module3_Scale/tests/BENCH.md",
-            "Sender_v2/README.md", "Receiver_v2/README.md", "Speech_Test_Phase3/README.md",
+            "Sender_v2/README.md", "Sender_v2/MODULE1.md", "Receiver_v2/README.md", "Speech_Test_Phase3/README.md",
             "archive/references/legacy-project-report-2025/README.md",
         )
     ]
     documents.extend(sorted((ROOT / "docs").rglob("*.md")))
     documents.extend(sorted((ROOT / "archive/documentation").glob("*/README.md")))
-    documents.extend(sorted((ROOT / "Website/docs").rglob("*.md")))
+    documents.extend(sorted((ROOT / "Immortals-dashboard/docs").rglob("*.md")))
     local_links = 0
     for document in documents:
         if not document.is_file():
@@ -155,7 +155,7 @@ def main() -> int:
     parser.add_argument("--report", help="Write JSON results to a workspace-relative path")
     args = parser.parse_args()
     errors: list[str] = []
-    for name in (MASTER, ".gitmodules", "docs/development/development.md", "Website/docs/development.md", *COMPONENT_ENTRYPOINTS, "Website/.git"):
+    for name in (MASTER, ".gitmodules", "docs/development/development.md", "Immortals-dashboard/docs/development.md", *COMPONENT_ENTRYPOINTS, "Immortals-dashboard/.git"):
         if not workspace_path(name).exists():
             errors.append(f"Missing required project path: {name}")
     statistics = {"components_checked": len(COMPONENT_ENTRYPOINTS)}

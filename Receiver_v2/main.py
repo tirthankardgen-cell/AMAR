@@ -130,7 +130,7 @@ def timestamp(value):
     return result
 
 
-def validate_message(message, source, session, sequence):
+def validate_message(message, source, session, sequence, partial=False):
     if not isinstance(message, dict):
         raise ValueError('JSON object required')
     if message.get('schema_version') != 1 or message.get('message_type') != 'sensor_snapshot':
@@ -139,10 +139,11 @@ def validate_message(message, source, session, sequence):
             or message.get('sequence') != sequence):
         raise ValueError('JSON identity differs from radio/header')
     timestamp(message.get('timestamp'))
-    if not isinstance(message.get('ecg_enabled'), bool) or not isinstance(message.get('units'), dict):
+    if (not isinstance(message.get('ecg_enabled', False if partial else None), bool)
+            or not isinstance(message.get('units', {} if partial else None), dict)):
         raise ValueError('Missing ECG state or units')
-    sensors = message.get('sensors')
-    if not isinstance(sensors, dict) or set(sensors) != set(SENSORS):
+    sensors = message.get('sensors', {} if partial else None)
+    if not isinstance(sensors, dict) or set(sensors).difference(SENSORS) or (not partial and set(sensors) != set(SENSORS)):
         raise ValueError('Missing sensor groups')
     for state in sensors.values():
         if not isinstance(state, dict) or not isinstance(state.get('status'), str) or len(state['status']) > 1024:
@@ -157,8 +158,8 @@ def validate_message(message, source, session, sequence):
             if len(key) > 80 or not (value is None or finite_number(value)
                                     or isinstance(value, str) and len(value) <= 1024):
                 raise ValueError('Invalid measurement')
-    waves = message.get('waveforms')
-    if not isinstance(waves, dict) or set(waves) != {'pulse', 'ecg'}:
+    waves = message.get('waveforms', {} if partial else None)
+    if not isinstance(waves, dict) or set(waves).difference(('pulse', 'ecg')) or (not partial and set(waves) != {'pulse', 'ecg'}):
         raise ValueError('Missing waveforms')
     for name, wave in waves.items():
         if not isinstance(wave, dict) or not isinstance(wave.get('status'), str) or not isinstance(wave.get('unit'), str):
@@ -170,7 +171,7 @@ def validate_message(message, source, session, sequence):
             raise ValueError('Invalid waveform time')
         if any(a >= b for a, b in zip(times, times[1:])) or any(not finite_number(v) for v in values):
             raise ValueError('Invalid waveform samples')
-        if name == 'ecg' and not message['ecg_enabled'] and values:
+        if name == 'ecg' and message.get('ecg_enabled') is False and values:
             raise ValueError('Disabled ECG contains a waveform')
     return message
 
@@ -306,7 +307,7 @@ class Receiver:
             packet = copy.deepcopy(message)
             if packet.get('waveform_mode') == 'append':
                 capture_ms = round(captured.timestamp()*1000)
-                for name, wave in packet['waveforms'].items():
+                for name, wave in packet.get('waveforms', {}).items():
                     history = self.wave_history[name]
                     if (not previous or message['session_id'] != previous['session_id']
                             or wave.get('clear') or not message['ecg_enabled'] and name == 'ecg'):
@@ -363,11 +364,11 @@ class Receiver:
                 median=(delivery[(len(delivery)-1)//2]+delivery[len(delivery)//2])/2,
                 p95=delivery[math.ceil(len(delivery)*.95)-1], maximum=delivery[-1])
         if packet:
-            for name, state in packet['sensors'].items():
+            for name, state in packet.get('sensors', {}).items():
                 state['age_seconds'] = round(state['age_seconds']+capture_age, 2)
                 if stale or state['age_seconds'] >= (7 if name == 'dht' else 3):
                     state.update(values={}, status='Receiver stopped' if self.stop.is_set() else 'Stale - waiting for sender')
-                    if name in packet['waveforms']:
+                    if name in packet.get('waveforms', {}):
                         packet['waveforms'][name].update(values=[], time_offset_ms=[], status=state['status'])
         with self.lock:
             recorded = copy.deepcopy(self.latest) if self.latest and self.latest.get('recording_mode') == 'submitted_snapshot' else None

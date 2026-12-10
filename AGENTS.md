@@ -39,8 +39,8 @@ govern module wiring. Dated originals live in the [archive](archive/README.md).
 
 Use the [project structure guide](docs/development/PROJECT_STRUCTURE.md).
 Keep the established component roots `Sender`, `Receiver`, `Sender_v2`,
-`Receiver_v2`, `Website`, `Speech_Test_Phase3`, and `Module3_Scale`; the master documents their
-source and deployment locations. Keep `Website/.git` and its standalone
+`Receiver_v2`, `Immortals-dashboard`, `Speech_Test_Phase3`, and `Module3_Scale`; the master documents their
+source and deployment locations. Keep `Immortals-dashboard/.git` and its standalone
 deployment root intact. Component launchers, tests, configs, and sync scripts
 stay with their component.
 
@@ -80,4 +80,4 @@ verified, In progress, or Not started / planned. Record the test, target, date,
 and evidence before marking a feature verified. Local checks do not establish
 current Pi, cloud, clinical, or field acceptance.
 
-`Website/AGENTS.md` adds the installed Next.js-specific guidance for that component.
+`Immortals-dashboard/AGENTS.md` adds the installed Next.js-specific guidance for that component.

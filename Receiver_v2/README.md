@@ -50,7 +50,11 @@ patients/IMM-20261112-408DF0F0-00001
     monitoring/latest
     readings/{submission_uuid}
     sessions/{monitoring_session_uuid}
+    transcripts/{event_uuid}
+    care_events/{event_uuid}
 ```
+
+The 10 December clinical-event extension accepts partial patient snapshots. `transcript` and `care` captures from the tab use the immutable submission UUID as the Firestore event document ID. The gateway projects their text, original capture time, session and source metadata. Text-only captures can create a visit without replacing measured vitals. Registrations can carry `mobile_number`. See the [patient history contract](../Immortals-dashboard/docs/PATIENT_HISTORY.md) for fields and the browser report.
 
 Every capture carries the same patient ID and a separate monitoring-session UUID,
 device ID, transport session/sequence and original capture time. Existing v2

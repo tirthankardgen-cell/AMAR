@@ -1,5 +1,6 @@
 """Durable patient submissions and an independent Firebase/Firestore worker."""
 import copy
+from datetime import datetime
 import json
 import logging
 import os
@@ -12,6 +13,25 @@ from patient_common import Store, date, event, profile, utc_now, validate_event
 
 BASE = Path(__file__).resolve().parent
 CONFIG_PATH = Path('/home/pi/.config/immortals/firebase.json')
+
+def clinical_document(reading):
+    capture = reading.get('module2', {})
+    kind = capture.get('kind') if isinstance(capture, dict) else None
+    if kind not in ('transcript', 'care', 'note', 'input'):
+        return None
+    data = capture.get('data', {})
+    # Only these clinical fields are projected. Association comes from the receiver-validated envelope.
+    fields = ('language', 'model', 'model_version', 'quality', 'review_status', 'recorded_by', 'source_refs')
+    body = {key: data[key] for key in fields if key in data}
+    for key in ('patient_id', 'monitoring_session_id', 'device_id', 'captured_at', 'received_at', 'uploaded_at'):
+        body[key] = reading[key]
+    if kind == 'transcript':
+        body.update(started_at=capture['captured_at'], segments=data['segments'])
+        body.update({key: data[key] for key in ('ended_at', 'transcription_model', 'diarization_model') if key in data})
+        return 'transcripts', body
+    body.update(category=data['category'] if kind == 'care' else 'note', text=data['text'])
+    return 'care_events', body
+
 
 class FirestoreBackend:
     def __init__(self, config):
@@ -33,24 +53,51 @@ class FirestoreBackend:
         patient = profile(submission['patient'])
         reading = copy.deepcopy(submission['reading'])
         reading.update(received_at=submission['received_at'], uploaded_at=utc_now())
+        reading.setdefault('captured_at', reading['timestamp'])
+        reading.setdefault('device_id', submission['sender_id'])
+        reading.setdefault('reading_id', submission['request_id'])
         patient_ref = self.db.collection('patients').document(patient['patient_id'])
         latest_ref = patient_ref.collection('monitoring').document('latest')
         history_ref = patient_ref.collection('readings').document(submission['request_id'])
         session_ref = patient_ref.collection('sessions').document(submission['monitoring_session_id'])
+        clinical = clinical_document(reading)
+        clinical_ref = patient_ref.collection(clinical[0]).document(submission['request_id']) if clinical else None
+        store_reading = not clinical or any(
+            value is not None for group in reading.get('sensors', {}).values()
+            for value in group.get('values', {}).values()) or any(
+                wave.get('values') for wave in reading.get('waveforms', {}).values())
+
         def commit(tx):
             saved_patient = patient_ref.get(transaction=tx, timeout=self.timeout, retry=None)
-            latest = latest_ref.get(transaction=tx, timeout=self.timeout, retry=None)
+            latest = latest_ref.get(transaction=tx, timeout=self.timeout, retry=None) if store_reading else None
+            history = history_ref.get(transaction=tx, timeout=self.timeout, retry=None) if store_reading else None
+            saved_event = clinical_ref.get(transaction=tx, timeout=self.timeout, retry=None) if clinical_ref is not None else None
+            for saved, content in ((history, reading), (saved_event, clinical[1] if clinical else {})):
+                if saved is not None and saved.exists:
+                    prior = saved.to_dict()
+                    if saved is history:
+                        prior.setdefault('reading_id', submission['request_id'])
+                        prior.setdefault('captured_at', prior.get('timestamp'))
+                        prior.setdefault('device_id', prior.get('sender_id'))
+                    if any(prior.get(k) != v for k, v in content.items() if k not in ('received_at', 'uploaded_at')):
+                        raise ValueError('Submission identity already contains another capture')
             if saved_patient.exists:
                 old = saved_patient.to_dict()
                 if any(old.get(k) != patient[k] for k in ('name', 'age', 'sex')):
                     raise ValueError('Firebase patient ID already has different details')
+                if patient.get('mobile_number') and not old.get('mobile_number'):
+                    tx.set(patient_ref, {'mobile_number': patient['mobile_number']}, merge=True)
             else:
                 tx.set(patient_ref, dict(patient, updated_at=patient['created_at'], device_id=reading['device_id']))
-            tx.set(history_ref, reading)
+            if history is not None and not history.exists:
+                tx.set(history_ref, reading)
+            if saved_event is not None and not saved_event.exists:
+                tx.set(clinical_ref, clinical[1])
             tx.set(session_ref, dict(patient_id=patient['patient_id'], monitoring_session_id=submission['monitoring_session_id'],
                                      device_id=reading['device_id'], started_at=submission['started_at'], recording_mode='submitted_snapshot'), merge=True)
-            old_capture = latest.to_dict().get('captured_at') if latest.exists else None
-            if old_capture is None or date(old_capture) <= date(reading['captured_at']):
+            old_capture = latest.to_dict().get('captured_at') if latest is not None and latest.exists else None
+            previous_time = date(old_capture) if isinstance(old_capture, str) else old_capture
+            if store_reading and not history.exists and (not isinstance(previous_time, datetime) or previous_time <= date(reading['captured_at'])):
                 tx.set(latest_ref, reading)
             # SDK transaction helpers omit timeout options; use the same GAPIC
             # calls explicitly so both begin and atomic commit have deadlines.
@@ -126,7 +173,7 @@ class PatientGateway:
         elif kind == 'patient_submit':
             try:
                 validate_event(message,message['sender_id'],int(message['session_id'],16),message['sequence'])
-                self.validate_reading(message['reading'], message['sender_id'], int(message['session_id'],16), message['sequence'])
+                self.validate_reading(message['reading'], message['sender_id'], int(message['session_id'],16), message['sequence'], partial=True)
                 captured = date(message['reading']['timestamp'])
                 if (captured-date(utc_now())).total_seconds() > 5:
                     raise ValueError('Sender clock ahead — synchronize clocks')

@@ -59,7 +59,52 @@ def profile(value):
         raise ValueError('Displayed and stored patient IDs must match')
     if value.get('patient_uuid') is not None:
         result['patient_uuid'] = identifier(value['patient_uuid'])
+    mobile = value.get('mobile_number')
+    if mobile is not None:
+        if not isinstance(mobile, str) or not re.fullmatch(r'[+]?[0-9]{7,15}', mobile):
+            raise ValueError('Invalid mobile number')
+        result['mobile_number'] = mobile
     return result
+
+CARE_CATEGORIES = {'checkup', 'recommended', 'not_recommended', 'ai_suggestion',
+                   'treatment_done', 'treatment_not_done', 'note', 'summary'}
+
+
+def validate_clinical_capture(kind, data, captured_at):
+    """Validate text events before queueing. Identity belongs to the surrounding submission."""
+    def short(item, field, maximum, required=False):
+        value = item.get(field)
+        if (required or value is not None) and (not isinstance(value, str) or not value.strip() or len(value) > maximum):
+            raise ValueError('Invalid clinical field: '+field)
+
+    if not isinstance(data, dict):
+        raise ValueError('Invalid clinical capture')
+    for field in ('quality', 'language', 'review_status', 'recorded_by', 'model',
+                  'transcription_model', 'diarization_model', 'model_version'):
+        short(data, field, 160)
+    if kind == 'transcript':
+        segments = data.get('segments')
+        if not isinstance(segments, list) or not 1 <= len(segments) <= 128:
+            raise ValueError('Transcript segments required')
+        if 'ended_at' in data and date(data['ended_at']) < date(captured_at):
+            raise ValueError('Invalid transcript end time')
+        for segment in segments:
+            if not isinstance(segment, dict):
+                raise ValueError('Invalid transcript segment')
+            begin, end = segment.get('start_ms'), segment.get('end_ms')
+            if type(begin) is not int or type(end) is not int or not 0 <= begin <= end:
+                raise ValueError('Invalid transcript offsets')
+            short(segment, 'text', 4096, required=True)
+            short(segment, 'speaker_id', 120)
+            short(segment, 'quality', 120)
+    elif kind == 'care':
+        if not isinstance(data.get('category'), str) or data['category'] not in CARE_CATEGORIES:
+            raise ValueError('Unknown care category')
+        short(data, 'text', 4096, required=True)
+        refs = data.get('source_refs', [])
+        if not isinstance(refs, list) or len(refs) > 32 or any(not isinstance(ref, str) or not 1 <= len(ref) <= 256 for ref in refs):
+            raise ValueError('Invalid care source references')
+
 
 def event(kind, source, session, sequence, request_id=None, **data):
     return dict(schema_version=3, message_type=kind, sender_id=source,
@@ -83,6 +128,19 @@ def validate_event(message, source, session, sequence):
             raise ValueError('Reading has a different patient or session')
         if reading.get('sender_id') != source or reading.get('session_id') != message['session_id'] or reading.get('sequence') != sequence:
             raise ValueError('Reading identity differs from submission')
+        if (reading.get('reading_id', message['request_id']) != message['request_id']
+                or reading.get('device_id', source) != source
+                or date(reading.get('captured_at', reading.get('timestamp'))) != date(reading.get('timestamp'))):
+            raise ValueError('Saved capture differs from its envelope')
+        capture = reading.get('module2')
+        if isinstance(capture, dict) and capture.get('kind') in ('note', 'input'):
+            details = capture.get('data')
+            if not isinstance(details, dict) or not isinstance(details.get('text'), str) or not details['text'].strip():
+                raise ValueError('Clinical note text required')
+        if isinstance(capture, dict) and capture.get('kind') in ('transcript', 'care'):
+            if capture.get('event_id') != message['request_id'] or capture.get('captured_at') != reading.get('timestamp'):
+                raise ValueError('Clinical capture identity differs from submission')
+            validate_clinical_capture(capture['kind'], capture.get('data'), capture['captured_at'])
         if date(reading.get('timestamp')) < date(message['started_at']):
             raise ValueError('Capture precedes patient selection')
     elif kind == 'patient_list_request':
@@ -188,7 +246,7 @@ class Store:
                     self.db.execute('BEGIN IMMEDIATE')
                     yield
 
-    def create_patient(self, name, age, sex, device):
+    def create_patient(self, name, age, sex, device, mobile_number=None):
         now = datetime.now(timezone.utc)
         # Registration date is shown in the operator's India timezone.
         from datetime import timedelta
@@ -202,7 +260,7 @@ class Store:
                 counter += 1
             code = f'{prefix}-{counter:05d}'
             item = profile(dict(patient_id=code, patient_code=code, patient_uuid=str(uuid.uuid4()),
-                                name=name.strip(), age=age, sex=sex, created_at=now.isoformat(), age_recorded_at=now.isoformat()))
+                                name=name.strip(), age=age, sex=sex, mobile_number=mobile_number, created_at=now.isoformat(), age_recorded_at=now.isoformat()))
             self.db.execute('INSERT OR REPLACE INTO counters VALUES (?,?)', (prefix, counter))
             self.db.execute('INSERT INTO patients VALUES (?,?)', (item['patient_id'], json.dumps(item)))
         return item
@@ -213,6 +271,10 @@ class Store:
             old = self.db.execute('SELECT data FROM patients WHERE id=?', (patient['patient_id'],)).fetchone()
             if old and any(json.loads(old[0])[k] != patient[k] for k in ('name', 'age', 'sex')):
                 raise ValueError('Patient ID already has different details')
+            if old and 'mobile_number' not in patient:
+                mobile = json.loads(old[0]).get('mobile_number')
+                if mobile is not None:
+                    patient['mobile_number'] = mobile
             code = patient.get('patient_code')
             if code and any(json.loads(row[0]).get('patient_code') == code and json.loads(row[0])['patient_id'] != patient['patient_id']
                             for row in self.db.execute('SELECT data FROM patients')):
