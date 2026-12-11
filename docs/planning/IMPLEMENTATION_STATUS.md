@@ -1,6 +1,6 @@
 # Implementation status against the master plan
 
-**Updated 11 December 2026.** Main plan
+**Updated 12 December 2026.** Main plan
 [AMAR — Automated Medical Assessment & Recording](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
@@ -11,7 +11,7 @@ acceptance work still open. Repository checks are recorded in the
 
 **AMAR identity, 11 December 2026 — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. Synchronization and a physical display check await the Pi. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](IMMORTALS_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
 
-**Public address, 11 December 2026.** The new production home and all four portal entry points returned HTTP 200. Firebase Authentication's authorized domains still need the new host for Google sign-in. The production bucket's preflight allowed the previous origin and omitted the new one. [AMAR Connect](https://amar-connect.vercel.app/) · [Hosting settings](../../Immortals-dashboard/docs/STAFF_ACCESS.md#hosted-pilot-and-cutover)
+**Public web origin, 12 December 2026 — Done and verified.** The production home links all four portals. The home and Public Health pages publish canonical and social URLs on the new host. Firebase Authentication authorizes the host, and a signed-out Chrome session followed AMAR Clinical's Google sign-in to Google Accounts. The production Storage bucket returned the new origin on GET and PUT preflights. [AMAR Connect](https://amar-connect.vercel.app/) · [Hosting settings](../../Immortals-dashboard/docs/STAFF_ACCESS.md#hosted-pilot-and-cutover) · [Verification record](../development/development.md)
 
 ## Workstreams
 
