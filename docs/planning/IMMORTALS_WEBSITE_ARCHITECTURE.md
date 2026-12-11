@@ -17,7 +17,7 @@ Platform tenant in the same Blaze project. Hosted staging exercised doctor
 approval, operator intake, export and grant revocation. The production owner
 account has the super-admin role. Verified historical visit mappings and grants
 are required before a doctor can open a real record.
-[Production home](https://immortals-dashboard.vercel.app) · [Release evidence](../development/development.md)
+[Production home](https://amar-connect.vercel.app/) · [Release evidence](../development/development.md)
 [Website guide](../../Immortals-dashboard/README.md) · [Patient history and PDF contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md) · [Firestore rules](../../Immortals-dashboard/firestore.rules) · [Storage rules](../../Immortals-dashboard/storage.rules)
 
 [Create a doctor profile and configure the staff pilot](../../Immortals-dashboard/docs/STAFF_ACCESS.md)

@@ -7,7 +7,7 @@
 
 **Primary deployment context:** Portable health camps in rural/remote areas with unreliable or no mains power and no internet at the point of care.
 
-> **Project identity, 11 December 2026.** AMAR is the project and device name. AMAR Connect is its web platform. Its portals are AMAR Clinical for doctors and clinicians, AMAR Public Health for government health departments, AMAR Centre for hospitals and screening centres, and AMAR Command for the central administrator. The supplied wordmark, ECG logo and favicon establish the charcoal, white and teal palette. Earlier releases and the original appendices record the former identity. Existing patient IDs, service identifiers and deployment locations continue to identify their original records and systems.
+> **Project identity, 11 December 2026.** AMAR is the project and device name. AMAR Connect is its web platform. Its portals are AMAR Clinical for doctors and clinicians, AMAR Public Health for government health departments, AMAR Centre for hospitals and screening centres, and AMAR Command for the central administrator. The supplied wordmark, ECG logo and favicon establish the charcoal, white and teal palette. Earlier releases and the original appendices record the former identity. Existing patient IDs and service identifiers continue to identify their original records and systems. [AMAR Connect production website](https://amar-connect.vercel.app/)
 
 > **Status note:** This document combines the project owner's description with the supplied `GOAL_REQUIREMENTS.md`, `PROJECT_UPGRADE_PLAN.md`, and Raspberry Pi 5 sensor wiring guide. It distinguishes implemented/reported baseline from proposed or not-yet-verified features. It is a project specification, not evidence that every sensor is medically validated or every end-to-end acceptance test has passed.
 
@@ -333,7 +333,7 @@ Stable submission IDs and idempotent handling are required so retries do not dup
 
 - Firebase project: `immortals-3`.
 - Database: Cloud Firestore Native, `asia-south1`.
-- Website: Next.js, deployed on Vercel at <https://immortals-dashboard.vercel.app>.
+- Website: AMAR Connect on Next.js, deployed on Vercel at <https://amar-connect.vercel.app/>.
 - Repository: <https://github.com/tirthankardgen-cell/Immortals-dashboard>, branch `main`.
 - Gateway Admin SDK credentials remain on the gateway Pi, outside source-control folders and sender folders.
 - Website Firebase web configuration is deployed through environment variables. Do not place private service-account JSON, private keys, or CLI OAuth tokens in source control.
