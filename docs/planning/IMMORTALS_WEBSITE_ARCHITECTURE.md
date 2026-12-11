@@ -1,8 +1,8 @@
-# Immortals website and dashboard architecture
+# AMAR Connect website and dashboard architecture
 
 **11 December 2026 · Implemented but not fully verified**
 
-Immortals has a public home page and a staff dashboard. Visitors can learn
+AMAR has a public home page and a staff dashboard. Visitors can learn
 about the device and the screening workflow. Invited staff sign in to manage the
 service, review patient records or operate a screening site. This plan follows
 the patient record requirements and consent policy in the master plan.
@@ -22,9 +22,18 @@ are required before a doctor can open a real record.
 
 [Create a doctor profile and configure the staff pilot](../../Immortals-dashboard/docs/STAFF_ACCESS.md)
 
+## AMAR Connect portals
+
+| Portal | Audience and entry |
+|---|---|
+| AMAR Clinical | Doctors and clinicians use the existing doctor sign-in and granted clinical views. |
+| AMAR Centre | Hospitals and screening centres use the operator sign-in for intake and assigned devices. |
+| AMAR Command | The central administrator uses the administrator sign-in with second-factor verification. |
+| AMAR Public Health | The public department entry links to project contact. Department accounts and reporting are planned. |
+
 ## Public website and signed-in home
 
-Use a conventional public header with **Home**, **How it works**, **About**, **Contact** and a prominent **Sign in** link. The home page introduces Immortals as a portable, offline-first health screening system. Show how a field team captures and saves a visit, how the gateway syncs it, and how authorized doctors review it. Describe verified capabilities and label planned features as such. The public footer carries the project contact and privacy notice.
+Use a conventional public header with **Home**, **How it works**, **About**, **Contact** and a prominent **Sign in** link. The home page introduces AMAR as a portable, offline-first health screening system. Show how a field team captures and saves a visit, how the gateway syncs it, and how authorized doctors review it. Describe verified capabilities and label planned features as such. The public footer carries the project contact and privacy notice.
 
 | Route | Audience and purpose |
 | --- | --- |
@@ -43,7 +52,7 @@ Use generic titles and sharing metadata on private routes. Index the public page
 | Role | What they do after signing in | Access boundary |
 | --- | --- | --- |
 | **Super admin** | Invite and disable staff, assign roles, register or retire devices, manage sites or camps, administer access grants based on verified authority, and review audit activity. | Administrative records and operational metadata. Any clinical access requires a separately approved clinical role and patient authorization. |
-| **Doctor** | Search by name or Immortals patient ID. Open patient details, review readings, visits, images and transcripts, and download the full report when granted export permission. | Read-only clinical access in the first release. Doctors can look up **any patient they are authorized to review**, including patients assigned to another doctor or no doctor. Cross-site review uses explicitly granted sites or an approved network-wide scope. |
+| **Doctor** | Search by name or AMAR patient ID. Open patient details, review readings, visits, images and transcripts, and download the full report when granted export permission. | Read-only clinical access in the first release. Doctors can look up **any patient they are authorized to review**, including patients assigned to another doctor or no doctor. Cross-site review uses explicitly granted sites or an approved network-wide scope. |
 | **Device operator** | Register or find a patient for intake, confirm identity, correct approved intake fields, attach authorized visit media, and check sync for assigned devices and visits. | Assigned sites and devices, with the minimum details required for intake. Clinical review, original-media retrieval and full-history export require separate clinical permissions. |
 
 The doctor directory retains continuous scrolling, search, filters and list/grid views. Keep **Patient profile**, **Latest readings**, **Visit history** and **Transcription**, including the existing links between them. A limited grant returns only permitted fields and encounters, including when the same patient has visited several sites. Calculate the latest reading and directory summaries from authorized captures. Offer the existing full-history PDF from every patient view when the grant includes the complete record and export.
@@ -54,7 +63,7 @@ The operator dashboard shows the last reported state of a visit or device. Label
 
 ```mermaid
 flowchart LR
-    Visitor["Public visitor"] --> Site["Public Immortals website"]
+    Visitor["Public visitor"] --> Site["Public AMAR website"]
     Staff["Invited staff"] --> Auth["Firebase Auth"]
     Staff --> Web["Next.js dashboard and server API"]
     Auth -->|Verified identity| Web

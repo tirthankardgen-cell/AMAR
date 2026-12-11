@@ -1,6 +1,6 @@
 > Current live-transport release - 11 November 2026: see [UPGRADE_NOTES.md](UPGRADE_NOTES.md) for the owner-requested version folders, source synchronization, baud settings and final verification. Both modules and apps use 115200 baud; live v2 batches replace full-wave snapshots. Historical 9600-baud/5-second/60-second figures below describe earlier stages, not the active release. The current protocol is [ZIGBEE_PROTOCOL.md](ZIGBEE_PROTOCOL.md).
 
-# Immortals Raspberry Pi Sensor Monitor
+# AMAR Raspberry Pi Sensor Monitor
 
 > Sender UI update — 11 November 2026: [UI_UPDATE_NOTES.md](UI_UPDATE_NOTES.md)
 > describes the deployed patient header, main vitals area, and compact right-side

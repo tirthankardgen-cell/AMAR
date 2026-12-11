@@ -4,5 +4,5 @@ The [hardware and software interfaces](HARDWARE_INTERFACES.md) describe Module 1
 
 ## Supplied system drawings
 
-- [Immortals v2 patient monitoring architecture](<Immortals v2 Patient Monitoring Architecture.png>)
+- [Patient monitoring architecture (supplied v2 drawing)](<Immortals v2 Patient Monitoring Architecture.png>)
 - [V2 architecture image](<V2 architecture.jpeg>)

@@ -761,7 +761,7 @@ def live(args):
                 failures.append(f'Could not save final speech: {exc}')
             stopped.set()
 
-    terminal.line('IMMORTALS | Offline speech test | IndicConformer')
+    terminal.line('AMAR | Offline speech test | IndicConformer')
     terminal.line(f'Language: {LANGUAGES.get(args.language, args.language)} | Speakers: {args.speakers or "automatic"}')
     terminal.line({'both': 'Output: Hindi + Hinglish | Bengali + Binglish (same speech)',
                    'roman': 'Output: Hindi -> Hinglish | Bengali -> Binglish',
@@ -902,7 +902,7 @@ def parser():
 def menu(p):
     device = None
     while True:
-        print('\nIMMORTALS - PHASE 3 OFFLINE SPEECH TEST\n'
+        print('\nAMAR - PHASE 3 OFFLINE SPEECH TEST\n'
               '  1  Check microphone level (5 seconds)\n'
               '  2  Listen continuously until Ctrl+C\n'
               '  3  Analyze an existing WAV\n'

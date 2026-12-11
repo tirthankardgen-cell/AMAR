@@ -1,4 +1,4 @@
-# Module 3 — ESP32 weight and height station
+# AMAR Module 3 — ESP32 weight and height station
 
 The current four-cell circuit is wired to HX711 channel B at gain 32. Weight
 testing is paused while the platform mount is being made. [Wiring and power](../docs/hardware/MODULE3_SCALE_WIRING.md)

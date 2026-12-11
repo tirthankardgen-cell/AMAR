@@ -1,5 +1,5 @@
 [Unit]
-Description=Immortals direct wireless network for the tab
+Description=AMAR direct wireless network for the tab
 After=NetworkManager.service
 Wants=NetworkManager.service
 

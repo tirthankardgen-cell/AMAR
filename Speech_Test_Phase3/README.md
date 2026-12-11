@@ -1,4 +1,4 @@
-# Immortals Phase 3 — offline Hindi/Bengali speech test
+# AMAR Phase 3 — offline Hindi/Bengali speech test
 
 Updated 12 November 2026. This standalone sender-Pi terminal program listens to
 the external USB microphone, transcribes locally, and distinguishes speakers with
@@ -14,7 +14,7 @@ the tester no longer runs Whisper. The wider patient-to-cloud speech roadmap in
 
 ## Start on the Pi
 
-Open **Immortals Offline Speech Test** on the Pi desktop, or run:
+Open **AMAR Offline Speech Test** on the Pi desktop, or run:
 
 ```sh
 cd /home/pi/Desktop/Immortals_Speech_Test_Phase3

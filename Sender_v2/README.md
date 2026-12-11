@@ -1,4 +1,4 @@
-# Immortals Sender v2 — remote health checkups
+# AMAR Sender v2 — remote health checkups
 
 **10 December 2026.** The Pi 5 now boots the [headless Module 1 service](MODULE1.md).
 It reuses the sender's sensor processing, patient store and Zigbee protocol.
@@ -7,7 +7,7 @@ The desktop release described below is preserved for rollback.
 Updated 12 November 2026. This is the new sender release. The original `Sender`
 folder and the deployed `/home/pi/Desktop/Immortals_Monitor` remain preserved.
 
-Immortals is intended for health checkups in remote places. The touch-only sender
+AMAR is intended for health checkups in remote places. The touch-only sender
 collects readings near the patient without an internet connection. Zigbee carries
 patient records to a separate gateway. Only the gateway has Firebase access.
 
@@ -57,7 +57,7 @@ is an uncalibrated estimate; qualified and provisional ECG rates remain separate
 
 Example: **IMM-20261112-408DF0F0-00001**
 
-- `IMM`: Immortals project prefix.
+- `IMM`: persistent patient ID prefix used across AMAR devices and saved records.
 - `20261112`: registration date in India time (`Asia/Kolkata`).
 - `408DF0F0`: last eight hexadecimal digits of the configured sender radio address.
 - `00001`: daily device counter, saved in SQLite and continued after restart.

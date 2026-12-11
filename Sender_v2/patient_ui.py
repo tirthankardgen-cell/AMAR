@@ -59,13 +59,13 @@ def dashboard_class(Base):
             width = font.measure('0')*requested_width+28 if requested_width else font.measure(text)+32
             height = font.metrics('linespace')*(requested_height or 1)+22
             requested_pixels = max(44,width),max(44,height)
-            button = self.tk.Button(parent,text=text,command=command,bg=parent.cget('bg'),fg='#071c16' if primary else self.TEXT,
-                                    activebackground=parent.cget('bg'),activeforeground='#071c16' if primary else self.TEXT,
+            button = self.tk.Button(parent,text=text,command=command,bg=parent.cget('bg'),fg='#102925' if primary else self.TEXT,
+                                    activebackground=parent.cget('bg'),activeforeground='#102925' if primary else self.TEXT,
                                     bd=0,highlightthickness=0,font=font,padx=0,pady=0,compound='center',takefocus=False,**kwargs)
             button._rounded_key = None
             button._rounded_primary = primary
             def paint(width,height):
-                color = self.GREEN if button._rounded_primary else '#263b56'
+                color = self.GREEN if button._rounded_primary else '#344448'
                 key = width,height,color
                 if key == button._rounded_key:return
                 button._rounded_key = key
@@ -90,7 +90,7 @@ def dashboard_class(Base):
                 # otherwise Configure -> image resize would grow without bound.
                 button.configure(image=image,width=requested_pixels[0],height=requested_pixels[1])
             button.set_selected = lambda selected: (setattr(button,'_rounded_primary',selected),
-                                                    button.configure(fg='#071c16' if selected else self.TEXT),
+                                                    button.configure(fg='#102925' if selected else self.TEXT),
                                                     paint(button.winfo_width(),button.winfo_height()))
             paint(max(44,width),max(44,height))
             button.bind('<Configure>',lambda e:paint(e.width,e.height))
@@ -124,7 +124,7 @@ def dashboard_class(Base):
         def home(self):
             self.monitor.zigbee.end_session()
             self.screen = 'home'
-            body = self.new_screen('IMMORTALS  |  Remote Checkups')
+            body = self.new_screen('AMAR  |  Remote Checkups')
             self.label(body,'Ready for the next checkup',24).pack(pady=(10,5))
             self.label(body,'Choose a patient or register a new patient to begin.',13,self.MUTED).pack(pady=3)
             buttons = self.tk.Frame(body,bg=self.BG)
@@ -151,8 +151,8 @@ def dashboard_class(Base):
             self.label(body,'The sender works offline. Saved checkups travel to the gateway over Zigbee.',11,self.MUTED).pack(pady=6)
 
         def entry(self, parent, variable, numeric=False):
-            widget = self.tk.Entry(parent,textvariable=variable,font=('DejaVu Sans',18),bg='#1c2c43',fg=self.TEXT,
-                                   insertbackground=self.GREEN,relief='flat',selectbackground='#314968')
+            widget = self.tk.Entry(parent,textvariable=variable,font=('DejaVu Sans',18),bg='#293538',fg=self.TEXT,
+                                   insertbackground=self.GREEN,relief='flat',selectbackground='#405456')
             widget.bind('<FocusIn>',lambda e:self.target_entry(widget,numeric))
             widget.bind('<Button-1>',lambda e:self.target_entry(widget,numeric))
             return widget

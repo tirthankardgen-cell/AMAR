@@ -1,4 +1,4 @@
-# Immortals documentation
+# AMAR documentation
 
 ## Build a module
 

@@ -1,20 +1,20 @@
-# IMMORTALS — Device App UI/UX and Workflow Specification
+# AMAR — Device App UI/UX and Workflow Specification
 
 **Document type:** Product and implementation specification\
 **Version:** 1.0\
 **Prepared:** 10 December 2026\
 **Status:** Proposed UI/UX baseline for implementation and review\
-**Target interface:** Detachable touchscreen control unit running a full-screen Immortals application
+**Target interface:** Detachable touchscreen control unit running a full-screen AMAR application
 
-**Owner update, 10 December 2026.** Build and deploy the Module 2 UI on the available Zero 2 W. The display and separate USB touch lead will be connected later. Use the Immortals web dashboard theme, minimal screen layouts and professional line icons. Support English and all 22 Eighth Schedule languages in the operator interface. Save each screen as an independent full-size PNG in the project for review. These choices supersede the original olive theme and three-language interface baseline below. [Implemented app](../../Module2_Tab/README.md) · [Screen gallery](../../artifacts/screenshots/module2/2026-12-10/README.md)
+**Owner update, 10 December 2026.** Build and deploy the Module 2 UI on the available Zero 2 W. The display and separate USB touch lead will be connected later. Use the AMAR web dashboard theme, minimal screen layouts and professional line icons. Support English and all 22 Eighth Schedule languages in the operator interface. Save each screen as an independent full-size PNG in the project for review. These choices supersede the original olive theme and three-language interface baseline below. [Implemented app](../../Module2_Tab/README.md) · [Screen gallery](../../artifacts/screenshots/module2/2026-12-10/README.md)
 
 ---
 
 ## 1. Purpose
 
-This document defines the user experience and screen workflow for the Immortals portable health-screening device. It is intended to be handed to the development/design agent as the primary UI implementation brief.
+This document defines the user experience and screen workflow for the AMAR portable health-screening device. It is intended to be handed to the development/design agent as the primary UI implementation brief.
 
-The app should feel like a small, purpose-built tablet operating system rather than a conventional desktop Linux application. The operator should see only the Immortals interface after boot—not the Linux desktop, terminal, taskbar, or system windows. All primary interaction is touch-first and includes an on-screen keyboard.
+The app should feel like a small, purpose-built tablet operating system rather than a conventional desktop Linux application. The operator should see only the AMAR interface after boot—not the Linux desktop, terminal, taskbar, or system windows. All primary interaction is touch-first and includes an on-screen keyboard.
 
 The interface must be usable by a health-camp worker who may not have advanced medical or technical knowledge. Each measurement should explain what to connect, where to place it, what a good signal looks like, when the reading is ready, and what to do next.
 
@@ -45,7 +45,7 @@ The app must continue to support patient selection from the local cache, local c
 
 ### 2.2 Kiosk application behavior
 
-- Launch the Immortals app automatically when the control unit starts.
+- Launch the AMAR app automatically when the control unit starts.
 - Open in full-screen/kiosk mode and hide the normal Linux desktop.
 - Keep a protected maintenance/exit route for authorized technical staff; do not expose a normal desktop-exit button to operators.
 - Prevent accidental app closure during patient recording.
@@ -83,7 +83,7 @@ When an encounter is active, provide a persistent, clearly visible **Return to E
 
 Use a compact top bar that can appear on the home screen, patient screens, and encounter screens. It should show:
 
-- Immortals logo/name and current app state.
+- AMAR logo/name and current app state.
 - Current time and date (device-local time, with capture timestamps stored in a consistent machine-readable format).
 - Control-unit battery and main suitcase battery, shown separately when each is measurable.
 - Pi 5 connection state.
@@ -106,7 +106,7 @@ Use short labels and distinct symbols. Do not show a green “connected” state
 
 ```mermaid
 flowchart TD
-    A[Device powers on] --> B[Immortals kiosk app opens]
+    A[Device powers on] --> B[AMAR kiosk app opens]
     B --> C[Home screen]
     C --> D[Start Screening]
     D --> E{Patient exists?}
@@ -146,20 +146,20 @@ The operator can skip measurements that are not required or not available. The a
 **Purpose:** Show that the device is starting and identify any blocking problems before the operator begins.
 
 Show:
-- Immortals logo and short startup message.
+- AMAR logo and short startup message.
 - “Connecting to main unit…” with a progress/state indicator.
 - Control-unit battery and main-unit connection state when available.
 - A concise warning if a required service is unavailable.
 
 Do not hold the operator indefinitely on a spinner. After a bounded connection attempt, offer a clear state such as **Main unit unavailable — retry** and explain which functions cannot be used. The app must not pretend that sensor acquisition is working when the Pi 5 is disconnected.
 
-## 6.2 Screen 1 — Home / Immortals OS
+## 6.2 Screen 1 — Home / AMAR OS
 
 **Visual direction:** polished tablet home screen, not a desktop dashboard. Keep the interface calm, uncluttered, and premium.
 
 Suggested layout:
 
-- Top: Immortals identity, date/time, connection summary, battery indicators.
+- Top: AMAR identity, date/time, connection summary, battery indicators.
 - Main area: three large tiles — **Start Screening**, **Patient Records**, **Device & Settings**.
 - Lower strip: pending records count, last successful gateway acceptance, and a **Sync Saved Data** action when pending records exist.
 - If an encounter is unfinished: show a prominent **Resume Encounter** card with patient name/ID and last activity time.
@@ -210,7 +210,7 @@ Keep the initial form short. Do not add unnecessary sensitive questions to the r
 
 ### Patient ID and save behavior
 
-- Generate and persist the stable patient ID according to the current Immortals ID contract: `IMM-YYYYMMDD-DEVICE8-COUNTER`.
+- Generate and persist the stable patient ID according to the current AMAR ID contract: `IMM-YYYYMMDD-DEVICE8-COUNTER`.
 - The Pi 5 is the authority for patient/session records in the updated detachable-control-unit architecture. The Pi Zero must request/receive the ID from the Pi 5 rather than independently inventing a conflicting final ID.
 - If the Pi 5 is temporarily unavailable, save an explicitly marked local registration draft with a temporary internal draft identity and reconcile it before creating the final patient record. Do not present a temporary ID as a confirmed permanent patient ID.
 - Show a success confirmation with patient name and ID.
@@ -544,7 +544,7 @@ Operator login is a planned later feature. Do not make it a hard dependency for 
 2. Operator enters account details and creates a device unlock PIN/password.
 3. At startup or after lock, show **Operator Unlock**.
 4. Operator enters PIN/password.
-5. The app opens the Immortals home screen and records the authenticated operator identity for new encounters.
+5. The app opens the AMAR home screen and records the authenticated operator identity for new encounters.
 6. An administrator can manage operator accounts and access where that capability is implemented.
 
 ### Operator record/audit requirements
@@ -572,33 +572,21 @@ For the first release, the operator fields may be nullable or populated with an 
 
 ### 8.1 Brand direction
 
-Use a **deep olive green** theme—not the generic bright medical green/blue combination. The visual language should feel dependable, field-ready, calm, and premium. Use warm neutral surfaces and restrained olive accents.
+The 11 December 2026 identity uses the supplied AMAR artwork across the kiosk and AMAR Connect. Use the compact medical icon in the device header and the ECG logo with the full name on startup. Keep warnings, errors and waveform quality distinct in both themes.
 
-Suggested starting tokens (the design agent may refine them while preserving the deep-olive identity):
-
-| Token | Suggested value | Use |
+| Color | Value | Use |
 |---|---|---|
-| Deep olive | `#39432D` | Primary brand surface, primary buttons, active navigation. |
-| Dark olive | `#252D20` | Dark-theme background and high-emphasis surfaces. |
-| Olive accent | `#68784B` | Selected states, progress, secondary emphasis. |
-| Soft sage | `#A7B18F` | Muted highlights and charts where contrast permits. |
-| Warm off-white | `#F4F2E9` | Light-theme background. |
-| Light surface | `#FFFFFF` | Light cards and dialogs. |
-| Dark surface | `#30372B` | Dark-theme cards. |
-| Primary text, light | `#20241D` | Main text in light theme. |
-| Primary text, dark | `#F3F2EA` | Main text in dark theme. |
-| Secondary text | `#777D70` | Supporting labels; verify contrast in each theme. |
-| Warning | `#C58A35` | Caution, low battery, uncertain status. |
-| Error | `#B94A43` | Failed, disconnected, or invalid states. |
-| Success | `#557A4B` | Confirmed local save or validated workflow state. |
-| Divider | `#D8D8CC` | Light-theme dividers; use a dark equivalent in dark mode. |
-
-These are design starting points, not a requirement to use every color everywhere. Avoid large saturated green blocks on every screen.
+| Charcoal | `#1E2225` | Header and light-theme text |
+| Logo teal | `#05B4A9` | Accent on charcoal |
+| Deep teal | `#006D67` | Primary controls with white labels, links and diagrams on light surfaces |
+| Pale teal | `#E1F5F2` | Selected surfaces and status strips |
+| White | `#FFFFFF` | Light cards and dialogs |
+| Muted charcoal | `#526468` | Supporting text on light surfaces |
 
 ### 8.2 Light and dark themes
 
-- **Light theme:** warm off-white background, white/light cards, deep-olive primary controls, dark readable text.
-- **Dark theme:** dark olive/charcoal background, slightly lighter olive surfaces, warm-white text, restrained olive accent.
+- **Light theme:** cool off-white canvas, white cards, deep teal primary controls and charcoal text.
+- **Dark theme:** charcoal canvas (`#181C1E`), raised surfaces (`#252D30`), pale text and brighter teal diagram strokes.
 - Keep status semantics and component hierarchy consistent across both themes.
 - Persist the user's selected theme across restarts.
 - Check all text, icons, disabled states, charts, and warning labels for contrast in both themes.
@@ -704,7 +692,7 @@ Build the app in coherent stages so a usable patient workflow exists before ever
 ### Stage 1 — App shell and patient workflow
 
 - Kiosk launch and home screen.
-- Light/dark themes and deep-olive visual system.
+- Light/dark themes and AMAR charcoal and teal visual system.
 - Touch navigation and virtual keyboard.
 - Add/select patient, optional patient photo, patient confirmation.
 - Monitoring-session creation and persistent patient context.
@@ -753,7 +741,7 @@ Build the app in coherent stages so a usable patient workflow exists before ever
 
 ### App shell and navigation
 
-- [ ] Device boots directly into the Immortals full-screen app.
+- [ ] Device boots directly into the AMAR full-screen app.
 - [ ] Linux desktop and terminal are not exposed during normal use.
 - [ ] Home screen has the three primary actions and a visible saved/sync status.
 - [ ] Active encounter can be resumed after navigating away or restarting.
@@ -812,7 +800,7 @@ Build the app in coherent stages so a usable patient workflow exists before ever
 
 ## 14. Instructions to the implementation/design agent
 
-1. Read the current Immortals master project document and implementation-status index before changing code. This UI specification supplements them; it does not replace the sender/gateway architecture or existing release boundaries.
+1. Read the current AMAR master project document and implementation-status index before changing code. This UI specification supplements them; it does not replace the sender/gateway architecture or existing release boundaries.
 2. Inspect the actual current app, screen size, input hardware, and running Pi services before choosing the UI framework or replacing an existing implementation.
 3. Build the app as a kiosk-style client for the detachable control unit. Keep main sensor acquisition, patient/session authority, persistent sender records, Zigbee, and offline AI responsibilities on the Pi 5 as defined by the current architecture.
 4. Use clear service/API boundaries between the Pi Zero UI and Pi 5. Define reconnect behavior, request IDs, patient/session binding, and acknowledgements. Do not rely on an unverified network connection remaining available.
@@ -827,7 +815,7 @@ Build the app in coherent stages so a usable patient workflow exists before ever
 
 ## 15. Project references and alignment notes
 
-This specification is aligned with the current Immortals project documentation and the owner's UI description:
+This specification is aligned with the current AMAR project documentation and the owner's UI description:
 
 - `IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md` — primary system plan, updated physical architecture, patient/session workflow, sender/gateway path, measurement constraints, speech/document/AI pipeline, and safety/privacy requirements.
 - `IMPLEMENTATION_STATUS.md` — current workstream implementation status and outstanding validation.
@@ -837,7 +825,7 @@ This specification is aligned with the current Immortals project documentation a
 
 ### Alignment decisions made in this UI specification
 
-- The user's requested “tablet OS” home screen is implemented as a kiosk-style Immortals shell with three main actions.
+- The user's requested “tablet OS” home screen is implemented as a kiosk-style AMAR shell with three main actions.
 - The patient photo is optional and distinct from report/injury image attachments.
 - The microphone is optional, starts only after an explicit operator action and required notice/consent, and has a persistent recording indicator.
 - Each measurement is a guided module; a final encounter review creates the fixed patient-linked record.

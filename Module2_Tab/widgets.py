@@ -53,16 +53,16 @@ def clear(container):
 
 def palette(dark, large):
     bg, card, ink, muted, line, fill = (
-        ("#101f20", "#1b3433", "#eff8f3", "#bfd3cb", "#3b5653", "#2b4844")
+        ("#181c1e", "#252d30", "#f4faf9", "#bfcece", "#49585a", "#334447")
         if dark
-        else ("#f4f6f3", "#ffffff", "#172f2d", "#526863", "#d9e2de", "#e4eee7")
+        else ("#f4f8f8", "#ffffff", "#1e2225", "#526468", "#d5e1e0", "#e1f5f2")
     )
     return f"""
     * {{font-family:'Manrope','Manrope ExtraLight','Noto Sans','Noto Sans Bengali','Noto Sans Devanagari',Sans; font-size:{19 if large else 16}px;}}
     window, .page {{background:{bg}; color:{ink};}} label {{color:{ink};}}
-    .app-header {{background:#132b2c; padding:6px 18px;}} .app-header label {{color:#eff8f3;}}
-    .brand-mark {{background:#cae9ce;border-radius:10px;min-width:38px;min-height:38px;margin:4px 0;}}
-    .app-header button {{background:#e4eee7;border-color:#cae9ce;}}
+    .app-header {{background:#1e2225; padding:6px 18px;}} .app-header label {{color:#f4faf9;}}
+    .app-header button {{background:#e1f5f2;border-color:#b6e9e4;}}
+    .splash-logo {{background:#ffffff;border-radius:12px;padding:8px 16px;margin-bottom:8px;}}
     .brand {{font-family:'Manrope','Manrope ExtraLight',Sans;font-size:19px;font-weight:bold;letter-spacing:1px;}}
     .strip {{background:{fill};padding:3px 18px;font-size:13px;color:{muted};}}
     .status {{font-weight:bold;}}
@@ -74,14 +74,15 @@ def palette(dark, large):
       color:{ink};background-color:{card};border:1px solid {line};border-radius:7px;
       min-height:46px;min-width:46px;padding:0px 12px;}}
     button label {{color:{ink};font-weight:600;}} button:active,button:checked {{background:{fill};}}
-    button:focus,entry:focus {{border-color:#4a9c96;box-shadow:inset 0 0 0 2px #4a9c96;}}
+    button:focus,entry:focus {{border-color:#00857e;box-shadow:inset 0 0 0 2px #00857e;}}
     button:disabled {{background:{fill};color:{muted};}} button:disabled label {{color:{muted};}}
-    button.primary {{background:#116b59;border-color:#116b59;}} button.primary label {{color:#ffffff;}}
-    button.primary:active {{background:#0c5647;}}
+    button.primary {{background:#006d67;border-color:#006d67;}} button.primary label {{color:#ffffff;}}
+    button.primary:active {{background:#005650;}}
     button.primary:disabled {{background:{fill};border-color:{line};}}
     button.primary:disabled label {{color:{muted};}}
     button.destructive label {{color:{'#ffafa8' if dark else '#9c3933'};}}
-    .icon-badge {{background:#cae9ce;border-radius:12px;}} .tile {{padding:20px;border-radius:16px;}} .tile label {{font-weight:normal;}} .tile .subtitle {{font-family:'Manrope','Manrope ExtraLight',Sans;font-size:21px;font-weight:bold;}}
+    .icon-badge {{background:#c3efea;border-radius:12px;}} .tile {{padding:20px;border-radius:16px;}} .tile label {{font-weight:normal;}} .tile .subtitle {{font-family:'Manrope','Manrope ExtraLight',Sans;font-size:21px;font-weight:bold;}}
+    .instrument {{color:{'#68ddd2' if dark else '#006d67'};}}
     button.primary image {{color:#ffffff;}}
     .panel {{background:{card};border:1px solid {line};border-radius:16px;padding:12px;}}
     .footer {{padding:6px 16px;background:{bg};border-top:1px solid {line};}}
@@ -97,9 +98,9 @@ def palette(dark, large):
     scrollbar.vertical, scrollbar.vertical trough {{min-width:0;padding:0;margin:0;}}
     scrolledwindow undershoot, scrolledwindow overshoot {{background:none;}}
     scrollbar.vertical slider {{min-width:4px;min-height:32px;margin:2px 3px;
-      border:0;border-radius:8px;box-shadow:none;background:{'#819e96' if dark else '#81968e'};}}
+      border:0;border-radius:8px;box-shadow:none;background:{'#819c9c' if dark else '#809393'};}}
     scrollbar.vertical:hover slider, scrollbar.vertical.dragging slider {{
-      min-width:6px;margin:2px;background:{'#b3cfc3' if dark else '#526e62'};}}
+      min-width:6px;margin:2px;background:{'#b3cdca' if dark else '#526d6d'};}}
     """.encode()
 
 
@@ -139,7 +140,7 @@ class Keyboard:
             if caption in ("⇧", "⌫"):
                 w.set_label("")
                 w.set_image(
-                    icon_image("shift" if caption == "⇧" else "delete", 20, "#59877a")
+                    icon_image("shift" if caption == "⇧" else "delete", 20)
                 )
                 w.set_always_show_image(True)
                 w.get_accessible().set_name(caption)
@@ -240,7 +241,7 @@ def icon_pixels(name, size, color):
     return loader.get_pixbuf()
 
 
-def icon_image(name, size=22, color="#116b59"):
+def icon_image(name, size=22, color="#00857e"):
     return Gtk.Image.new_from_pixbuf(icon_pixels(name, size, color))
 
 
@@ -249,7 +250,7 @@ def tile_icon(kind, primary=False):
     badge.set_size_request(60, 60)
     badge.set_halign(Gtk.Align.START)
     badge.pack_start(
-        icon_image(("screening", "records", "settings")[kind], 32, "#173d32"),
+        icon_image(("screening", "records", "settings")[kind], 32, "#005650"),
         True,
         True,
         0,
@@ -258,7 +259,7 @@ def tile_icon(kind, primary=False):
 
 
 def diagram(key):
-    area = Gtk.DrawingArea()
+    area = css_class(Gtk.DrawingArea(), "instrument")
     area.set_size_request(190, 115)
 
     def draw(widget, cr):
@@ -266,7 +267,7 @@ def diagram(key):
         scale = min(w / 200, h / 120)
         cr.translate((w - 200 * scale) / 2, (h - 120 * scale) / 2)
         cr.scale(scale, scale)
-        cr.set_source_rgb(0.067, 0.42, 0.35)
+        Gdk.cairo_set_source_rgba(cr, widget.get_style_context().get_color(widget.get_state_flags()))
         cr.set_line_width(3)
 
         def line(*points):

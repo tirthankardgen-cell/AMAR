@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Immortals live sensor dashboard for Raspberry Pi 5.
+"""AMAR live sensor dashboard for Raspberry Pi 5.
 
 Run: python main.py
 One self-contained application with an independently controlled Zigbee sender.
@@ -940,11 +940,11 @@ class SensorMonitor:
 
 class Dashboard:
     """Canvas UI designed for the connected 1024 x 600 HDMI display."""
-    BG = '#0b1321'
-    PANEL = '#142136'
-    TEXT = '#edf5ff'
-    MUTED = '#9aadc8'
-    GREEN = '#54e3b0'
+    BG = '#181c1e'
+    PANEL = '#252d30'
+    TEXT = '#f4faf9'
+    MUTED = '#bfcece'
+    GREEN = '#68ddd2'
     BLUE = '#61baff'
     GOLD = '#ffcb78'
     # Display placeholders until the patient registration flow is implemented.
@@ -955,7 +955,7 @@ class Dashboard:
         import tkinter as tk
         self.tk, self.monitor = tk, monitor
         self.root = tk.Tk()
-        self.root.title('Immortals | Patient Monitor')
+        self.root.title('AMAR | Patient Monitor')
         self.root.geometry('960x520+32+30')
         self.root.minsize(800, 480)
         self.root.configure(bg=self.BG)
@@ -1011,8 +1011,8 @@ class Dashboard:
         if key == self._zigbee_style:
             return
         self._zigbee_style = key
-        color = '#e6ac52' if error else ('#28bd8b' if enabled else '#314968')
-        foreground = '#071c16' if enabled else self.TEXT
+        color = '#e6ac52' if error else ('#05b4a9' if enabled else '#405456')
+        foreground = '#102925' if enabled else self.TEXT
         self.zigbee_image = self.tk.PhotoImage(width=w,height=h)
         radius = h/2
         for row in range(h):
@@ -1040,7 +1040,7 @@ class Dashboard:
 
     def gauge(self, x, y, value, low, high, color, diameter=76):
         coords = (x*self.sx, y*self.sy, (x+diameter)*self.sx, (y+diameter)*self.sy)
-        self.canvas.create_arc(*coords, start=225, extent=-270, style='arc', outline='#293c55', width=6)
+        self.canvas.create_arc(*coords, start=225, extent=-270, style='arc', outline='#3a494b', width=6)
         if value is not None:
             fraction = min(1, max(0, (value-low)/(high-low)))
             self.canvas.create_arc(*coords, start=225, extent=-270*fraction,
@@ -1060,10 +1060,10 @@ class Dashboard:
         left, top, width, height = x+14, 364, 382, 140
         for i in range(7):
             gx = left+i*width/6
-            self.line([gx, top, gx, top+height], '#21324a')
+            self.line([gx, top, gx, top+height], '#313c3f')
         for i in range(5):
             gy = top+i*height/4
-            self.line([left, gy, left+width, gy], '#21324a')
+            self.line([left, gy, left+width, gy], '#313c3f')
         now = time.monotonic()
         points = [(t, v) for t, v in points if now-8 <= t <= now]
         if len(points) >= 4 and now-points[-1][0] < 1:
@@ -1112,16 +1112,16 @@ class Dashboard:
             ecg_bpm = e['candidate_bpm']
         heart_status = states['pulse']['status']
         spo2 = p.get('spo2_percent')
-        self.text(20, 15, 'IMMORTALS', 20, self.TEXT, 'bold')
+        self.text(20, 15, 'AMAR', 20, self.TEXT, 'bold')
         self.text(205, 23, 'LIVE PATIENT MONITOR', 10, self.MUTED)
         self.text(680, 24, datetime.now().strftime('%d %b  %H:%M:%S'), 9, self.MUTED)
-        self.rect(820, 8, 88, 44, '#263b56')
+        self.rect(820, 8, 88, 44, '#344448')
         self.text(864, 30, 'Full screen', 9, anchor='center')
 
         patient = self.monitor.zigbee.active['patient']
         self.rect(20, 58, 984, 66)
         self.text(36, 66, 'Patient Information', 11, self.TEXT, 'bold')
-        self.rect(854, 65, 134, 22, '#244b40', radius=11)
+        self.rect(854, 65, 134, 22, '#18504c', radius=11)
         self.text(921, 76, 'PATIENT SELECTED', 8, self.GREEN, 'bold', anchor='center')
         self.text(36, 101, 'Name', 9, self.MUTED)
         self.text(88, 94, patient['name'], 14, self.TEXT, 'bold', width=265)
@@ -1240,7 +1240,7 @@ def main():
     try:
         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        print('Immortals Monitor is already running on the display.')
+        print('AMAR Monitor is already running on the display.')
         return
     monitor = SensorMonitor()
     monitor.zigbee.set_enabled(args.zigbee_on)

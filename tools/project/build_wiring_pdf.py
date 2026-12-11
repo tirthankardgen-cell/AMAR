@@ -21,7 +21,7 @@ from reportlab.platypus import Image, KeepTogether, PageBreak, Paragraph, Prefor
 ROOT = Path(__file__).resolve().parents[2]
 HARDWARE = ROOT / "docs/hardware"
 GUIDES = ("MODULE1_MAIN_WIRING.md", "MODULE2_TAB_WIRING.md", "MODULE3_SCALE_WIRING.md")
-INK = "#183743"
+INK = "#1E2225"
 PARSER = MarkdownIt("commonmark", {"html": False, "xhtmlOut": True}).enable("table")
 
 
@@ -49,7 +49,7 @@ def inline(element: ET.Element, source: Path) -> str:
                 address = "https://github.com/tirthankardgen-cell/Immortals/blob/main/" + quote(path.as_posix())
                 if url.fragment:
                     address += "#" + url.fragment
-            content = f'<link href={quoteattr(address)} color="#17576A"><u>{content}</u></link>'
+            content = f'<link href={quoteattr(address)} color="#006D67"><u>{content}</u></link>'
         elif child.tag == "code":
             content = f'<font name="Courier">{content}</font>'
         elif child.tag in {"strong", "em"}:
@@ -85,9 +85,9 @@ def build(output: Path, module: int | None = None) -> None:
     buffer = BytesIO()
     document = WiringDocument(buffer, pagesize=A4, leftMargin=42, rightMargin=42,
                                  topMargin=47, bottomMargin=43, invariant=1,
-                                 title=("Immortals module wiring guide" if module is None
-                                        else f"Immortals Module {module} wiring guide"),
-                                 author="Immortals")
+                                 title=("AMAR module wiring guide" if module is None
+                                        else f"AMAR Module {module} wiring guide"),
+                                 author="AMAR — Automated Medical Assessment & Recording")
     story = []
     for name in guides:
         if story:
@@ -120,7 +120,7 @@ def build(output: Path, module: int | None = None) -> None:
                               repeatRows=1, hAlign="LEFT")
                 table.setStyle(TableStyle([
                     ("BACKGROUND", (0, 0), (-1, 0), INK),
-                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, "#EDF3F4"]),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, "#EDF7F6"]),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
                     ("TOPPADDING", (0, 0), (-1, -1), 4),
                     ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
@@ -134,8 +134,8 @@ def build(output: Path, module: int | None = None) -> None:
         width, height = A4
         canvas.setFillColor(INK)
         canvas.setFont("VeraBold", 8)
-        canvas.drawString(doc.leftMargin + 6, height - 29, "Immortals  /  Hardware build guide")
-        canvas.setStrokeColor(colors.HexColor("#C4D3D5"))
+        canvas.drawString(doc.leftMargin + 6, height - 29, "AMAR  /  Hardware build guide")
+        canvas.setStrokeColor(colors.HexColor("#8BCBC6"))
         canvas.line(doc.leftMargin + 6, 32, width - doc.rightMargin - 6, 32)
         canvas.setFont("Vera", 8)
         canvas.drawRightString(width - doc.rightMargin - 6, 20, f"Page {doc.page}")

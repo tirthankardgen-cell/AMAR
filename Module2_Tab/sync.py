@@ -30,7 +30,7 @@ def sources():
         if (
             file.suffix in (".py", ".md", ".sh", ".xml", ".desktop")
             or rel.parts[0] in {"fonts", "icons", "locales"}
-            and file.suffix in (".ttf", ".txt", ".svg", ".json")
+            and file.suffix in (".ttf", ".txt", ".svg", ".png", ".json")
             or rel.as_posix() == "kiosk/autostart"
         ):
             files[rel.as_posix()] = file.read_bytes()

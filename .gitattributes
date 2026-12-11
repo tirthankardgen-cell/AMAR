@@ -6,4 +6,5 @@
 *.doc binary
 Module2_Tab/** text eol=lf
 Module2_Tab/fonts/*.ttf binary
+Module2_Tab/icons/*.png binary
 artifacts/screenshots/module2/**/*.png binary

@@ -1,5 +1,5 @@
 [Unit]
-Description=Immortals headless Module 1
+Description=AMAR headless Module 1
 After=bluetooth.service immortals-module1-ap.service user-runtime-dir@1000.service
 Wants=bluetooth.service immortals-module1-ap.service user-runtime-dir@1000.service
 

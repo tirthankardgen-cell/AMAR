@@ -1,4 +1,4 @@
-# Inventory and purchasing
+# AMAR inventory and purchasing
 
 | Record | Purpose |
 |---|---|

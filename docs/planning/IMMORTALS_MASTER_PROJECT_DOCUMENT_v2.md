@@ -1,10 +1,13 @@
-# IMMORTALS — Offline Multilingual AI Health Screening & Patient Monitoring System
+# AMAR — Automated Medical Assessment & Recording
 
 **Master project document**  
 **Document date:** 12 November 2026  
 **Purpose:** Consolidated project brief, system architecture, hardware baseline, software/data flow, current deployment status, upgrade roadmap, and source requirements.  
-**Project name:** Immortals  
+**Project name:** AMAR — Automated Medical Assessment & Recording
+
 **Primary deployment context:** Portable health camps in rural/remote areas with unreliable or no mains power and no internet at the point of care.
+
+> **Project identity, 11 December 2026.** AMAR is the project and device name. AMAR Connect is its web platform. Its portals are AMAR Clinical for doctors and clinicians, AMAR Public Health for government health departments, AMAR Centre for hospitals and screening centres, and AMAR Command for the central administrator. The supplied wordmark, ECG logo and favicon establish the charcoal, white and teal palette. Earlier releases and the original appendices record the former identity. Existing patient IDs, service identifiers and deployment locations continue to identify their original records and systems.
 
 > **Status note:** This document combines the project owner's description with the supplied `GOAL_REQUIREMENTS.md`, `PROJECT_UPGRADE_PLAN.md`, and Raspberry Pi 5 sensor wiring guide. It distinguishes implemented/reported baseline from proposed or not-yet-verified features. It is a project specification, not evidence that every sensor is medically validated or every end-to-end acceptance test has passed.
 
@@ -12,7 +15,7 @@
 
 > **15 December milestone clarification — owner update, 16 November 2026:** The required deliverable is a working hardware/software proof of concept by **15 December 2026**. Assemble the electronics on green double-sided prototyping/VeroBoard and use a cardboard/rough mock-up to show the eventual suitcase arrangement if useful. A fabricated enclosure, finished case and field-ready product are not required for this milestone. Section 3.5 governs the demonstration and low-cost purchase list. Final product requirements remain the later target.
 
-> **Offline multilingual AI scope clarification — owner update, 19 November 2026:** Immortals is an offline multilingual AI health-screening system. The intended integrated workflow transcribes medical conversations in Bengali, Hindi and English, reads captured medical reports locally, collects and checks measured vital signs, and uses an on-device large language model (LLM) to combine those patient-linked sources into an encounter summary and AI suggestions for clinician review. Capture, transcription, report analysis, vital-sign checking and LLM generation must work without internet or cloud inference. Pi 5 hosts the main AI processing; the separate receiver gateway handles later cloud synchronization. Section 14 specifies the processing, review and acceptance requirements. This clarification does not establish implementation or clinical acceptance: the standalone speech tester covers Hindi/Bengali, while English and the integrated patient-linked AI workflow remain open. The 16 November hardware arrangement and 15 December proof-of-concept milestone continue to apply.
+> **Offline multilingual AI scope clarification — owner update, 19 November 2026:** AMAR is an offline multilingual AI health-screening system. The intended integrated workflow transcribes medical conversations in Bengali, Hindi and English, reads captured medical reports locally, collects and checks measured vital signs, and uses an on-device large language model (LLM) to combine those patient-linked sources into an encounter summary and AI suggestions for clinician review. Capture, transcription, report analysis, vital-sign checking and LLM generation must work without internet or cloud inference. Pi 5 hosts the main AI processing; the separate receiver gateway handles later cloud synchronization. Section 14 specifies the processing, review and acceptance requirements. This clarification does not establish implementation or clinical acceptance: the standalone speech tester covers Hindi/Bengali, while English and the integrated patient-linked AI workflow remain open. The 16 November hardware arrangement and 15 December proof-of-concept milestone continue to apply.
 
 > **Legacy-report adoption and language roadmap — owner update, 20 November 2026:** Consented patient/doctor access remains a planned addition. The application and transcription roadmap extends across Indian languages, local languages/dialects and accents; present Hindi/Bengali standalone testing does not establish integrated or nationwide support. Thermal respiratory-rate sensing near the nose/mouth is optional research for the current product and will be included only if feasibility and validation succeed. Blood glucose is reserved for the next product, **B Immortals 2.0**. Sections 7.5, 14.8 and 16 govern these decisions. The 2025 report is historical evidence, not proof of completed functions, patent novelty or current equipment identity. The 16 November architecture and 15 December proof-of-concept milestone remain in force.
 
@@ -49,7 +52,7 @@ flowchart LR
     Local --> Zigbee[Zigbee link]
     Zigbee --> Gateway[Receiver Raspberry Pi gateway]
     Gateway --> Firebase[Firebase / Cloud Firestore]
-    Firebase --> Website[Immortals website dashboard]
+    Firebase --> Website[AMAR Connect dashboard]
 ```
 
 The project owner reports that this core sensor-data path is already operational. The remaining work is not to rebuild that foundation from scratch; it is to harden and verify it, complete patient-linked v2 behavior, and add the speech, document-understanding and offline-summary pipeline plus the planned hardware integrations.
@@ -75,7 +78,7 @@ Track each work item with one of four statuses: **Done and verified**, **Impleme
 
 ## 1. Project vision
 
-Immortals is intended to be a compact, portable, rugged, offline multilingual AI health-screening and patient-monitoring system. It combines medical-conversation transcription, local medical-report understanding and vital-sign checks with an on-device LLM that produces patient-linked encounter summaries and cautious AI suggestions for clinician review. Bengali, Hindi and English are the initial target languages. The 20 November roadmap extends the multilingual application and transcription to Indian languages, local languages/dialects and accents, with each language added through recorded acceptance rather than assumed universal coverage (Section 14.8). It is designed for health camps and other field settings where there may be no internet, unreliable electricity, and no doctor physically present at every measurement station. A trained nurse, health worker, or other appropriately trained operator should be able to follow a guided touchscreen workflow to register or select a patient, collect measurements and supporting evidence, review the available AI output, save a patient-associated record, and synchronize it later.
+AMAR is intended to be a compact, portable, rugged, offline multilingual AI health-screening and patient-monitoring system. It combines medical-conversation transcription, local medical-report understanding and vital-sign checks with an on-device LLM that produces patient-linked encounter summaries and cautious AI suggestions for clinician review. Bengali, Hindi and English are the initial target languages. The 20 November roadmap extends the multilingual application and transcription to Indian languages, local languages/dialects and accents, with each language added through recorded acceptance rather than assumed universal coverage (Section 14.8). It is designed for health camps and other field settings where there may be no internet, unreliable electricity, and no doctor physically present at every measurement station. A trained nurse, health worker, or other appropriately trained operator should be able to follow a guided touchscreen workflow to register or select a patient, collect measurements and supporting evidence, review the available AI output, save a patient-associated record, and synchronize it later.
 
 The device is an aid for collecting and presenting measurements. It must not be described as replacing a qualified clinician, diagnosing a disease, or making autonomous clinical decisions. Readings must retain their units, timestamps, source, signal-quality information, and unavailable/invalid state. The system must never fabricate a vital sign when a sensor is disconnected or its signal is unusable.
 
@@ -120,7 +123,7 @@ flowchart LR
     SenderPi <-->|Bidirectional Zigbee: records, patient lists, controls, acknowledgements| Gateway[Receiver Raspberry Pi / gateway]
     Gateway --> Durable[Gateway local storage / upload outbox]
     Durable -->|Internet when available| Firebase[Firebase Cloud Firestore]
-    Firebase --> Website[Immortals patient website / dashboard]
+    Firebase --> Website[AMAR Connect patient dashboard]
     Website --> Viewer[Authorized or currently public viewer]
 ```
 

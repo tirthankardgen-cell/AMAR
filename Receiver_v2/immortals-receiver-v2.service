@@ -1,5 +1,5 @@
 [Unit]
-Description=Immortals v2 patient Zigbee and Firebase gateway
+Description=AMAR v2 patient Zigbee and Firebase gateway
 After=network.target
 [Service]
 Type=simple

@@ -1,4 +1,4 @@
-# Immortals Receiver v2 — Zigbee/Firebase gateway
+# AMAR Receiver v2 — Zigbee/Firebase gateway
 
 Updated 12 November 2026. Laptop: `D:\PROJECTS\Immortals\Receiver_v2`.
 Pi: `/home/pi/Desktop/Immortals_Receiver_v2`.

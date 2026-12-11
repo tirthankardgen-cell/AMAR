@@ -1,4 +1,4 @@
-# Immortals — Rana Electronics Purchase Register
+# AMAR — Rana Electronics Purchase Register
 
 Transcribed from the two supplied Rana Electronics estimate pages. This is a purchased-items register, not the full project BOM.
 

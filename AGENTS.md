@@ -1,8 +1,8 @@
-# Immortals project guidance
+# AMAR project guidance
 
 ## Main project plan
 
-Read [IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md](docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
+Read the [AMAR master project document](docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
 before planning or changing project work. The user designated this document as
 the main plan for the whole project on 13 November 2026.
 

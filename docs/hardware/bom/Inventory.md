@@ -1,4 +1,4 @@
-# Immortals hardware inventory
+# AMAR hardware inventory
 
 Updated 10 December 2026 from the owner's stock count, the Module 3 build and the
 Rana Electronics register. The [editable inventory](Inventory.xlsx) has a

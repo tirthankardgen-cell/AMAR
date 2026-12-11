@@ -1,6 +1,6 @@
 # Workspace maintenance tools
 
-Run these from the Immortals project root. Python 3.11+ and the installed
+Run these from the AMAR project root. Python 3.11+ and the installed
 component test dependencies are used. Website checks use its existing Node
 26 portable runtime when available. The sender baseline requires Linux/Pi
 `fcntl`; the runner explicitly reports it as skipped on Windows.

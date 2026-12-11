@@ -271,7 +271,7 @@ void setup() {
   loadCalibration();
   startSensors();
   startBle();
-  Serial.println("IMM-SCALE Module 3. Commands: TARE, CAL <known kg>, MOUNT <mm>");
+  Serial.println("AMAR Module 3 (IMM-SCALE). Commands: TARE, CAL <known kg>, MOUNT <mm>");
 }
 
 void loop() {

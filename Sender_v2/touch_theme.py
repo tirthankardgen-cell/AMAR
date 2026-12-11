@@ -44,7 +44,7 @@ def rounded_window(window,radius=22):
 def backdrop(root,popup_size):
     """Blur only the sender's own window; never save the captured pixels to disk."""
     import tkinter as tk
-    overlay=tk.Label(root,bg='#050a12',bd=0,highlightthickness=0)
+    overlay=tk.Label(root,bg='#101416',bd=0,highlightthickness=0)
     try:
         from PIL import Image,ImageDraw,ImageFilter,ImageGrab,ImageTk
         root.update_idletasks()
@@ -73,14 +73,14 @@ def backdrop(root,popup_size):
     overlay.lift()
     return overlay
 
-def popup_surface(popup,overlay,size,color='#142136'):
+def popup_surface(popup,overlay,size,color='#252d30'):
     """Paint matching backdrop pixels at corners even if the compositor ignores XShape."""
     import tkinter as tk
     from PIL import Image,ImageDraw,ImageTk
     width,height=size
     background=getattr(overlay,'pixels',None)
     if background is None:
-        background=Image.new('RGBA',(width,height),'#050a12')
+        background=Image.new('RGBA',(width,height),'#101416')
     else:
         x,y=(background.width-width)//2,(background.height-height)//2
         background=background.crop((x,y,x+width,y+height))

@@ -1,6 +1,8 @@
-# Immortals
+# AMAR — Automated Medical Assessment & Recording
 
-Immortals is an offline-first Raspberry Pi system for multilingual health screening and patient monitoring. The sender records encounters locally. A separate receiver gateway queues uploads to Firebase when connectivity returns.
+<img src="AMAR%2B%20Medical%20Technology%20Logo.png" alt="AMAR logo" width="420">
+
+AMAR is an offline-first Raspberry Pi system for multilingual health screening and patient monitoring. The sender records encounters locally. A separate receiver gateway queues uploads to Firebase when connectivity returns.
 
 ## Hardware and software
 
@@ -10,7 +12,7 @@ Immortals is an offline-first Raspberry Pi system for multilingual health screen
 | Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Fullscreen operator kiosk with offline registration, encounter drafts, guided measurements and review. | [Touchscreen app](Module2_Tab/README.md), [Pi screenshots](artifacts/screenshots/module2/2026-12-10/README.md) and [tab wiring](docs/hardware/MODULE2_TAB_WIRING.md) |
 | Module 3 — ESP32 weight and height station | Four load cells, HX711 and VL53L0X. Bench firmware streams over USB and BLE. Weight calibration awaits the mount. | [Station wiring](docs/hardware/MODULE3_SCALE_WIRING.md) and [ESP32 firmware](Module3_Scale/README.md) |
 | Receiver gateway | Receives Zigbee records, persists them and owns Firebase uploads. | [Receiver v2](Receiver_v2/README.md) |
-| Patient dashboard | Continuous patient directory, full encounter histories, ECG strips, transcripts and PDF reports. Independent Git/Vercel checkout in `Immortals-dashboard/`. | [Website guide](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md) |
+| AMAR Connect | Continuous patient directory, full encounter histories, ECG strips, transcripts and PDF reports. Independent Git/Vercel checkout in `Immortals-dashboard/`. | [Website guide](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md) |
 
 The [master project plan](docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md) defines requirements and acceptance. The [implementation status](docs/planning/IMPLEMENTATION_STATUS.md) identifies what has been demonstrated. Start a build with the [hardware guides](docs/hardware/README.md) and [current stock inventory](docs/hardware/bom/Inventory.md).
 

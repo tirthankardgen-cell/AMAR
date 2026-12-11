@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Immortals touchscreen shell for the Raspberry Pi Zero 2 W."""
+"""AMAR touchscreen shell for the Raspberry Pi Zero 2 W."""
 
 import argparse
 from datetime import datetime
@@ -11,6 +11,7 @@ import threading
 import time
 
 from widgets import (
+    ASSETS,
     Gtk,
     Gdk,
     GLib,
@@ -61,7 +62,9 @@ class App(EncounterScreens):
         self.photo, self.camera_owner = None, None
         register_font()
         self.set_direction()
-        self.window = Gtk.Window(title="Immortals")
+        self.window = Gtk.Window(title="AMAR — Automated Medical Assessment & Recording")
+        icon_path = ASSETS / "icons" / "amar-icon.png"
+        self.window.set_icon_from_file(str(icon_path))
         screen = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
         geometry = screen.get_geometry()
         self.window.set_default_size(geometry.width, geometry.height)
@@ -71,10 +74,8 @@ class App(EncounterScreens):
         self.window.add(self.root)
         self.top = css_class(box(spacing=12), "app-header")
         self.root.pack_start(self.top, False, False, 0)
-        mark = css_class(box(), "brand-mark")
-        mark.pack_start(icon_image("activity", 26, "#173d32"), True, True, 0)
-        self.top.pack_start(mark, False, False, 0)
-        self.top.pack_start(label("Immortals", "brand", False), False, False, 0)
+        self.top.pack_start(picture(icon_path, width=38, height=38), False, False, 0)
+        self.top.pack_start(label("AMAR", "brand", False), False, False, 0)
         self.top_state = single_line()
         self.top.pack_start(self.top_state, True, True, 0)
         self.clock = label("")
@@ -193,15 +194,7 @@ class App(EncounterScreens):
                 "Send to Gateway": "chevron",
             }.get(text)
         if icon:
-            tint = (
-                "#ffffff"
-                if primary
-                else (
-                    "#91d5b7"
-                    if self.pref.get("theme") == "Dark" and not icon_only
-                    else "#116b59"
-                )
-            )
+            tint = "#ffffff" if primary else "#00857e"
             image = icon_image(icon, 22, tint)
             w.set_image(image)
             w.set_always_show_image(True)
@@ -460,8 +453,17 @@ class App(EncounterScreens):
         self.home()
 
     def page_startup(self, _):
-        self.heading("IMMORTALS", "Connecting to the main unit…")
-        self.text("Preparing local records", "small")
+        splash = box(True, 8)
+        splash.set_halign(Gtk.Align.CENTER)
+        splash.set_valign(Gtk.Align.CENTER)
+        self.content.pack_start(splash, True, True, 0)
+        logo = css_class(picture(ASSETS / "icons" / "amar-logo.png", width=380, height=159), "splash-logo")
+        logo.get_accessible().set_name("AMAR — Automated Medical Assessment & Recording")
+        splash.add(logo)
+        for text, style in (("Connecting to the main unit…", "muted"), ("Preparing local records", "small")):
+            status = label(self.t(text), style)
+            status.set_xalign(0.5)
+            splash.add(status)
 
     def after_start(self):
         if self.screen == "startup":
@@ -795,7 +797,7 @@ class App(EncounterScreens):
                     else self.t("Microphone unavailable"),
                 ),
                 ("Time", datetime.now().astimezone().strftime("%d %b %Y · %H:%M %Z")),
-                ("Software", "Immortals Tab " + VERSION),
+                ("Software", "AMAR Tab " + VERSION),
             ]
             details.set_text("\n".join(f"{self.t(k)}    {v}" for k, v in entries))
 

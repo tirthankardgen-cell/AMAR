@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Immortals Zigbee receiver and read-only LAN dashboard. Run: python main.py."""
+"""AMAR Zigbee receiver and read-only LAN dashboard. Run: python main.py."""
 import argparse
 import copy
 from datetime import datetime, timezone
@@ -494,7 +494,7 @@ def main():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        print('Immortals receiver is already running.')
+        print('AMAR receiver is already running.')
         return
     receiver = Receiver(config)
     for signum in (signal.SIGTERM, signal.SIGINT):

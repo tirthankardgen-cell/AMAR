@@ -44,8 +44,12 @@ def main():
         raise SystemExit("Install labwc and wlr-randr before enabling the kiosk.")
     config = BOOT / "config.txt"
     cmdline = BOOT / "cmdline.txt"
-    original = config.read_text()
-    hardware = "\n[all]\n# Immortals Module 2 host USB data port and local sensor bus\ndtoverlay=dwc2,dr_mode=host\ndtparam=i2c_arm=on\n"
+    # Earlier installs use the previous product name in this managed comment.
+    original = config.read_text().replace(
+        "# Immortals Module 2 host USB data port and local sensor bus",
+        "# AMAR Module 2 host USB data port and local sensor bus",
+    )
+    hardware = "\n[all]\n# AMAR Module 2 host USB data port and local sensor bus\ndtoverlay=dwc2,dr_mode=host\ndtparam=i2c_arm=on\n"
     words = cmdline.read_text().strip().split()
     words = [w for w in words if not w.startswith("video=HDMI-A-1:")]
     words = ["console=tty3" if w == "console=tty1" else w for w in words]

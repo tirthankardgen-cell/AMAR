@@ -1,4 +1,4 @@
-# Immortals live Zigbee protocol
+# AMAR live Zigbee protocol
 
 Current release: 11 November 2026. Sender and receiver each keep a matching copy.
 See `UPGRADE_NOTES.md` for deployment, version folders, synchronization and measured

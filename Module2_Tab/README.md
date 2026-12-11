@@ -1,6 +1,6 @@
-# Module 2 touchscreen app
+# AMAR — Module 2 touchscreen app
 
-The Raspberry Pi Zero 2 W boots into a native GTK touchscreen kiosk. The home screen opens screening, patient records and device settings. The light theme uses the Immortals dashboard's Manrope typeface, Lucide icons, navy, mint and teal. A dark variant and larger text are available in App Settings. Swipe the page or use a mouse wheel. A slim scroll indicator appears as you scroll. [Screenshots from the Pi](../artifacts/screenshots/module2/2026-12-11/README.md) · [Workflow specification](../docs/planning/IMMORTALS_DEVICE_APP_UI_WORKFLOW_SPEC.md)
+The Raspberry Pi Zero 2 W boots into a native GTK touchscreen kiosk. The home screen opens screening, patient records and device settings. The app uses the supplied AMAR icon and ECG logo with the same charcoal, white and teal palette as AMAR Connect. Manrope and Lucide assets are bundled for offline use. A dark variant and larger text are available in App Settings. Swipe the page or use a mouse wheel. A slim scroll indicator appears as you scroll. [Screenshots from the Pi](../artifacts/screenshots/module2/2026-12-11/README.md) · [Workflow specification](../docs/planning/IMMORTALS_DEVICE_APP_UI_WORKFLOW_SPEC.md)
 
 ## Connect the display
 
@@ -20,6 +20,8 @@ On the active checklist or recovery screen, **Delete encounter** asks for confir
 The interface language selector covers English and all 22 Eighth Schedule languages. Catalogs and native-script keyboards work offline, including right-to-left input for Kashmiri, Sindhi and Urdu. The spoken-language control is separate and identifies English, Bengali or Hindi. Static UI translations include machine-assisted drafts from AI4Bharat IndicTrans2, with hand-authored Bengali and Hindi labels. Native-speaker review of clinical wording remains open. [IndicTrans2](https://github.com/AI4Bharat/IndicTrans2)
 
 ## Source and startup
+
+The header uses `icons/amar-icon.png`, sized from the project favicon. Startup uses `icons/amar-logo.png`, cropped from the supplied ECG logo. Both PNGs ship in the offline release. The linked Pi screenshot galleries record the earlier device release.
 
 The laptop source is `Module2_Tab/`. The Pi launches the matching release through `/home/pi/Desktop/Immortals_Tab`. Private local SQLite data, original media and preferences are under `~/.local/share/immortals-tab` with owner-only directory access. Site configuration lives in `~/.config/immortals-tab`. Operator identity fields are reserved. The protected maintenance route uses SSH and sudo.
 

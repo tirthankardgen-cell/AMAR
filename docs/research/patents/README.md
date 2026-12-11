@@ -1,4 +1,6 @@
-# Patent-search material
+# AMAR patent-search material
+
+These dated research documents use the project name at the time of the search. Their original titles and filenames identify the cited sources.
 
 | Document | Use |
 |---|---|

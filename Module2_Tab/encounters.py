@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import threading
 
-from widgets import Gtk, GLib, box, clear, css_class, label, picture, diagram
+from widgets import Gdk, Gtk, GLib, box, clear, css_class, label, picture, diagram
 from instruments import TESTS, GATES, Guide
 
 CATEGORIES = [
@@ -180,7 +180,7 @@ class EncounterScreens:
         result = label("—", "value")
         detail.add(state)
         detail.add(result)
-        wave = Gtk.DrawingArea()
+        wave = css_class(Gtk.DrawingArea(), "instrument")
         wave.set_size_request(-1, 60)
         self.content.add(wave)
         graph = [None]
@@ -192,7 +192,7 @@ class EncounterScreens:
                 return False
             lo, hi = min(v for _, v in pts), max(v for _, v in pts)
             span = max(1, pts[-1][0] - pts[0][0])
-            cr.set_source_rgb(0.38, 0.49, 0.30)
+            Gdk.cairo_set_source_rgba(cr, widget.get_style_context().get_color(widget.get_state_flags()))
             cr.set_line_width(2)
             previous = None
             for t, v in pts:
