@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from instruments import Guide
+from media import Audio
 from store import Store, uid, validate_profile
 
 
@@ -184,6 +185,75 @@ os._exit(19)
         with self.assertRaises(ValueError):
             self.store.open(self.reg(), True)
         self.assertEqual(self.store.current()["id"], sid)
+
+    def test_offline_edits_survive_registration_retries_and_stale_directory(self):
+        local = self.reg()
+        sid = self.store.open(local, False)
+        self.store.edit_patient(local, "First correction", 0, "Female", "+123456789")
+        self.store.edit_patient(local, "Second correction", 12, "Male", "")
+        self.assertEqual(self.store.next_job(False)["op"], "register")
+        pid = self.authority(local)
+        self.assertEqual(self.store.current()["id"], sid)
+        self.assertEqual(self.store.patients("second")[0]["patient_id"], pid)
+        jobs = self.store.rows("SELECT * FROM jobs WHERE op='edit_patient' ORDER BY rowid")
+        self.store.retry(jobs[0]["id"], "Offline")
+        self.assertNotEqual(self.store.next_job(False)["id"], jobs[1]["id"])
+        original = dict(self.patient, patient_id=pid, created_by="Example operator")
+        first = dict(original, name="First correction", age=0, sex="Female", mobile_number="+123456789", profile_revision=1)
+        second = dict(original, name="Second correction", age=12, sex="Male", profile_revision=2)
+        self.store.complete(jobs[0], first)
+        self.assertNotIn("mobile_number", self.store.patient(pid))
+        self.store.complete(jobs[1], second)
+        self.store.cache([first, original])
+        self.store.complete(jobs[0], first)
+        self.assertEqual(self.store.patient(pid), second)
+        self.assertEqual(self.store.edit_patient(local, "After resolution", 12, "Male", ""), pid)
+
+    def test_discard_waits_for_authority_and_ignores_late_capture(self):
+        pid = self.authority(self.reg())
+        sid = self.store.open(pid, False)
+        self.store.complete(self.store.job(sid), dict(patient_id=pid, session_id=sid, started_at=self.store.current()["started"]))
+        path = self.store.media / "fixture.jpg"
+        path.write_bytes(b"fixture")
+        event = self.store.event(sid, "image", dict(quality="Original"), file=str(path))
+        inflight = self.store.job(event)
+        chunk = self.store.media / "interrupted.wav"
+        chunk.write_bytes(b"unfinished audio" * 8)
+        self.store.put("audio_chunk", dict(session=sid, id=uid(), path=str(chunk)))
+        self.store.discard(sid)
+        Audio(self.store, "default").recover()
+        self.assertTrue(chunk.is_file())
+        self.store.discard(sid)
+        discard = self.store.next_job(False)
+        self.assertEqual(discard["op"], "discard")
+        self.assertIsNone(self.store.next_job(True))
+        other = self.store.open(pid, False)
+        self.store.complete(inflight, dict(submission_id=event, state="draft"))
+        self.store.complete(discard, dict(session_id=sid, discarded=True))
+        self.store.complete(inflight, {})
+        self.store.cache_results(sid, [{"kind":"care","submission_id":uid()}])
+        self.assertFalse(path.exists())
+        self.assertFalse(chunk.exists())
+        self.assertIsNone(self.store.get("audio_chunk"))
+        self.assertFalse(self.store.events(sid))
+        self.assertIsNone(self.store.job(event))
+        self.assertEqual(self.store.current()["id"], other)
+        self.assertIsNotNone(self.store.patient(pid))
+
+    def test_local_discard_and_already_released_history(self):
+        local = self.reg()
+        sid = self.store.open(local, False)
+        self.store.discard(sid)
+        pid = self.authority(local)
+        self.assertIsNone(self.store.job(sid))
+        sid = self.store.open(pid, False)
+        self.store.event(sid, "note", {"text":"Example", "quality":"Original"})
+        self.store.discard(sid)
+        self.store.complete(self.store.next_job(False), dict(session_id=sid, discarded=False))
+        self.assertEqual(self.store.rows("SELECT phase FROM sessions WHERE id=?", (sid,))[0]["phase"], "closed")
+        self.assertEqual(len(self.store.events(sid)), 1)
+        with self.assertRaises(ValueError):
+            self.store.discard(sid)
 
 
 if __name__ == "__main__":

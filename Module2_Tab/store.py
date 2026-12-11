@@ -89,10 +89,12 @@ class Store:
                 PRIMARY KEY(event,stage));
             CREATE TABLE IF NOT EXISTS results(id TEXT PRIMARY KEY, session TEXT NOT NULL REFERENCES sessions(id),
                 at TEXT NOT NULL, data TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS discarded_files(path TEXT PRIMARY KEY);
         """)
         if os.name == "posix":
             self.root.chmod(0o700)
             (self.root / "tab.sqlite3").chmod(0o600)
+        self.clean_discarded_files()
 
     @contextmanager
     def transaction(self):
@@ -116,6 +118,20 @@ class Store:
 
     def _cache(self, p):
         key = p["patient_id"]
+        old = self.patient(key)
+        if old and old.get("profile_revision", 0) > p.get("profile_revision", 0):
+            return
+        edit = self.db.execute(
+            "SELECT request FROM jobs WHERE op='edit_patient' AND done=0 "
+            "AND json_extract(request,'$.patient_id')=? ORDER BY rowid DESC LIMIT 1",
+            (key,),
+        ).fetchone()
+        if edit:
+            change = json.loads(edit[0])
+            p = dict(p, **{k: change[k] for k in ("name", "age", "sex")})
+            p.pop("mobile_number", None)
+            if change.get("mobile_number"):
+                p["mobile_number"] = change["mobile_number"]
         terms = " ".join(
             str(p.get(k) or "") for k in ("name", "patient_id", "patient_code")
         ).casefold()
@@ -162,6 +178,17 @@ class Store:
             self._put("registration_form", {})
             return local
 
+    def edit_patient(self, key, name, age, sex, mobile):
+        profile = validate_profile(name, age, sex, mobile)
+        with self.transaction():
+            key = self.get("resolved:" + key, key)
+            patient = self.patient(key)
+            if not patient:
+                raise ValueError("Select a saved patient.")
+            self._job(dict(op="edit_patient", id=uid(), patient_id=key, **profile))
+            self._cache(patient)
+            return key
+
     def open(self, patient_id, consent):
         with self.transaction():
             if self.current() or not self.patient(patient_id):
@@ -194,8 +221,11 @@ class Store:
 
     def next_job(self, bulk):
         rows = self.rows(
-            "SELECT * FROM jobs WHERE done=0 AND due<=? AND (file IS NOT NULL)=? "
-            "ORDER BY rowid LIMIT 1",
+            "SELECT * FROM jobs j WHERE done=0 AND due<=? AND (file IS NOT NULL)=? "
+            "AND (op!='edit_patient' OR (json_extract(request,'$.patient_id') NOT LIKE 'draft-%' "
+            "AND NOT EXISTS (SELECT 1 FROM jobs e WHERE e.op='edit_patient' AND e.done=0 "
+            "AND e.rowid<j.rowid AND json_extract(e.request,'$.patient_id')=json_extract(j.request,'$.patient_id')))) "
+            "ORDER BY (op='discard') DESC,rowid LIMIT 1",
             (time.time(), int(bulk)),
         )
         return rows[0] if rows else None
@@ -250,11 +280,16 @@ class Store:
         req = json.loads(job["request"])
         op, key = req["op"], req["id"]
         with self.transaction():
-            if self.job(key)["done"]:
+            current_job = self.job(key)
+            if not current_job or current_job["done"]:
                 return
             if op == "register":
-                self._cache(reply)
                 local, actual = "draft-" + key, reply["patient_id"]
+                self.db.execute(
+                    "UPDATE jobs SET request=json_set(request,'$.patient_id',?) WHERE op='edit_patient' "
+                    "AND done=0 AND json_extract(request,'$.patient_id')=?", (actual, local)
+                )
+                self._cache(reply)
                 self.db.execute(
                     "UPDATE sessions SET patient=? WHERE patient=?", (actual, local)
                 )
@@ -279,6 +314,19 @@ class Store:
                             requested_started_at=ctx["started"],
                         )
                     )
+            elif op == "edit_patient":
+                if reply.get("patient_id") != req["patient_id"]:
+                    raise ValueError("Unexpected patient acknowledgement.")
+            elif op == "discard":
+                if reply.get("session_id") != req["session_id"] or type(reply.get("discarded")) is not bool:
+                    raise ValueError("Unexpected encounter acknowledgement.")
+                sid = req["session_id"]
+                if reply["discarded"]:
+                    self._remove_encounter(sid)
+                else:
+                    # Another client already released data. Keep this visit in history.
+                    self.db.execute("UPDATE sessions SET phase='closed',ended=coalesce(ended,?) WHERE id=?", (now(), sid))
+                    self.db.execute("UPDATE jobs SET done=0 WHERE done=-1 AND " + self._session_jobs, (sid, sid))
             elif op == "open":
                 if (
                     reply.get("patient_id") != req["patient_id"]
@@ -336,6 +384,58 @@ class Store:
                 "UPDATE jobs SET done=1,reply=?,error=NULL WHERE id=?",
                 (pack(reply), key),
             )
+            if op == "edit_patient":
+                self._cache(reply)
+        if op == "discard":
+            self.clean_discarded_files()
+
+    # Send jobs only contain a submission ID. Every capture/open/close has the session in its request or ID.
+    _session_jobs = """op IN ('open','close','capture','send') AND
+        (coalesce(json_extract(request,'$.session_id'),id)=? OR
+         json_extract(request,'$.submission_id') IN (SELECT id FROM events WHERE session=?))"""
+
+    def discard(self, sid):
+        with self.transaction():
+            rows = self.rows("SELECT * FROM sessions WHERE id=?", (sid,))
+            if not rows or rows[0]["phase"] == "deleting":
+                return
+            ctx = rows[0]
+            released = self.db.execute(
+                "SELECT 1 FROM events WHERE session=? AND stage NOT IN ('local','draft') LIMIT 1", (sid,)
+            ).fetchone()
+            if ctx["phase"] not in ("active", "saved") or ctx["released"] or released:
+                raise ValueError("Only an unreleased encounter can be deleted.")
+            if not self.job(sid) and json.loads(ctx["draft"]).get("provisional"):
+                self._remove_encounter(sid)
+            else:
+                self.db.execute("UPDATE jobs SET done=-1 WHERE done=0 AND " + self._session_jobs, (sid, sid))
+                self.db.execute("UPDATE sessions SET phase='deleting' WHERE id=?", (sid,))
+                self._job(dict(op="discard", id=uid(), session_id=sid, patient_id=ctx["patient"]))
+        self.clean_discarded_files()
+
+    def _remove_encounter(self, sid):
+        self.db.execute("INSERT OR IGNORE INTO discarded_files SELECT file FROM events "
+                        "WHERE session=? AND file IS NOT NULL", (sid,))
+        journal = self.get("audio_chunk")
+        if journal and journal["session"] == sid:
+            self.db.execute("INSERT OR IGNORE INTO discarded_files VALUES(?)", (journal["path"],))
+            self._put("audio_chunk", None)
+        self.db.execute("DELETE FROM jobs WHERE " + self._session_jobs, (sid, sid))
+        self.db.execute("DELETE FROM receipts WHERE event IN (SELECT id FROM events WHERE session=?)", (sid,))
+        for table in ("results", "events"):
+            self.db.execute(f"DELETE FROM {table} WHERE session=?", (sid,))
+        self.db.execute("DELETE FROM sessions WHERE id=?", (sid,))
+
+    def clean_discarded_files(self):
+        with self.transaction():
+            for row in self.rows("SELECT path FROM discarded_files"):
+                path = Path(row["path"])
+                if path.parent.resolve() == self.media.resolve():
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        continue
+                self.db.execute("DELETE FROM discarded_files WHERE path=?", (str(path),))
 
     def draft(self, session, **changes):
         with self.transaction():
@@ -416,6 +516,8 @@ class Store:
 
     def cache_results(self, session, page):
         with self.transaction():
+            if not self.db.execute("SELECT 1 FROM sessions WHERE id=? AND phase!='deleting'", (session,)).fetchone():
+                return
             for item in page:
                 if item.get("kind") not in ("care", "transcript") or self.job(
                     item["submission_id"]

@@ -67,8 +67,16 @@ acceptance is established by this document adoption.
   1024 × 600 kiosk, completed the offline patient workflow and accepted taps and
   scrolling from a virtual USB touchscreen. The app switched among English and
   all 22 scheduled Indian languages. The [37 individual screen captures](../../artifacts/screenshots/module2/2026-12-10/README.md)
-  use a fictional profile. Physical finger accuracy, native-speaker review, Module 1
-  pairing, sensors, recording hardware, battery and dock acceptance remain open.
+  use a fictional profile. Later on 11 December the mounted 1024 × 600 panel and
+  three physical touch targets passed at 180°. The Zero joined the Pi 5's own
+  access point and made authenticated requests. Isolated two-Pi tests exercised
+  patient/session binding, retries and original-media readback. The [updated screen gallery](../../artifacts/screenshots/module2/2026-12-11/README.md)
+  includes patient editing and encounter deletion. The powered camera returned
+  silicon ID 0x5647. The Pi 5 also detected an OV5647 on each CAM/DISP port
+  after separate boots. Both Pis received zero frames in 320 × 240 stream
+  and still tests. Direct raw capture of the sensor's internal color bars
+  also returned zero bytes on both Pi 5 ports with the same ribbon.
+  Camera capture, native-speaker review, clinical sensors, audio, battery and dock acceptance remain open.
   The stock-based circuit assigns one
   TP4056 and one MBR4045PT to the tab. It needs one additional 1S booster.
   Verify its actual screen/processor load and the shunt and regulator ratings.

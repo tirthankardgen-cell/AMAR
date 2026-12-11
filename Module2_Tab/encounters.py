@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import threading
 
-from widgets import Gtk, GLib, box, clear, label, picture, diagram
+from widgets import Gtk, GLib, box, clear, css_class, label, picture, diagram
 from instruments import TESTS, GATES, Guide
 
 CATEGORIES = [
@@ -117,6 +117,35 @@ class EncounterScreens:
                 self.button(name, lambda dest=screen: self.go(dest, sid)), True, True, 0
             )
         self.action("Review encounter", lambda: self.begin_review(sid), True)
+        self.delete_action(sid)
+
+    def delete_action(self, sid):
+        def confirm():
+            self.confirm(
+                "Delete encounter?",
+                "Delete this visit and its unsent captures? The patient and other visits will stay in Patient Records.",
+                [("Cancel", lambda: None), ("Delete encounter", discard)],
+            )
+
+        def discard():
+            if self.audio.session == sid:
+                self.audio.stop()
+
+            def remove():
+                self.store.discard(sid)
+                self.worker.refresh()
+                self.home()
+
+            def finish():
+                if self.audio.session == sid and self.audio.flushing:
+                    return True
+                self.act(remove)
+                return False
+
+            if finish():
+                GLib.timeout_add(100, finish)
+
+        css_class(self.action("Delete encounter", confirm), "destructive")
 
     def begin_review(self, sid):
         if self.audio.state in ("recording", "paused"):
@@ -300,6 +329,7 @@ class EncounterScreens:
         image_box = box()
         self.content.add(image_box)
         info = self.text("No permission yet", "muted")
+        taking = [False]
 
         def preview():
             if not consent.get_active():
@@ -310,25 +340,29 @@ class EncounterScreens:
             self.camera.preview()
 
         def snap():
-            if not consent.get_active() or not self.hw.local.get("camera"):
+            if taking[0] or not consent.get_active() or not self.hw.local.get("camera") or not self.camera.frame:
                 return
+            taking[0] = True
             capture.set_sensitive(False)
+            preview_b.set_sensitive(False)
+            self.camera.stop()
             generation = self.camera.generation
 
             def save():
                 result = None
                 try:
                     result = self.camera.still(
-                        92 if self.pref.get("quality", "High") == "High" else 80
+                        92 if self.pref.get("quality", "High") == "High" else 80, generation
                     )
                 except (OSError, ValueError, TimeoutError):
                     pass
 
                 def deliver():
+                    taking[0] = False
                     if (
                         self.screen != "camera"
                         or self.arg != owner
-                        or self.camera.generation != generation + 1
+                        or self.camera.generation != generation
                         or not consent.get_active()
                     ):
                         if result:
@@ -339,6 +373,7 @@ class EncounterScreens:
                         image_box.add(picture(result["path"], width=350, height=180))
                         image_box.show_all()
                     else:
+                        self.camera.preview_error = "Camera unavailable. Check the connection and retry."
                         self.notice(
                             "Camera unavailable. Check the connection and retry."
                         )
@@ -389,10 +424,10 @@ class EncounterScreens:
         def refresh():
             ready = bool(self.hw.local.get("camera"))
             allowed = ready and consent.get_active()
-            preview_b.set_sensitive(allowed)
+            preview_b.set_sensitive(allowed and not taking[0])
             preview_b.set_label(self.t("Retake" if self.photo else "Preview"))
             capture.set_sensitive(
-                bool(allowed and self.camera.frame and not self.photo)
+                bool(allowed and self.camera.frame and not self.photo and not taking[0])
             )
             use_b.set_sensitive(bool(self.photo and consent.get_active()))
             info.set_text(
@@ -402,7 +437,7 @@ class EncounterScreens:
                     else (
                         "No permission yet"
                         if not consent.get_active()
-                        else self.camera.preview_error or "Ready"
+                        else self.camera.preview_error or ("Ready" if self.camera.frame or self.photo else "Camera detected")
                     )
                 )
             )
@@ -412,6 +447,9 @@ class EncounterScreens:
                 clear(image_box)
                 image_box.add(picture(raw=raw, width=350, height=180))
                 image_box.show_all()
+            elif last[0] and self.camera.preview_error and not self.photo:
+                last[0] = None
+                clear(image_box)
 
         self.page_update = refresh
 
@@ -772,7 +810,7 @@ class EncounterScreens:
     def page_queue(self, _):
         self.heading("Saved / Sync")
         rows = self.store.rows(
-            "SELECT * FROM sessions WHERE fixed IS NOT NULL ORDER BY ended DESC"
+            "SELECT * FROM sessions WHERE fixed IS NOT NULL AND phase!='deleting' ORDER BY ended DESC"
         )
         if not rows:
             self.text("No encounters yet", "muted")

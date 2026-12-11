@@ -93,6 +93,15 @@ class HubTests(unittest.TestCase):
         session = self.command('open', patient_id=patient['patient_id'])
         return {k:session[k] for k in ('patient_id','session_id')}
 
+    def test_tab_open_requires_idle_at_commit_and_replays_its_own_receipt(self):
+        patient = self.command('register', name='Bench Fixture', age=30, sex='Other')
+        request = dict(op='open', id=uid(), patient_id=patient['patient_id'], expect_idle=True)
+        original = self.app.dispatch(request, 'wifi')
+        self.assertEqual(self.app.dispatch(request, 'bluetooth'), original)
+        with self.assertRaisesRegex(ValueError, 'Another session is open'):
+            self.app.dispatch(dict(request, id=uid()), 'wifi')
+        self.assertEqual(self.app.current(), original)
+
     def test_offline_session_switch_restart_and_dual_link_replay(self):
         a = self.session()
         stamp = utc_now()
@@ -124,6 +133,54 @@ class HubTests(unittest.TestCase):
         self.assertEqual(reading['module2']['captured_at'], stamp)
         self.assertIsNone(reading['sensors']['mlx']['values']['object_c'])
         self.assertEqual(reading['module3'], {})
+
+    def test_edit_directory_preserves_registration_and_submission_envelopes(self):
+        original = self.command('register', name='Old spelling', age=0, sex='Other', mobile_number='123456789', created_by='Registrar')
+        pid = original['patient_id']
+        sid = self.command('open', patient_id=pid)['session_id']
+        edit = dict(op='edit_patient', id=uid(), patient_id=pid, name='Correct spelling', age=1, sex='Female')
+        changed = self.app.dispatch(edit, 'wifi')
+        self.assertEqual(self.app.dispatch(edit, 'bluetooth'), changed)
+        self.assertEqual(changed['profile_revision'], 1)
+        self.assertNotIn('mobile_number', changed)
+        for field in ('created_by', 'created_at', 'patient_uuid', 'patient_id', 'patient_code'):
+            self.assertEqual(changed[field], original[field])
+        self.app.store.cache(original)
+        self.assertEqual(self.app.dispatch(dict(op='patients',search='correct'), 'wifi'), [changed])
+        self.assertEqual(self.app.dispatch(dict(op='patients',search='old spelling'), 'wifi'), [])
+        live = self.app.dispatch(dict(op='live'), 'wifi')
+        self.assertEqual((live['session']['session_id'], live['patient']), (sid, changed))
+        self.command('record', session_id=sid, patient_id=pid)
+        self.assertEqual(self.app.store.pending(('draft',))[0]['patient'], original)
+
+    def test_discard_scopes_files_and_blocks_delayed_open_or_capture(self):
+        ctx = self.session()
+        image = b'fictional original'
+        data = dict(content_type='image/jpeg', sha256=hashlib.sha256(image).hexdigest(), size=len(image), quality='Original')
+        key = uid()
+        path = self.media.directory / self.media.filename(key, data)
+        path.write_bytes(image)
+        capture = dict(op='capture', id=key, **ctx, kind='image', captured_at=utc_now(), data=data)
+        self.app.dispatch(capture, 'wifi')
+        request = dict(op='discard', id=uid(), **ctx)
+        result = self.app.dispatch(request, 'wifi')
+        self.assertTrue(result['discarded'])
+        self.assertEqual(self.app.dispatch(request, 'wifi'), result)
+        self.assertIsNone(self.app.current())
+        self.assertFalse(path.exists())
+        self.assertEqual(self.app.store.receipt(key)['state'], 'unknown')
+        with self.assertRaisesRegex(ValueError, 'deleted'):
+            self.app.dispatch(capture, 'wifi')
+        sid = uid()
+        self.command('discard', patient_id=ctx['patient_id'], session_id=sid)
+        with self.assertRaisesRegex(ValueError, 'deleted'):
+            self.app.dispatch(dict(op='open', id=sid, patient_id=ctx['patient_id']), 'wifi')
+        other = self.session()
+        recorded = self.command('record', **other)['submission_id']
+        self.command('send', submission_id=recorded)
+        self.assertFalse(self.command('discard', **other)['discarded'])
+        self.assertEqual(self.app.store.receipt(recorded)['state'], 'pending')
+        self.assertEqual(len(self.app.store.patients()), 2)
 
     def test_creator_session_operator_and_capture_override_survive_replay(self):
         patient = self.command('register', name='Fixture', age=31, sex='Other', created_by='Registrar')

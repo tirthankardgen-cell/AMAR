@@ -36,6 +36,7 @@ def children(widget):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--captures", type=Path)
+    parser.add_argument("--output", default="HDMI-A-1")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
         store = Store(directory)
@@ -44,12 +45,22 @@ def main():
         worker = Workers(store, MainUnit(Path(directory) / "unpaired"))
         app = App(store, worker, hw)
 
+        def viewport():
+            assert app.window.get_size() == (1024, 600), (app.screen, app.window.get_size())
+            for w in app.footer.get_children():
+                x, y = w.translate_coordinates(app.window, 0, 0)
+                width, height = w.get_allocated_width(), w.get_allocated_height()
+                assert x >= 0 and y >= 0 and x + width <= 1024 and y + height <= 600, (
+                    app.screen, w.get_accessible().get_name(), (x, y, width, height)
+                )
+
         def snap(name):
             settle(0.25)
+            viewport()
             if args.captures:
                 args.captures.mkdir(mode=0o700, exist_ok=True, parents=True)
                 subprocess.run(
-                    ["grim", "-o", "HDMI-A-1", str(args.captures / (name + ".png"))],
+                    ["grim", "-o", args.output, str(args.captures / (name + ".png"))],
                     check=True,
                     timeout=8,
                 )
@@ -73,7 +84,7 @@ def main():
             w.clicked()
             settle()
 
-        def snapshot_dialog(name, open_dialog):
+        def snapshot_dialog(name, open_dialog, response=1):
             captured = []
 
             def capture():
@@ -86,7 +97,7 @@ def main():
                     snap(name)
                     captured.append(True)
                 finally:
-                    dialog.response(1)
+                    dialog.response(response)
                 return False
 
             GLib.timeout_add(350, capture)
@@ -138,9 +149,8 @@ def main():
         # Both the focused input and submit action must be inside the display with the keyboard open.
         focused = field("Phone (optional)")
         pos = focused.translate_coordinates(app.window, 0, 0)
-        assert pos and pos[1] >= 0 and pos[1] + focused.get_allocated_height() <= 600, (
-            pos
-        )
+        top = app.scroll.translate_coordinates(app.window, 0, 0)[1]
+        assert top <= pos[1] and pos[1] + focused.get_allocated_height() <= top + app.scroll.get_allocated_height(), (pos, top)
         assert (
             button("Save patient").translate_coordinates(app.window, 0, 0)[1] < 552 + 1
         )
@@ -156,6 +166,8 @@ def main():
             and json.loads(store.current()["draft"])["provisional"]
         )
         snap("checklist")
+        snapshot_dialog("delete-encounter", lambda: button("Delete encounter").clicked())
+        assert store.current()["id"] == sid
         snapshot_dialog("leave-encounter", app.leave)
         app.go("guide", (sid, "ecg"))
         settle()
@@ -180,6 +192,14 @@ def main():
         click("Take Photo")
         snap("camera-permission")
         assert not button("Take Photo").get_sensitive()
+        worker.live = dict(session={"session_id": sid},
+            reading={"module3":{"weight":{"status":"waiting_for_station"}}},
+            radio={"status":"Gateway unavailable — captures stay saved"})
+        worker.observed = time.monotonic()
+        app.tick()
+        snap("camera-connected")
+        assert app.strip.get_layout().get_line_count() == 1
+        worker.observed = 0
         click("Cancel")
         app.show("audio", sid)
         settle()
@@ -247,7 +267,16 @@ def main():
         result.clicked()
         settle()
         assert app.screen == "profile"
+        patient_id = app.resolved(app.arg)["patient_id"]
         snap("patient-profile")
+        click("Edit patient")
+        assert field("Age in years").get_text() == "34"
+        snap("edit-patient")
+        field("Full name").set_text("Example Visitor Updated")
+        field("Age in years").set_text("35")
+        click("Save changes")
+        assert app.screen == "profile" and store.patient(patient_id)["age"] == 35
+        assert store.events(sid)[0]["session"] == sid
         app.show("history", sid)
         settle()
         snap("encounter-history")
@@ -259,6 +288,12 @@ def main():
         app.go("languages")
         settle()
         snap("language-picker")
+        adj = app.scroll.get_vadjustment()
+        assert app.scroll.get_overlay_scrolling() and adj.get_upper() > adj.get_page_size()
+        adj.set_value(adj.get_page_size()/2)
+        snap("language-list-scrolled")
+        assert adj.get_value() > 0
+        adj.set_value(0)
         click(LANGUAGES["bn"][0])
         combo("Dark")
         combo("Larger")
@@ -273,13 +308,14 @@ def main():
         app.home()
         settle()
         assert app.t("Start Screening") == "जाँच शुरू करें"
+        second = store.open(patient_id, False)
         for code, (native, script, _) in LANGUAGES.items():
             app.go("preferences")
             app.go("languages")
             click(native)
             app.home()
             settle()
-            assert app.pref["language"] == code and button(app.t("Start Screening"))
+            assert app.pref["language"] == code and button(app.t("Return to Encounter"))
             for w in children(app.content):
                 if isinstance(w, Gtk.Label):
                     assert w.get_layout().get_unknown_glyphs_count() == 0, (
@@ -290,6 +326,7 @@ def main():
             entry = next(w for w in children(app.content) if isinstance(w, Gtk.Entry))
             app.keyboard.show(entry, False, code)
             settle()
+            viewport()
             key = app.keyboard.root.get_children()[0].get_children()[0]
             key.clicked()
             settle()
@@ -297,7 +334,21 @@ def main():
             if code in ("ta", "ur"):
                 snap("keyboard-" + code)
             app.keyboard.hide()
+            app.show("camera", second)
+            worker.observed = time.monotonic()
+            app.tick()
+            settle()
+            viewport()
+            assert app.strip.get_layout().get_line_count() == 1
+            worker.observed = 0
             app.home()
+        app.pref["language"] = "en"
+        app.set_direction()
+        app.show("recover")
+        snapshot_dialog("delete-recovered-encounter", lambda: button("Delete encounter").clicked(), response=2)
+        assert app.screen == "home" and store.current() is None
+        assert not store.rows("SELECT id FROM sessions WHERE id=?", (second,))
+        assert store.patient(patient_id)["name"] == "Example Visitor Updated" and store.events(sid)
         hw.stop.set()
         app.window.destroy()
         store.db.close()

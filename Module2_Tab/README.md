@@ -1,10 +1,10 @@
 # Module 2 touchscreen app
 
-The Raspberry Pi Zero 2 W boots into a native GTK touchscreen kiosk. The home screen opens screening, patient records and device settings. The light theme uses the Immortals dashboard's Manrope typeface, Lucide icons, navy, mint and teal. A dark variant and larger text are available in App Settings. [Screenshots from the Pi](../artifacts/screenshots/module2/2026-12-10/README.md) · [Workflow specification](../docs/planning/IMMORTALS_DEVICE_APP_UI_WORKFLOW_SPEC.md)
+The Raspberry Pi Zero 2 W boots into a native GTK touchscreen kiosk. The home screen opens screening, patient records and device settings. The light theme uses the Immortals dashboard's Manrope typeface, Lucide icons, navy, mint and teal. A dark variant and larger text are available in App Settings. Swipe the page or use a mouse wheel. A slim scroll indicator appears as you scroll. [Screenshots from the Pi](../artifacts/screenshots/module2/2026-12-11/README.md) · [Workflow specification](../docs/planning/IMMORTALS_DEVICE_APP_UI_WORKFLOW_SPEC.md)
 
 ## Connect the display
 
-Connect the Zero's **mini-HDMI** to **HDMI IN** on the Waveshare panel. Connect the panel's separate **TOUCH** port to the Zero's **USB** data port with a micro-USB OTG host adapter and a data cable. The Zero's **PWR IN** port supplies power. Follow the panel's specified power arrangement. The kiosk selects HDMI-A-1 at 1024 × 600. Linux libinput handles USB HID touch hotplug. [Module 2 wiring](../docs/hardware/MODULE2_TAB_WIRING.md)
+Connect the Zero's **mini-HDMI** to **HDMI IN** on the Waveshare panel. Connect the panel's separate **TOUCH** port to the Zero's **USB** data port with a micro-USB OTG host adapter and a data cable. The Zero's **PWR IN** port supplies power. Follow the panel's specified power arrangement. The kiosk selects HDMI-A-1 at 1024 × 600 and rotates the interface 180° for this mounting. Labwc applies the matching rotation to USB touchscreen coordinates at connection. [Module 2 wiring](../docs/hardware/MODULE2_TAB_WIRING.md)
 
 ## Screen a patient offline
 
@@ -13,13 +13,17 @@ Connect the Zero's **mini-HDMI** to **HDMI IN** on the Waveshare panel. Connect 
 3. Choose **Review encounter** and **Save Encounter**. A fixed review and its original events stay on the tab. **Send to Gateway** releases the encounter. The tab distinguishes local save, durable gateway acceptance and cloud confirmation. **Done** returns to the home screen for another patient.
 4. After an interruption, reopen the unfinished encounter from the recovery screen. Earlier measurements, retakes, skipped tests and media keep their event IDs and capture times.
 
+Open **Patient Records**, choose the patient and tap **Edit patient** to correct their name, age, sex or optional phone. **Save changes** updates the tab immediately. Corrections also update the Pi 5 directory when connected. Existing submissions and their gateway registration details retain the original values.
+
+On the active checklist or recovery screen, **Delete encounter** asks for confirmation. An offline visit disappears from the tab immediately. When the Pi 5 may already hold the encounter, the tab queues its removal and keeps the originals until the Pi 5 acknowledges. If a record was already released elsewhere, the visit is retained in history. The patient and other visits remain available.
+
 The interface language selector covers English and all 22 Eighth Schedule languages. Catalogs and native-script keyboards work offline, including right-to-left input for Kashmiri, Sindhi and Urdu. The spoken-language control is separate and identifies English, Bengali or Hindi. Static UI translations include machine-assisted drafts from AI4Bharat IndicTrans2, with hand-authored Bengali and Hindi labels. Native-speaker review of clinical wording remains open. [IndicTrans2](https://github.com/AI4Bharat/IndicTrans2)
 
 ## Source and startup
 
 The laptop source is `Module2_Tab/`. The Pi launches the matching release through `/home/pi/Desktop/Immortals_Tab`. Private local SQLite data, original media and preferences are under `~/.local/share/immortals-tab` with owner-only directory access. Site configuration lives in `~/.config/immortals-tab`. Operator identity fields are reserved. The protected maintenance route uses SSH and sudo.
 
-From the laptop project root, use the existing private access note or omit `--access-note` for a password prompt. OpenSSH's trusted host entry for `module2.local` is used for deployment.
+From the laptop, connect with `ssh pi@module2.local`. The password is in the laptop's Git-ignored `.work/PI_ACCESS.md`. From the project root, use that note for synchronization or omit `--access-note` for a password prompt. OpenSSH's trusted host entry for `module2.local` is used for deployment.
 
 ```powershell
 python -B Module2_Tab/sync.py --push --access-note .work/PI_ACCESS.md
@@ -60,4 +64,4 @@ cd ~/Desktop/Immortals_Tab
 XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland python3 -B tests/kiosk_flow.py --captures /tmp/immortals-tab-screens
 ```
 
-The [development log](../docs/development/development.md) records the deployment and verification scope. Physical panel geometry, finger accuracy, the Pi 5 link and clinical hardware acceptance require their respective equipment. The bundled Manrope and Lucide licenses are included alongside their assets.
+The [development log](../docs/development/development.md) records the physical panel, touch, Pi 5 link and camera checks. The bundled Manrope and Lucide licenses are included alongside their assets.

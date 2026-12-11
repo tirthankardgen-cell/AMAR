@@ -17,7 +17,7 @@ import time
 import uuid
 
 import main as sensors_v2
-from patient_common import operator_name, validate_clinical_capture
+from patient_common import operator_name, profile, validate_clinical_capture
 from module1_sensors import Acquisition
 from module1_links import INLINE_MEDIA, Links, Media
 from patient_common import date, frames, identifier, utc_now
@@ -74,7 +74,13 @@ class Controller:
                     session,json_extract(info,'$.stream_id'),json_extract(info,'$.chunk_index')) WHERE kind='audio';
                 CREATE TABLE IF NOT EXISTS m1_media(id TEXT PRIMARY KEY, name TEXT NOT NULL,
                     digest TEXT NOT NULL, size INTEGER NOT NULL, state TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS m1_profile_edits(patient TEXT PRIMARY KEY, data TEXT NOT NULL);
+                CREATE VIEW IF NOT EXISTS m1_directory AS
+                    SELECT p.id, coalesce(e.data,p.data) AS data FROM patients p
+                    LEFT JOIN m1_profile_edits e ON e.patient=p.id;
+                CREATE TABLE IF NOT EXISTS m1_discards(session TEXT PRIMARY KEY, patient TEXT NOT NULL);
             ''')
+            self.db.create_function('casefold', 1, str.casefold)
             if 'operator' not in {row[1] for row in self.db.execute('PRAGMA table_info(m1_sessions)')}:
                 self.db.execute('ALTER TABLE m1_sessions ADD COLUMN operator TEXT')
         self.media.recover(self.db)
@@ -100,7 +106,7 @@ class Controller:
                 context = self.current()
                 response = dict(session=context, radio=self.radio.status(), links=dict(self.last_links))
                 if context:
-                    row = self.db.execute('SELECT data FROM patients WHERE id=?', (context['patient_id'],)).fetchone()
+                    row = self.db.execute('SELECT data FROM m1_directory WHERE id=?', (context['patient_id'],)).fetchone()
                     response['patient'] = json.loads(row[0])
                     if context['recording']:
                         response['recording_receipt'] = self.store.receipt(context['recording'])
@@ -113,7 +119,11 @@ class Controller:
                     response['device_status'].update({n:s['status'] for n,s in idle['module1'].items() if isinstance(s,dict)})
                 return response
             if op == 'patients':
-                return self.store.patients(str(req.get('search', ''))[:80], self.offset(req), limit=10)
+                search = str(req.get('search', ''))[:80].strip().casefold()
+                return [json.loads(row[0]) for row in self.db.execute(
+                    "SELECT data FROM m1_directory WHERE instr(casefold(json_extract(data,'$.name')||' '||id||' '||"
+                    "coalesce(json_extract(data,'$.patient_code'),'')),?)>0 "
+                    "ORDER BY casefold(json_extract(data,'$.name')),id LIMIT 10 OFFSET ?", (search, self.offset(req)))]
             if op == 'history':
                 self.context(req)
                 return self.history(req['session_id'], self.offset(req), 20)
@@ -134,6 +144,10 @@ class Controller:
             key = identifier(req.get('id'))
             digest = hashlib.sha256(compact(req).encode()).hexdigest()
             with self.store.transaction():
+                session = key if op == 'open' else req.get('session_id')
+                if op != 'discard' and session and self.db.execute(
+                        'SELECT 1 FROM m1_discards WHERE session=?', (session,)).fetchone():
+                    raise ValueError('Encounter was deleted')
                 prior = self.db.execute('SELECT digest,reply FROM m1_commands WHERE id=?', (key,)).fetchone()
                 if prior:
                     if prior[0] != digest:
@@ -143,9 +157,20 @@ class Controller:
                     raise ValueError('Event ID already exists')
                 if self.db.execute('SELECT COUNT(*) FROM m1_commands').fetchone()[0] >= 100000:
                     raise ValueError('Command storage full')
+                originals = []
+                if op == 'discard':
+                    originals = [r[0] for r in self.db.execute(
+                        'SELECT m.name FROM m1_media m JOIN m1_captures c ON c.id=m.id WHERE c.session=?',
+                        (req.get('session_id'),))]
                 reply = self.change(op, key, req)
                 self.db.execute('INSERT INTO m1_commands VALUES(?,?,?)', (key, digest, compact(reply)))
-            if op in ('open', 'close', 'again'):
+            if op == 'discard' and reply['discarded']:
+                for name in originals:
+                    try:
+                        (self.media.directory/name).unlink(missing_ok=True)
+                    except OSError:
+                        logging.warning('Deferred discarded original cleanup until media recovery')
+            if op in ('open', 'close', 'again') or op == 'discard' and not self.current():
                 self.start_mono = self.acq.begin()
                 self.stable.clear()
             return reply
@@ -165,10 +190,30 @@ class Controller:
     def change(self, op, key, req):
         if op == 'register':
             return self.radio.create_patient(small_text(req.get('name'), 80), req.get('age'), req.get('sex'), req.get('mobile_number'), req.get('created_by', req.get('operator', req.get('operator_name'))))
+        if op == 'edit_patient':
+            row = self.db.execute('SELECT data FROM m1_directory WHERE id=?', (req.get('patient_id'),)).fetchone()
+            if not row:
+                raise ValueError('Select a registered patient')
+            previous = json.loads(row[0])
+            edited = dict(previous)
+            for field in ('name', 'age', 'sex', 'mobile_number'):
+                edited[field] = req.get(field)
+            if edited['age'] != previous['age']:
+                edited['age_recorded_at'] = utc_now()
+            edited = profile(edited)
+            edited['profile_revision'] = previous.get('profile_revision', 0) + 1
+            # Gateway registration envelopes are immutable across retries.
+            self.db.execute('INSERT OR REPLACE INTO m1_profile_edits VALUES(?,?)',
+                            (edited['patient_id'], compact(edited)))
+            return edited
+        if op == 'discard':
+            return self.discard(req)
         if op == 'open':
             patient = req.get('patient_id')
             if not isinstance(patient, str) or not self.db.execute('SELECT 1 FROM patients WHERE id=?', (patient,)).fetchone():
                 raise ValueError('Select a registered patient')
+            if req.get('expect_idle') is True and self.current():
+                raise ValueError('Another session is open on the main unit. Finish it before starting this one.')
             now = utc_now()
             self.db.execute('UPDATE m1_sessions SET ended=? WHERE ended IS NULL', (now,))
             self.db.execute('INSERT INTO m1_sessions(id,patient,started,operator) VALUES (?,?,?,?)', (key, patient, now, operator_name(req.get('operator', req.get('operator_name')))))
@@ -205,6 +250,28 @@ class Controller:
             self.db.execute("UPDATE m1_media SET state='pending' WHERE state='draft'")
             return dict(released=cursor.rowcount)
         raise ValueError('Unknown operation')
+
+    def discard(self, req):
+        sid, patient = identifier(req.get('session_id')), req.get('patient_id')
+        if not self.db.execute('SELECT 1 FROM patients WHERE id=?', (patient,)).fetchone():
+            raise ValueError('Select a registered patient')
+        row = self.db.execute('SELECT patient FROM m1_sessions WHERE id=? UNION ALL '
+                              'SELECT patient FROM m1_discards WHERE session=?', (sid, sid)).fetchone()
+        if row and row[0] != patient:
+            raise ValueError('Patient/session mismatch')
+        captures = 'SELECT id FROM m1_captures WHERE session=?'
+        # An expired outbox receipt may already have reached the gateway.
+        released = self.db.execute("SELECT 1 FROM m1_captures c LEFT JOIN outbox o ON o.id=c.id "
+                                   "WHERE c.session=? AND o.state IS NOT 'draft' LIMIT 1", (sid,)).fetchone()
+        if released:
+            self.db.execute('UPDATE m1_sessions SET ended=coalesce(ended,?) WHERE id=?', (utc_now(), sid))
+            return dict(session_id=sid, discarded=False)
+        self.db.execute('INSERT OR IGNORE INTO m1_discards VALUES(?,?)', (sid, patient))
+        self.db.execute('DELETE FROM outbox WHERE id IN ('+captures+')', (sid,))
+        self.db.execute('DELETE FROM m1_media WHERE id IN ('+captures+')', (sid,))
+        self.db.execute('DELETE FROM m1_captures WHERE session=?', (sid,))
+        self.db.execute('DELETE FROM m1_sessions WHERE id=?', (sid,))
+        return dict(session_id=sid, discarded=True)
 
     def snapshot(self, session, traces=True):
         snap = self.acq.snapshot(self.start_mono, traces)

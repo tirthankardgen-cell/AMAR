@@ -3,6 +3,7 @@
 import logging
 import os
 from pathlib import Path
+import select
 import subprocess
 import threading
 import time
@@ -25,6 +26,9 @@ class Audio:
     def recover(self):
         journal = self.store.get("audio_chunk")
         if not journal:
+            return
+        # A pending discard owns the journal until the main unit acknowledges it.
+        if self.store.rows("SELECT id FROM sessions WHERE id=? AND phase='deleting'", (journal["session"],)):
             return
         path = Path(journal["path"])
         if self.store.rows("SELECT id FROM events WHERE id=?", (journal["id"],)):
@@ -171,6 +175,8 @@ class Audio:
 
 
 class Camera:
+    FRAME_TIMEOUT = 8.0
+
     def __init__(self, store):
         self.store = store
         self.preview_process = None
@@ -212,44 +218,68 @@ class Camera:
                 with subprocess.Popen(
                     cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
                 ) as proc:
-                    with self.guard:
-                        if self.generation != generation:
+                    try:
+                        with self.guard:
+                            if self.generation != generation:
+                                return
+                            self.preview_process = proc
+                        self._read_preview(proc.stdout, generation)
+                    finally:
+                        if proc.poll() is None:
                             proc.terminate()
-                            return
-                        self.preview_process = proc
-                    buf = bytearray()
-                    while self.generation == generation:
-                        block = proc.stdout.read1(8192)
-                        if not block:
-                            break
-                        buf.extend(block)
-                        end = buf.find(b"\xff\xd9")
-                        if end >= 0:
-                            begin = buf.find(b"\xff\xd8", 0, end)
-                            if begin >= 0:
-                                self.frame = bytes(buf[begin : end + 2])
-                            del buf[: end + 2]
-                        if len(buf) > 1024 * 1024:
-                            buf.clear()
-                    if proc.poll() is None:
-                        proc.terminate()
+                            try:
+                                proc.wait(timeout=1)
+                            except subprocess.TimeoutExpired:
+                                proc.kill()
             except OSError:
                 pass
-            if self.generation == generation:
-                self.preview_error = (
-                    "Camera unavailable. Check the connection and retry."
-                )
+            with self.guard:
+                if self.generation == generation:
+                    self.preview_process = self.frame = None
+                    self.preview_error = (
+                        "Camera unavailable. Check the connection and retry."
+                    )
 
         threading.Thread(target=produce, daemon=True).start()
 
-    def still(self, quality):
-        self.stop()
+    def _read_preview(self, stream, generation):
+        # A detected sensor can leave rpicam-vid alive but deliver no CSI frames.
+        deadline = time.monotonic() + self.FRAME_TIMEOUT
+        buf = bytearray()
+        while self.generation == generation:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            if not select.select([stream], [], [], min(0.5, remaining))[0]:
+                continue
+            block = stream.read1(8192)
+            if not block:
+                return
+            buf.extend(block)
+            while (end := buf.find(b"\xff\xd9")) >= 0:
+                begin = buf.find(b"\xff\xd8", 0, end)
+                if begin >= 0:
+                    with self.guard:
+                        if self.generation != generation:
+                            return
+                        self.frame = bytes(buf[begin : end + 2])
+                    deadline = time.monotonic() + self.FRAME_TIMEOUT
+                del buf[: end + 2]
+            if len(buf) > 1024 * 1024:
+                buf.clear()
+
+    def still(self, quality, generation=None):
+        if generation is None:
+            self.stop()
+            generation = self.generation
         self.store.space(4 * 1024 * 1024)
         key = uid()
         path = self.store.media / (key + ".jpg")
         stamp = now()
         try:
             for attempt in range(2):
+                if self.generation != generation:
+                    raise OSError("Camera capture canceled")
                 p = subprocess.run(
                     [
                         "rpicam-still",
@@ -275,6 +305,9 @@ class Camera:
                     return dict(id=key, path=str(path), at=stamp)
                 time.sleep(0.25)
             raise OSError("Camera unavailable")
+        except subprocess.TimeoutExpired as exc:
+            path.unlink(missing_ok=True)
+            raise OSError("Camera unavailable") from exc
         except BaseException:
             path.unlink(missing_ok=True)
             raise

@@ -16,6 +16,7 @@ from widgets import (
     GLib,
     box,
     label,
+    single_line,
     clear,
     css_class,
     Keyboard,
@@ -61,18 +62,20 @@ class App(EncounterScreens):
         register_font()
         self.set_direction()
         self.window = Gtk.Window(title="Immortals")
-        self.window.set_default_size(1024, 600)
+        screen = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+        geometry = screen.get_geometry()
+        self.window.set_default_size(geometry.width, geometry.height)
         self.window.set_decorated(False)
         self.window.connect("delete-event", lambda *_: True)
         self.root = box(True, 0)
         self.window.add(self.root)
-        self.top = css_class(box(spacing=12), "top")
+        self.top = css_class(box(spacing=12), "app-header")
         self.root.pack_start(self.top, False, False, 0)
         mark = css_class(box(), "brand-mark")
         mark.pack_start(icon_image("activity", 26, "#173d32"), True, True, 0)
         self.top.pack_start(mark, False, False, 0)
         self.top.pack_start(label("Immortals", "brand", False), False, False, 0)
-        self.top_state = label("")
+        self.top_state = single_line()
         self.top.pack_start(self.top_state, True, True, 0)
         self.clock = label("")
         self.top.pack_start(self.clock, False, False, 0)
@@ -83,10 +86,10 @@ class App(EncounterScreens):
             icon_only=True,
         )
         self.top.pack_start(self.status_button, False, False, 0)
-        self.strip = css_class(label(""), "strip")
+        self.strip = single_line("strip")
         self.root.pack_start(self.strip, False, False, 0)
         self.context = css_class(box(), "context")
-        self.who = label("")
+        self.who = single_line()
         self.context.pack_start(self.who, True, True, 0)
         self.resume_button = self.button("Return to Encounter", self.resume)
         self.context.add(self.resume_button)
@@ -102,8 +105,9 @@ class App(EncounterScreens):
         self.root.pack_start(self.message, False, False, 0)
         self.message_until = 0
         self.scroll = Gtk.ScrolledWindow()
-        self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.scroll.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.AUTOMATIC)
         self.scroll.set_kinetic_scrolling(True)
+        self.scroll.set_overlay_scrolling(True)
         self.root.pack_start(self.scroll, True, True, 0)
         self.content = box(True, 9)
         for side in ("start", "end", "top", "bottom"):
@@ -233,7 +237,7 @@ class App(EncounterScreens):
         self.text(title, "small")
         w = Gtk.Entry()
         w.set_max_length(limit)
-        w.set_text(str(value or ""))
+        w.set_text("" if value is None else str(value))
         w.set_placeholder_text(self.t(title))
         w.connect("changed", lambda e: self.act(lambda: changed(e.get_text())))
         w.connect(
@@ -278,11 +282,14 @@ class App(EncounterScreens):
             destroy_with_parent=True,
         )
         dlg.set_default_size(510, -1)
+        dlg.set_decorated(False)
         dlg.get_content_area().set_border_width(20)
         dlg.get_content_area().add(label(self.t(title), "subtitle"))
         dlg.get_content_area().add(label(self.t(body)))
         for i, (name, _) in enumerate(choices):
-            dlg.add_button(self.t(name), i + 1)
+            control = dlg.add_button(self.t(name), i + 1)
+            if name == "Delete encounter":
+                css_class(control, "destructive")
         dlg.show_all()
         response = dlg.run()
         dlg.destroy()
@@ -339,33 +346,29 @@ class App(EncounterScreens):
         live = self.worker.live if self.worker.connected else {}
         reading = live.get("reading") or {}
         extras = reading.get("module1", {})
-        scale = reading.get("module3", {})
-        radio = live.get("radio", {})
         tabv = self.hw.local.get("battery_v")
         mainv = extras.get("battery", {}).get("values", {}).get("voltage_v")
-        gps = extras.get("gps", {}).get("status") or live.get("device_status", {}).get(
-            "gps"
-        )
-        latest = radio.get("submission") or {}
+        scale = reading.get("module3", {}).get("weight", {}).get("status")
+        gps = extras.get("gps", {}).get("status") or live.get("device_status", {}).get("gps")
+        radio = live.get("radio", {})
+        zigbee = (radio.get("status") or "").partition(" — ")[0]
+        compact = {
+            "waiting_for_station": "Offline", "waiting_for_fresh_sample": "Waiting",
+            "no_fix": "No fix", "fix": "Fix", "ready": "Ready",
+            "Connecting to gateway": "Connecting", "Gateway unavailable": "Offline",
+            "Saved on sender": "Pending", "Syncing all saved records with gateway": "Pending",
+        }
+        def short(value):
+            return self.t(compact.get(value, (value or "—").replace("_", " ")))
+
         self.strip.set_text(
             "   ·   ".join(
                 (
                     "Pi 5  " + link,
-                    "BLE  "
-                    + (
-                        str(scale.get("weight", {}).get("status", "—")).replace(
-                            "_", " "
-                        )
-                    ),
-                    "Zigbee  " + str(radio.get("status") or "—")[:28],
-                    self.t("Cloud")
-                    + "  "
-                    + (
-                        self.t("Confirmed")
-                        if latest.get("state") == "uploaded"
-                        else "—"
-                    ),
-                    "GPS  " + str(gps or "—")[:12],
+                    "BLE  " + short(scale),
+                    "Zigbee  " + short(zigbee),
+                    self.t("Cloud") + "  " + (self.t("Confirmed") if (radio.get("submission") or {}).get("state") == "uploaded" else "—"),
+                    "GPS  " + short(gps),
                     self.t("Tab") + "  " + (f"{tabv:g} V" if tabv else "—"),
                     self.t("Main") + "  " + (f"{mainv:g} V" if mainv else "—"),
                 )
@@ -475,6 +478,8 @@ class App(EncounterScreens):
         )
         self.action("Resume Encounter", self.resume, True)
         self.action("Keep draft & go home", self.home)
+        if not ctx["released"]:
+            self.delete_action(ctx["id"])
 
     def page_home(self, _):
         self.heading("Screening station")
@@ -533,7 +538,7 @@ class App(EncounterScreens):
                 )
             )
             waiting = self.store.rows(
-                "SELECT count(*) AS n FROM sessions WHERE fixed IS NOT NULL AND id IN (SELECT session FROM events WHERE withdrawn=0 AND stage!='uploaded')"
+                "SELECT count(*) AS n FROM sessions WHERE fixed IS NOT NULL AND phase!='deleting' AND id IN (SELECT session FROM events WHERE withdrawn=0 AND stage!='uploaded')"
             )[0]["n"]
             accepted = self.store.rows(
                 "SELECT observed FROM receipts WHERE stage IN ('gateway','uploaded') ORDER BY observed DESC LIMIT 1"
@@ -604,12 +609,25 @@ class App(EncounterScreens):
         refresh()
 
     def page_register(self, _):
-        self.heading("Add New Patient")
-        form = self.store.get("registration_form", {})
+        self.patient_form()
+
+    def page_edit(self, key):
+        patient = self.resolved(key)
+        if not patient:
+            raise ValueError("Select a saved patient.")
+        self.patient_form(patient)
+
+    def patient_form(self, patient=None):
+        self.heading("Edit patient" if patient else "Add New Patient", self.identity(patient) if patient else None)
+        if patient:
+            form = dict(patient, mobile=patient.get("mobile_number", ""))
+        else:
+            form = self.store.get("registration_form", {})
 
         def set_value(k, v):
             form[k] = v
-            self.store.put("registration_form", form)
+            if patient is None:
+                self.store.put("registration_form", form)
 
         for title, k, number in (
             ("Full name", "name", False),
@@ -629,13 +647,17 @@ class App(EncounterScreens):
             form.get("sex", "Select"),
             lambda v: set_value("sex", v),
         )
-        if form.get("portrait"):
-            self.content.add(picture(form["portrait"]["path"]))
-        self.content.add(
-            self.button("Patient photo", lambda: self.go("camera", "portrait"))
-        )
+        if patient is None:
+            if form.get("portrait"):
+                self.content.add(picture(form["portrait"]["path"]))
+            self.content.add(self.button("Patient photo", lambda: self.go("camera", "portrait")))
 
         def save():
+            if patient:
+                self.store.edit_patient(patient["patient_id"], form["name"], form["age"], form["sex"], form["mobile"])
+                self.worker.refresh()
+                self.back()
+                return
             profile = validate_profile(
                 form.get("name", ""),
                 form.get("age", ""),
@@ -646,7 +668,7 @@ class App(EncounterScreens):
             self.worker.refresh()
             self.show("confirm", key)
 
-        self.action("Save patient", save, True)
+        self.action("Save changes" if patient else "Save patient", save, True)
 
     def resolved(self, key):
         return self.store.patient(key) or self.store.patient(
@@ -690,7 +712,7 @@ class App(EncounterScreens):
         )
         self.text("Encounter history", "subtitle")
         history = self.store.rows(
-            "SELECT * FROM sessions WHERE patient=? ORDER BY started DESC",
+            "SELECT * FROM sessions WHERE patient=? AND phase!='deleting' ORDER BY started DESC",
             (p["patient_id"],),
         )
         if not history:
@@ -708,6 +730,7 @@ class App(EncounterScreens):
             self.action(
                 "Start Screening", lambda: self.go("confirm", p["patient_id"]), True
             )
+        self.action("Edit patient", lambda: self.go("edit", p["patient_id"]))
 
     def page_settings(self, _):
         self.heading("Device & Settings")
@@ -761,7 +784,7 @@ class App(EncounterScreens):
                 ),
                 (
                     "Camera",
-                    self.t("Ready")
+                    self.t(self.camera.preview_error or ("Ready" if self.camera.frame else "Camera detected"))
                     if hw.get("camera")
                     else self.t("Camera unavailable"),
                 ),

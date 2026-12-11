@@ -38,6 +38,14 @@ def label(text, style=None, wrap=True):
     return w
 
 
+def single_line(style=None):
+    w = label("", style, False)
+    w.set_single_line_mode(True)
+    w.set_ellipsize(Pango.EllipsizeMode.END)
+    w.set_width_chars(1)
+    return w
+
+
 def clear(container):
     for child in container.get_children():
         child.destroy()
@@ -52,11 +60,11 @@ def palette(dark, large):
     return f"""
     * {{font-family:'Manrope','Manrope ExtraLight','Noto Sans','Noto Sans Bengali','Noto Sans Devanagari',Sans; font-size:{19 if large else 16}px;}}
     window, .page {{background:{bg}; color:{ink};}} label {{color:{ink};}}
-    .top {{background:#132b2c; padding:6px 18px;}} .top label {{color:#eff8f3;}}
+    .app-header {{background:#132b2c; padding:6px 18px;}} .app-header label {{color:#eff8f3;}}
     .brand-mark {{background:#cae9ce;border-radius:10px;min-width:38px;min-height:38px;margin:4px 0;}}
-    .top button {{background:#e4eee7;border-color:#cae9ce;}}
+    .app-header button {{background:#e4eee7;border-color:#cae9ce;}}
     .brand {{font-family:'Manrope','Manrope ExtraLight',Sans;font-size:19px;font-weight:bold;letter-spacing:1px;}}
-    .strip {{background:{fill};padding:3px 18px;}} .strip label {{font-size:13px;color:{muted};}}
+    .strip {{background:{fill};padding:3px 18px;font-size:13px;color:{muted};}}
     .status {{font-weight:bold;}}
     .title {{font-family:'Manrope','Manrope ExtraLight','Noto Sans Bengali','Noto Sans Devanagari',Sans;font-size:{35 if large else 31}px;font-weight:bold;}}
     .subtitle {{font-size:19px;font-weight:bold;}} .muted {{color:{muted};}}
@@ -72,6 +80,7 @@ def palette(dark, large):
     button.primary:active {{background:#0c5647;}}
     button.primary:disabled {{background:{fill};border-color:{line};}}
     button.primary:disabled label {{color:{muted};}}
+    button.destructive label {{color:{'#ffafa8' if dark else '#9c3933'};}}
     .icon-badge {{background:#cae9ce;border-radius:12px;}} .tile {{padding:20px;border-radius:16px;}} .tile label {{font-weight:normal;}} .tile .subtitle {{font-family:'Manrope','Manrope ExtraLight',Sans;font-size:21px;font-weight:bold;}}
     button.primary image {{color:#ffffff;}}
     .panel {{background:{card};border:1px solid {line};border-radius:16px;padding:12px;}}
@@ -81,7 +90,16 @@ def palette(dark, large):
     .keyboard {{background:{fill};padding:3px 8px;}} .keyboard button {{min-width:38px;padding:0 4px;}}
     checkbutton {{min-height:48px;}} check {{min-height:24px;min-width:24px;}}
     dialog .dialog-action-area button {{min-height:48px;}}
-    scrollbar slider {{min-width:8px;background:{line};}}
+    scrollbar, scrollbar trough {{background:transparent;border:0;box-shadow:none;}}
+    scrollbar {{-GtkScrollbar-has-backward-stepper:false;-GtkScrollbar-has-forward-stepper:false;
+      -GtkScrollbar-has-secondary-backward-stepper:false;-GtkScrollbar-has-secondary-forward-stepper:false;}}
+    scrollbar button {{min-height:0;min-width:0;padding:0;margin:0;border:0;background:transparent;}}
+    scrollbar.vertical, scrollbar.vertical trough {{min-width:0;padding:0;margin:0;}}
+    scrolledwindow undershoot, scrolledwindow overshoot {{background:none;}}
+    scrollbar.vertical slider {{min-width:4px;min-height:32px;margin:2px 3px;
+      border:0;border-radius:8px;box-shadow:none;background:{'#819e96' if dark else '#81968e'};}}
+    scrollbar.vertical:hover slider, scrollbar.vertical.dragging slider {{
+      min-width:6px;margin:2px;background:{'#b3cfc3' if dark else '#526e62'};}}
     """.encode()
 
 

@@ -20,6 +20,10 @@ artifacts/screenshots/module2/*
 artifacts/screenshots/module2/2026-12-10/*
 !artifacts/screenshots/module2/2026-12-10/*.png
 !artifacts/screenshots/module2/2026-12-10/README.md
+!artifacts/screenshots/module2/2026-12-11/
+artifacts/screenshots/module2/2026-12-11/*
+!artifacts/screenshots/module2/2026-12-11/*.png
+!artifacts/screenshots/module2/2026-12-11/README.md
 !artifacts/README.md
 !artifacts/validation/
 artifacts/validation/*
