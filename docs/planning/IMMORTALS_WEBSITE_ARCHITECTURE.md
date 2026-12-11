@@ -2,20 +2,22 @@
 
 **11 December 2026 · Implemented but not fully verified**
 
-Immortals will have a public home page and a staff dashboard. Visitors can learn
+Immortals has a public home page and a staff dashboard. Visitors can learn
 about the device and the screening workflow. Invited staff sign in to manage the
 service, review patient records or operate a screening site. This plan follows
 the patient record requirements and consent policy in the master plan.
 [Master plan, Section 7](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md#7-firebase-data-model-and-website)
 
-The preceding production release opened directly to the patient directory and
-used public Firebase rules. The new standalone source adds the public site,
-invited staff profiles, administrator approval, doctor grants, operator intake,
-and server-authorized patient views, originals and PDF export. Its checked-in
-rules close direct browser access. A Git publication and a production Firebase
-cutover are separate operations. The local doctor workflow passed using fictional
-records on the Auth, Firestore and Storage emulators. Hosted staging and
-production commissioning are pending.
+The 11 December production release serves the public home at `/`. It handles
+staff membership, patient grants, operator intake, image originals and PDF
+exports on the server. Firestore and Storage rules are active on both targets.
+Production retained all 11 existing patient records in place. Fictional staging
+uses a named Firestore database, a separate Storage bucket and an Identity
+Platform tenant in the same Blaze project. Hosted staging exercised doctor
+approval, operator intake, export and grant revocation. The production owner
+account has the super-admin role. Verified historical visit mappings and grants
+are required before a doctor can open a real record.
+[Production home](https://immortals-dashboard.vercel.app) · [Release evidence](../development/development.md)
 [Website guide](../../Immortals-dashboard/README.md) · [Patient history and PDF contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md) · [Firestore rules](../../Immortals-dashboard/firestore.rules) · [Storage rules](../../Immortals-dashboard/storage.rules)
 
 [Create a doctor profile and configure the staff pilot](../../Immortals-dashboard/docs/STAFF_ACCESS.md)
@@ -29,7 +31,7 @@ Use a conventional public header with **Home**, **How it works**, **About**, **C
 | `/` | Public landing and home page with a product overview, a short workflow, and the sign-in link. |
 | `/how-it-works`, `/about`, `/contact`, `/privacy` | Public product, project, enquiry and privacy information. Direct enquiries to the project contact channel. |
 | `/demo` | Public, clearly labelled fictional demonstration using the existing sample records. Serve the demo from bundled fixtures independent of production patient services. |
-| `/login` | Staff sign-in, invite acceptance and account recovery. A successful sign-in opens the appropriate dashboard or an authorized deep link. |
+| `/login` | A single-viewport screen with Doctor and Operator login, an Administrator login link, invitation acceptance and account recovery. The operator is the device staff member. A successful sign-in opens the appropriate dashboard or an authorized deep link. |
 | `/dashboard` | Signed-in home. Super admins see account and site management. Doctors see patient search. Device operators see intake and assigned devices. |
 | `/dashboard/patients`, `/dashboard/patients/[patientId]` | Authorized patient directory and record. Intake exposes the permitted subset to device operators. |
 | `/dashboard/admin/*`, `/dashboard/operations/*` | User, site, access and device administration, and the assigned-site operator workspace, respectively. |
@@ -65,7 +67,7 @@ flowchart LR
 ```
 
 - **Website.** Keep the standalone Next.js/Vercel checkout. Public pages and the fictional demo run independently of clinical data. All staff reads and writes for patient records, images and operations go through the Next.js server. Use a dedicated website service identity for permitted cloud operations, with account administration privileges isolated from routine record access. Keep the gateway service identity on the receiver.
-- **Sign-in.** Use Firebase Auth with verified work email and invitations. Check the clinician's identity and approved scope before activating a doctor. Bootstrap the first super admin through a controlled setup and require multifactor authentication for super admins and doctors. Select the supported MFA provider and recovery process in staging.
+- **Sign-in.** Use Firebase Auth with verified work email and invitations. Check the clinician's identity and approved scope before activating a doctor. Super admins and doctors verify an enrolled phone with SMS. Country selection, code confirmation, resend and return to sign-in use the single-viewport login layout. The first administrator is bound to the owner's verified Firebase account. The organization handles lost-factor identity verification.
 - **Session.** The server verifies the Firebase identity and issues an expiring `HttpOnly`, `Secure`, `SameSite` session cookie. Protect state-changing requests from cross-site submission. Every private request checks the session, revocation and the current active staff record before checking permissions for the requested action. On sign-out, clear session and private client state. Disabling an account or revoking a grant takes effect on the next private request.
 - **Enforcement.** Use one server authorization policy for lists, deep links, mutations, images and report data. Firestore and Storage rules deny direct browser access to protected paths. Server and gateway SDKs use IAM, so the website checks authorization before each privileged operation. Serve patient responses with private, no-store caching and authenticate image requests individually. Replace browser Firebase listeners with bounded authorized refreshes that still use capture time for freshness.
 - **Device sync.** Module 1, the tab and the scale continue to operate locally. The receiver writes device data and uploads originals to Firebase when connected. Keep patient IDs, monitoring-session and event IDs, original capture times, quality labels, nulls, waveform gaps, optical/ECG rate separation and idempotent retry behavior.
@@ -87,8 +89,11 @@ Serve image originals through the authorized server and retire old Firebase down
 
 ## Implementation order and acceptance
 
-Use a separate Firebase project with fictional records for staging and point
-Vercel preview builds at that project.
+Use the named `staff-staging` Firestore database, dedicated staging image
+bucket, separate Auth tenant and scoped service accounts in `immortals-3`
+for the protected pilot branch. Keep production on the existing default
+database and bucket in Mumbai. Site mappings and consent grants are additive.
+Existing patient records and gateway submissions retain their identities.
 
 | Phase | Work | Acceptance |
 | --- | --- | --- |
@@ -103,7 +108,7 @@ Run the website build and regression suite (`npm run check`), Firebase Auth/Fire
 ## Decisions for the pilot
 
 - Confirm the doctor scope. The proposed default is any authorized patient in the doctor's assigned clinic or camp. Confirm if verified doctors need cross-site coverage, which record types it includes and who can approve it.
-- Name the initial super admin and the people who can verify clinicians, record consent, approve grants and handle revocations. Confirm the MFA and account recovery process.
+- The owner designated the first super admin by verified email and Firebase UID. That administrator can verify clinicians, record consent, approve grants and revoke access. Staff use phone MFA. Confirm the organization's recovery procedure for lost factors.
 - Confirm which fields and attachments device operators need for intake, which users can export reports, and the retention and deletion rules for records, media, exports and audit events.
 
 [Implementation status](IMPLEMENTATION_STATUS.md) · [Project documentation](../README.md)

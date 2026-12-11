@@ -61,8 +61,7 @@ def upload_original(job, inbox, bucket, patient_open, timeout):
     blob = bucket.blob(name)
     body, content_type = original(job, inbox)
     blob.metadata = dict(kind=job['kind'], session_id=job['session'], captured_at=job['captured'],
-                         operator=job['operator'], caption=job['caption'], sha256=job['digest'],
-                         firebaseStorageDownloadTokens=str(uuid.uuid4()))
+                         operator=job['operator'], caption=job['caption'], sha256=job['digest'])
     blob.cache_control = 'private, no-store'
     try:
         blob.upload_from_string(body, content_type=content_type, if_generation_match=0, timeout=timeout, retry=None)

@@ -46,7 +46,7 @@ class FirestoreBackend:
         app = firebase_admin.initialize_app(credentials.Certificate(credential) if credential else credentials.ApplicationDefault(),
                                            {'projectId': config['project_id']}, name='immortals-gateway-'+uuid.uuid4().hex)
         self.app, self.config = app, config
-        self.db = firestore.client(app=app)
+        self.db = firestore.client(app=app, database_id=config.get('database_id'))
         self.firestore, self.timeout = firestore, config.get('request_timeout_seconds', 10)
 
     def upload_image(self, job):

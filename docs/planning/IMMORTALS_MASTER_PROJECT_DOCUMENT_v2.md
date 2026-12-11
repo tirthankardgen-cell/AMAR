@@ -389,6 +389,10 @@ The owner directed implementation of the [website architecture](IMMORTALS_WEBSIT
 
 ### 7.4 Current access posture — important
 
+**Production update, 11 December 2026.** The owner-authorized deployment supersedes the public prototype access described below. Signed-out visitors see the public home and fictional demo. Invited doctors use **Doctor login**, device staff use **Operator login**, and the designated super admin uses **Administrator login**. The server checks membership, scope and consent grants on each patient request. Deployed Firestore and Storage rules deny direct browser access. The original production database and bucket retain their records in place, with fictional staging isolated in the same Blaze project. Hosted staging verified MFA, clinical review, operator intake, private image and report access, and grant revocation. The physical gateway and clinical field workflow still require on-device acceptance. [Website architecture and release evidence](IMMORTALS_WEBSITE_ARCHITECTURE.md)
+
+**Historical prototype posture, 12 November to 10 December 2026.**
+
 The 10 December 2026 update in Section 7.3.1 adds profile corrections and Storage uploads to the existing public workspace. Operator names are self-reported.
 
 As of 12 November 2026, the supplied upgrade plan says patient documents and subcollections are publicly readable without sign-in, website registration is public subject to validation and an atomic counter, and confirmed deletion is public. This is a temporary posture explicitly recorded in the supplied source. Patient health data is sensitive: before real-world deployment, review the access model, obtain appropriate authorization/consent, restrict access to authenticated authorized users, audit deletion, and test security rules. Do not treat public access as a production-healthcare security recommendation. The owner should explicitly approve any change to this posture.
@@ -400,6 +404,8 @@ The public website can create a patient using registrar `57454201`; sender-creat
 Patient and doctor access must be authenticated, limited to the authorized patient/records and governed by recorded consent or another applicable authorization. Define sharing scope, revocation, retention and audit events across records, transcripts, originals and generated summaries. Do not introduce a mandatory health-worker account or a new worker role merely to operate the device. Operator training remains a field-release requirement.
 
 **Status: Not started / planned.** Patient/doctor authorization, consent scope, revocation and audit need design and acceptance checks. These are documentation requirements; they do not change the temporary website/access posture recorded in Section 7.4 or establish live access-control implementation.
+
+**11 December 2026 update — Implemented but not fully verified.** The staff release implements the doctor's consent-scoped access, revocation and audit workflow from this section. Real clinic authorization, historical site mapping, organizational retention and lost-factor recovery decisions remain with the owner. Patient self-service remains planned. A staff web account is optional for the offline field operator. [Current implementation status](IMPLEMENTATION_STATUS.md)
 
 ## 8. Phase 2 — offline speech transcription and speaker differentiation
 
