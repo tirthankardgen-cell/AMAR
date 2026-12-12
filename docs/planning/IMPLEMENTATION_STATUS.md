@@ -9,7 +9,7 @@ The module entries below identify the hardware used for each check and the
 acceptance work still open. Repository checks are recorded in the
 [development log](../development/development.md).
 
-**AMAR identity, 11 December 2026 — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. Synchronization and a physical display check await the Pi. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](IMMORTALS_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
+**AMAR identity — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. On 12 December 2026 the AMAR source was synchronized to both available Pis: Module 1 restarted on the rebranded service, and Module 2 switched to release `b97f0c439746e7b31032` and rendered the AMAR home screen on the physical 1024 × 600 panel with the Pi 5 link connected. The latest touch and sensor acceptance remains the 11 December bench run. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](IMMORTALS_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
 
 **Public web origin, 12 December 2026 — Done and verified.** The production home links all four portals. The home and Public Health pages publish canonical and social URLs on the new host. Firebase Authentication authorizes the host, and a signed-out Chrome session followed AMAR Clinical's Google sign-in to Google Accounts. The production Storage bucket returned the new origin on GET and PUT preflights. [AMAR Connect](https://amar-connect.vercel.app/) · [Hosting settings](../../Immortals-dashboard/docs/STAFF_ACCESS.md#hosted-pilot-and-cutover) · [Verification record](../development/development.md)
 
@@ -81,6 +81,10 @@ acceptance is established by this document adoption.
   and still tests. Direct raw capture of the sensor's internal color bars
   also returned zero bytes on both Pi 5 ports with the same ribbon.
   Camera capture, native-speaker review, clinical sensors, audio, battery and dock acceptance remain open.
+  On 12 December the AMAR release was synchronized to the tab and the
+  physical AMAR home screen rendered with the Pi 5 link connected at
+  1024 × 600; the [12 December capture](../../artifacts/screenshots/module2/2026-12-12/README.md)
+  records it.
   The stock-based circuit assigns one
   TP4056 and one MBR4045PT to the tab. It needs one additional 1S booster.
   Verify its actual screen/processor load and the shunt and regulator ratings.

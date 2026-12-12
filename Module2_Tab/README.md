@@ -21,7 +21,7 @@ The interface language selector covers English and all 22 Eighth Schedule langua
 
 ## Source and startup
 
-The header uses `icons/amar-icon.png`, sized from the project favicon. Startup uses `icons/amar-logo.png`, cropped from the supplied ECG logo. Both PNGs ship in the offline release. The linked Pi screenshot galleries record the earlier device release.
+The header uses `icons/amar-icon.png`, sized from the project favicon. Startup uses `icons/amar-logo.png`, cropped from the supplied ECG logo. Both PNGs ship in the offline release. The linked Pi screenshot galleries record the earlier and the synchronized AMAR device releases.
 
 The laptop source is `Module2_Tab/`. The Pi launches the matching release through `/home/pi/Desktop/Immortals_Tab`. Private local SQLite data, original media and preferences are under `~/.local/share/immortals-tab` with owner-only directory access. Site configuration lives in `~/.config/immortals-tab`. Operator identity fields are reserved. The protected maintenance route uses SSH and sudo.
 
