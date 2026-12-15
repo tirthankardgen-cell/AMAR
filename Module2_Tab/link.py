@@ -98,6 +98,7 @@ class Workers:
         self.stop = threading.Event()
         self.signal = threading.Event()
         self.live, self.observed, self.failure = {}, 0, "Connecting"
+        self.seen = None
         self.page = 0
         self.receipt_offset = 0
         self.history_session, self.history_offset = None, 0

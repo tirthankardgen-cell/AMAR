@@ -313,6 +313,31 @@ class ScaleStationTests(unittest.TestCase):
         self.assertEqual(data["unit"], "kg")
         self.assertEqual(data["source"], "Module 3 load cells")
 
+    def test_a_skewed_main_unit_clock_does_not_stale_a_fresh_reading(self):
+        now = datetime.now(timezone.utc)
+        ctx = {
+            "id": uid(),
+            "patient": "Test",
+            "started": (now - timedelta(seconds=20)).isoformat(),
+        }
+        # Module 1 writes the sample time with its own clock. The reply was just
+        # received, so freshness must follow the receipt time, not the skew.
+        stamp = (now - timedelta(minutes=89)).isoformat()
+        live = dict(
+            session=dict(session_id=ctx["id"], patient_id="Test"),
+            reading=dict(
+                module3=dict(
+                    weight=dict(value=72.4, unit="kg", status="ready", observed_at=stamp)
+                )
+            ),
+        )
+        status, data = Guide("weight", {"weight": True}).sample(
+            ctx, live, True, {}, now.isoformat()
+        )
+        self.assertIsNotNone(data, status)
+        self.assertEqual(data["value"], 72.4)
+        self.assertEqual(data["captured_at"], stamp)
+
     def test_unapproved_station_does_not_report_a_reading(self):
         now = datetime.now(timezone.utc)
         ctx = {

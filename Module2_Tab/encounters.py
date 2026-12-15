@@ -265,7 +265,11 @@ class EncounterScreens:
 
         def refresh():
             status, data = guide.sample(
-                ctx, self.worker.live, self.worker.connected, self.hw.ir
+                ctx,
+                self.worker.live,
+                self.worker.connected,
+                self.hw.ir,
+                self.worker.seen,
             )
             if aim is not None and not self.hw.ir:
                 aim.off()

@@ -93,13 +93,22 @@ STATION_STATES = {
 }
 
 
-def age(stamp):
+def age(stamp, at=None):
+    """Seconds since `stamp`, optionally measured from a supplied reference.
+
+    Sensor timestamps are written by Module 1 while the tab keeps its own
+    clock, so a freshness check must measure from when the poll was received
+    rather than from the tab's wall clock.
+    """
     if not stamp:
         return float("inf")
     try:
-        return (
-            datetime.now(timezone.utc) - datetime.fromisoformat(stamp)
-        ).total_seconds()
+        reference = (
+            datetime.fromisoformat(at)
+            if isinstance(at, str)
+            else at or datetime.now(timezone.utc)
+        )
+        return (reference - datetime.fromisoformat(stamp)).total_seconds()
     except (ValueError, TypeError):
         return float("inf")
 
@@ -446,7 +455,14 @@ class Guide:
             return GATES[key]
         return STATION_STATES.get(status, "Weight station is not ready")
 
-    def sample(self, session, live, connected, ir):
+    def sample(self, session, live, connected, ir, seen_at=None):
+        """Evaluate one live sample.
+
+        `seen_at` is the tab time at which the `live` reply was received. The
+        sensor timestamps inside that reply are written by Module 1, whose
+        clock is not guaranteed to match the tab's, so freshness is measured
+        from the receipt time instead of subtracting two wall clocks.
+        """
         key = self.key
         if key == "bp" or key in GATES and not self.approval.get(key):
             self.reset()
@@ -494,10 +510,11 @@ class Guide:
                     val = None
                 if key == "ecg" and (not wave or len(wave.get("values", [])) < 4):
                     val = None
+        anchor = stamp if key == "temp" or not seen_at else seen_at
         if (
             not finite(val)
-            or not -2 <= age(stamp) <= 3
-            or age(stamp) > age(session["started"])
+            or not -2 <= age(anchor) <= 3
+            or age(anchor) > age(session["started"])
             or (key == "spo2" and not 0 < val <= 100)
             or (key != "temp" and val <= 0)
         ):
