@@ -3,9 +3,9 @@ Description=AMAR v2 patient Zigbee and Firebase gateway
 After=network.target
 [Service]
 Type=simple
-User=pi
-WorkingDirectory=/home/pi/Desktop/Immortals_Receiver_v2
-ExecStart=/home/pi/Desktop/Immortals_Receiver_v2/.venv/bin/python /home/pi/Desktop/Immortals_Receiver_v2/main.py
+User=module0
+WorkingDirectory=/home/module0/Desktop/Immortals_Receiver_v2
+ExecStart=/home/module0/Desktop/Immortals_Receiver_v2/.venv/bin/python /home/module0/Desktop/Immortals_Receiver_v2/main.py
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30

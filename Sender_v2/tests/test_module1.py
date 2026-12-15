@@ -173,6 +173,8 @@ class HubTests(unittest.TestCase):
         radio = module1.Module1Radio(acquisition, module1.sensors_v2.zigbee_config, module1.sensors_v2.zigbee_message, self.root)
         self.media = Media(self.root/'media', self.root, self.cfg)
         self.app = module1.Controller(acquisition, radio, self.media)
+        radio.controller = self.app
+        radio.focus_patient = lambda: (self.app.current() or {}).get('patient_id')
         self.links = Links.__new__(Links)
         self.links.app, self.links.token = self.app, b'local-test-key'
 
@@ -263,6 +265,106 @@ class HubTests(unittest.TestCase):
         self.assertEqual((live['session']['session_id'], live['patient']), (sid, changed))
         self.command('record', session_id=sid, patient_id=pid)
         self.assertEqual(self.app.store.pending(('draft',))[0]['patient'], original)
+
+    def test_registration_and_edit_queue_for_the_gateway_until_acknowledged(self):
+        original = self.command('register', name='Sync Fixture', age=25, sex='Other')
+        pid = original['patient_id']
+        queued = self.app.store.pending_patients(8)
+        self.assertEqual([item['patient_id'] for item in queued], [pid])
+        self.assertEqual(queued[0]['profile_revision'], 0)
+        self.command('edit_patient', patient_id=pid, name='Sync corrected', age=26, sex='Female')
+        queued = self.app.store.pending_patients(8)
+        self.assertEqual((queued[0]['name'], queued[0]['profile_revision']), ('Sync corrected', 1))
+        # Registration envelopes stay as originally recorded on the device.
+        self.assertEqual(self.app.store.patient(pid)['name'], 'Sync Fixture')
+        self.assertEqual(self.app.dispatch({'op':'patients','search':'sync corrected'}, 'wifi')[0]['name'], 'Sync corrected')
+        self.app.store.sync_ack(pid, 'synced')
+        self.assertEqual(self.app.store.pending_patients(8), [])
+        self.assertEqual(self.app.store.sync_counts(), {'synced': 1})
+
+    def test_gateway_deletion_removes_the_patient_and_closes_the_encounter(self):
+        original = self.command('register', name='Deletion Fixture', age=30, sex='Other')
+        pid = original['patient_id']
+        self.command('open', patient_id=pid)
+        self.app.radio.delete_patient(dict(patient_id=pid, deleted_at=utc_now(), revision=1))
+        self.assertIsNone(self.app.store.patient(pid))
+        self.assertIsNone(self.app.current())
+        self.assertEqual(self.app.store.pending_patients(8), [])
+        self.assertEqual(self.command('patients', search='deletion fixture'), [])
+        # A stale directory copy that arrives afterwards is ignored.
+        late = dict(original, name='Late copy', profile_revision=2, updated_at=utc_now())
+        self.assertEqual(self.app.apply_remote(late), 'stale')
+        self.assertEqual(self.command('patients', search='late copy'), [])
+
+    def test_gateway_correction_wins_only_when_its_revision_is_newer(self):
+        original = self.command('register', name='Merge Fixture', age=25, sex='Other')
+        pid = original['patient_id']
+        newer = dict(original, name='Staff correction', profile_revision=1, updated_at=utc_now())
+        self.assertEqual(self.app.apply_remote(newer), 'saved')
+        self.assertEqual(self.app.dispatch({'op':'patients','search':'staff correction'}, 'wifi')[0]['name'], 'Staff correction')
+        older = dict(original, name='Stale copy')
+        self.assertEqual(self.app.apply_remote(older), 'stale')
+        self.assertEqual(self.app.apply_remote(dict(newer)) , 'same')
+        self.assertEqual(self.app.dispatch({'op':'patients','search':'stale copy'}, 'wifi'), [])
+
+    def test_gateway_history_is_kept_without_its_media_bytes(self):
+        patient = self.command('register', name='History Fixture', age=25, sex='Other')
+        pid = patient['patient_id']
+        records = [dict(submission_id=uid(), session_id=uid(), kind='transcript',
+                        captured_at='2026-12-15T05:00:00+00:00',
+                        data=dict(text='সূত্র', quality='operator', original_base64='AAAA')),
+                   dict(submission_id=uid(), session_id=uid(), kind='care',
+                        captured_at='2026-12-15T06:00:00+00:00', data=dict(text='Fixture care'))]
+        self.app.radio.remote_history(pid, dict(records=records, cursor=records[-1]['captured_at'], more=False))
+        self.app.radio.remote_history(pid, dict(records=records, cursor=records[-1]['captured_at'], more=False))
+        page = self.command('history_remote', patient_id=pid)
+        self.assertEqual([item['kind'] for item in page], ['care', 'transcript'])
+        self.assertEqual(page[1]['data']['text'], 'সূত্র')
+        live = self.app.dispatch(dict(op='live'), 'wifi')
+        self.assertEqual(live['sync']['history'], 2)
+
+    def test_gateway_media_manifest_is_queued_once_for_sftp(self):
+        patient = self.command('register', name='Media Fixture', age=25, sex='Other')
+        pid = patient['patient_id']
+        item = dict(id=uid(), file=uid()+'-'+'a'*64+'.blob', kind='image',
+                    captured_at='2026-12-15T05:00:00+00:00', session_id=None,
+                    size=4096, sha256='a'*64)
+        self.app.radio.remote_media(pid, dict(items=[item], cursor=1, more=False, pending=0))
+        self.app.radio.remote_media(pid, dict(items=[item], cursor=1, more=False, pending=0))
+        self.assertEqual(self.app.db.execute("SELECT count(*) FROM m1_media WHERE direction='in'").fetchone()[0], 1)
+        self.assertEqual(self.app.db.execute("SELECT state FROM m1_media WHERE id=?", (item['id'],)).fetchone()[0], 'queued')
+        live = self.app.dispatch(dict(op='live'), 'wifi')
+        self.assertEqual(live['sync']['media'], 0)
+        self.app.db.execute("UPDATE m1_media SET state='available' WHERE id=?", (item['id'],))
+        self.assertEqual(self.app.dispatch(dict(op='live'), 'wifi')['sync']['media'], 1)
+
+    @unittest.skipUnless(Path('/usr/lib/openssh/sftp-server').is_file(), 'OpenSSH SFTP subsystem required')
+    def test_gateway_original_is_fetched_verified_and_ignored_when_present(self):
+        body = bytes(range(256))*64
+        digest = hashlib.sha256(body).hexdigest()
+        name = self.media.filename(uid(), {'size':len(body), 'sha256':digest})
+        gateway = self.root/'gateway-sftp'
+        (gateway/'originals').mkdir(parents=True)
+        (gateway/'originals'/name).write_bytes(body)
+        run = subprocess.run
+        def local_subsystem(command, **kwargs):
+            self.assertIn('-oStrictHostKeyChecking=yes', command)
+            return run(['sftp', '-q', '-b', '-', '-D', '/usr/lib/openssh/sftp-server'], cwd=gateway, **kwargs)
+        with patch.object(subprocess, 'run', side_effect=local_subsystem):
+            self.media.fetch_original(name, digest, len(body))
+            self.media.fetch_original(name, digest, len(body))
+            wrong = 'b'*64
+            missing = self.media.filename(uid(), {'size':len(body), 'sha256':wrong})
+            # A missing remote file stays queued instead of claiming success.
+            with self.assertRaises((OSError, subprocess.SubprocessError)):
+                self.media.fetch_original(missing, wrong, len(body))
+            # A remote file whose bytes do not match its manifest entry is rejected.
+            corrupt_name = self.media.filename(uid(), {'size':len(body), 'sha256':wrong})
+            (gateway/'originals'/corrupt_name).write_bytes(b'x'*len(body))
+            with self.assertRaises(OSError):
+                self.media.fetch_original(corrupt_name, wrong, len(body))
+            self.assertFalse((self.media.directory/corrupt_name).exists())
+        self.assertEqual((self.media.directory/name).read_bytes(), body)
 
     def test_discard_scopes_files_and_blocks_delayed_open_or_capture(self):
         ctx = self.session()

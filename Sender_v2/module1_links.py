@@ -110,8 +110,16 @@ class Media:
                 part.unlink(missing_ok=True)
             self.upload.release()
 
-    def send_original(self, name, digest, destination):
+    def _sftp(self, commands, timeout):
         # OpenSSH uses only the provisioned key and pinned gateway host key.
+        subprocess.run(['sftp', '-q', '-b', '-', '-i', str(self.private/'media_ed25519'),
+                        '-oBatchMode=yes','-oIdentitiesOnly=yes','-oStrictHostKeyChecking=yes',
+                        '-oConnectTimeout=5','-oServerAliveInterval=5','-oServerAliveCountMax=2',
+                        '-oUserKnownHostsFile='+str(self.private/'gateway_known_hosts'), self.cfg['gateway_sftp']],
+                       input=commands.encode(), timeout=timeout, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def send_original(self, name, digest, destination):
         # The basename includes the event identity and hash. put -f asks the
         # gateway to fsync. Read back the final file before marking it saved.
         if not re.fullmatch(r'[a-z_][a-z0-9_-]*@[A-Za-z0-9][A-Za-z0-9.-]*', destination):
@@ -119,28 +127,52 @@ class Media:
         with tempfile.TemporaryDirectory(dir=self.directory) as directory:
             tmp = Path(directory)
             quoted = lambda path: '"' + str(path).replace('\\','\\\\').replace('"','\\"') + '"'
+            # OpenSSH rename refuses an existing target, so a retry after an
+            # uncommitted upload removes the settled name first. The leading
+            # "-" keeps a missing file from failing the batch.
             commands = ('-mkdir originals\n' +
                         'put -f '+quoted(self.directory/name)+' originals/.'+name+'.part\n' +
+                        '-rm originals/'+name+'\n' +
                         'rename originals/.'+name+'.part originals/'+name+'\n' +
                         'get originals/'+name+' '+quoted(tmp/'readback')+'\n')
-            subprocess.run(['sftp', '-q', '-b', '-', '-i', str(self.private/'media_ed25519'),
-                            '-oBatchMode=yes','-oIdentitiesOnly=yes','-oStrictHostKeyChecking=yes',
-                            '-oConnectTimeout=5','-oServerAliveInterval=5','-oServerAliveCountMax=2',
-                            '-oUserKnownHostsFile='+str(self.private/'gateway_known_hosts'), destination],
-                           input=commands.encode(), timeout=100, check=True,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._sftp(commands, 100)
             with (tmp/'readback').open('rb') as f:
                 if hashlib.file_digest(f, 'sha256').hexdigest() != digest:
                     raise OSError('Gateway original checksum mismatch')
+
+    def fetch_original(self, name, digest, size):
+        """Pull one gateway/cloud original over the provisioned SFTP path."""
+        dest = self.directory/name
+        if dest.is_file() and dest.stat().st_size == size:
+            return
+        with tempfile.TemporaryDirectory(dir=self.directory) as directory:
+            tmp = Path(directory)/'readback'
+            quoted = lambda path: '"' + str(path).replace('\\','\\\\').replace('"','\\"') + '"'
+            self._sftp('get originals/'+name+' '+quoted(tmp)+'\n', 100)
+            if not tmp.is_file() or tmp.stat().st_size != size:
+                raise OSError('Gateway original size mismatch')
+            with tmp.open('rb') as f:
+                if hashlib.file_digest(f, 'sha256').hexdigest() != digest:
+                    raise OSError('Gateway original checksum mismatch')
+            os.replace(tmp, dest)
+            if os.name == 'posix':
+                fd = os.open(self.directory, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(fd)
+                finally:
+                    os.close(fd)
 
     def forward(self, app):
         last_row = 0
         while not app.acq.stop.is_set():
             with app.store.lock:
-                row = app.db.execute("SELECT rowid,id,name,digest FROM m1_media WHERE state='pending' AND size>? "
-                                     "ORDER BY (rowid<=?),rowid LIMIT 1", (INLINE_MEDIA,last_row)).fetchone()
-            if row and (self.private/'gateway_known_hosts').is_file():
-                last_row, key, name, digest = row
+                row = app.db.execute("SELECT rowid,id,name,digest,size FROM m1_media WHERE state='pending' AND size>? "
+                                     "ORDER BY (rowid<=?),rowid LIMIT 1", (INLINE_MEDIA, last_row)).fetchone()
+                inbound = None if row else app.db.execute(
+                    "SELECT rowid,id,name,digest,size FROM m1_media WHERE state='queued' ORDER BY rowid LIMIT 1").fetchone()
+            paired = (self.private/'gateway_known_hosts').is_file()
+            if row and paired:
+                last_row, key, name, digest, size = row
                 try:
                     self.send_original(name, digest, self.cfg['gateway_sftp'])
                     with app.store.transaction():
@@ -148,6 +180,15 @@ class Media:
                     continue
                 except (subprocess.SubprocessError, OSError, ValueError):
                     logging.warning('Gateway media unavailable; original remains queued')
+            elif inbound and paired:
+                last_row, key, name, digest, size = inbound
+                try:
+                    self.fetch_original(name, digest, size)
+                    with app.store.transaction():
+                        app.db.execute("UPDATE m1_media SET state='available' WHERE id=?", (key,))
+                    continue
+                except (subprocess.SubprocessError, OSError, ValueError):
+                    logging.warning('Cloud original unavailable; retrying over the gateway link')
             app.acq.stop.wait(15)
 
 

@@ -505,8 +505,10 @@ def main():
     web = threading.Thread(target=server.serve_forever, name='receiver-http', daemon=True)
     cloud = threading.Thread(target=receiver.gateway.cloud_worker, name='firebase-upload', daemon=True)
     images = threading.Thread(target=receiver.gateway.image_worker, name='firebase-images', daemon=True)
+    media = threading.Thread(target=receiver.gateway.media_worker, name='gateway-media', daemon=True)
     try:
         images.start()
+        media.start()
         radio.start()
         web.start()
         cloud.start()
@@ -530,6 +532,7 @@ def main():
         radio.join(8)
         cloud.join(12)
         images.join(12)
+        media.join(12)
         receiver.update(radio_status='Stopped')
         atomic_json(BASE/'latest_readings.json', receiver.snapshot())
         lock.close()

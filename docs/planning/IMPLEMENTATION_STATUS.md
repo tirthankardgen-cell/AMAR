@@ -1,6 +1,6 @@
 # Implementation status against the master plan
 
-**Updated 12 December 2026.** Main plan
+**Updated 15 December 2026.** Main plan
 [AMAR — Automated Medical Assessment & Recording](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
@@ -8,6 +8,20 @@ This index maps the master to the software releases and dated bench results.
 The module entries below identify the hardware used for each check and the
 acceptance work still open. Repository checks are recorded in the
 [development log](../development/development.md).
+
+**Gateway on Module 0 — 15 December 2026, implemented but not fully verified.** The
+Zigbee/Firebase gateway now runs on the Module 0 Raspberry Pi 5 (`module0.local`,
+user `module0`, `immortals-receiver-v2.service`), with 12 directory profiles and a
+verified source push. Over the shared radio, a patient created on the gateway
+appeared on Module 1, a gateway correction replaced the Module 1 directory copy
+while the registration envelope stayed unchanged, and a gateway deletion removed the
+patient on Module 1 and stayed applied after a restart. The patient-original SFTP
+link is provisioned on Module 0 and a 20 kB upload plus fetch matched by SHA-256.
+Cloud upload, cloud profile corrections and cloud-deletion detection are still
+unexercised on the device because the gateway has no Firebase service-account file
+yet. No camera original has been produced, so the camera-to-cloud image chain
+remains a field check. Records: [gateway validation](../../Receiver_v2/VALIDATION.md)
+and [sender validation](../../Sender_v2/VALIDATION.md).
 
 **AMAR identity — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. On 12 December 2026 the AMAR source was synchronized to both available Pis: Module 1 restarted on the rebranded service, and Module 2 switched to release `b97f0c439746e7b31032` and rendered the AMAR home screen on the physical 1024 × 600 panel with the Pi 5 link connected. The latest touch and sensor acceptance remains the 11 December bench run. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](IMMORTALS_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
 
@@ -19,7 +33,7 @@ acceptance work still open. Repository checks are recorded in the
 |---|---|---|---|
 | Stage A: reliable sensor monitor | [Sender v2](../../Sender_v2/README.md), [preserved sensor/Zigbee baseline](../../Sender/project.md), [sender validation](../../Sender_v2/VALIDATION.md) | Implemented but not fully verified | Complete real sensor/signal acceptance, safe ECG verification, retained sensor inventory, touchscreen/startup and sustained operation |
 | Stage B: patient workflow and local recordings | [Module 2 kiosk](../../Module2_Tab/README.md), [Sender v2](../../Sender_v2/README.md), [patient contract tests](../../Sender_v2/tests/test_patient_flow.py), [patient wire protocol](../../Sender_v2/ZIGBEE_PROTOCOL.md) | Implemented but not fully verified | Complete field acceptance for patient choice/registration, stable recording, immutable context, outages, queue limits, restart and operator usability |
-| Stage C: gateway, radio and cloud | [Gateway v2](../../Receiver_v2/README.md), [gateway validation](../../Receiver_v2/VALIDATION.md) | Implemented but not fully verified | Complete combined radio/internet/power-loss and restart checks, acknowledgement semantics, patient isolation, durable recovery and measured latency |
+| Stage C: gateway, radio and cloud | [Gateway v2](../../Receiver_v2/README.md), [gateway sync tests](../../Receiver_v2/tests/test_gateway_sync.py), [gateway validation](../../Receiver_v2/VALIDATION.md) | Implemented but not fully verified | Complete combined radio/internet/power-loss and restart checks, acknowledgement semantics, patient isolation, two-way directory/history/image synchronization with cloud-profile corrections and tombstoned deletions, durable recovery and measured latency |
 | Stage C: website and patient views | [Website](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md), the [patient views, PDF and Firestore contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md), and its tests | Implemented but not fully verified | Verify physical operator/GPS capture and receiver original-image transfer in the field. The dashboard supports profile correction, operator attribution and Storage images. Integrated model generation and field acceptance remain open. Staff access commissioning is tracked below |
 | Stage C: website landing page and staff access | [Website release and access architecture, 11 December](IMMORTALS_WEBSITE_ARCHITECTURE.md) | Implemented but not fully verified | The public home and private dashboard are deployed. The existing Blaze project hosts isolated staging. Hosted checks exercised MFA, administration, doctor approval, operator intake and correction, per-patient grants, private images, full-history PDF and revocation. Production rules are active and all 11 existing records were retained. The designated admin account has an enrolled phone. Real staff verification, patient authorization, physical gateway commissioning and field acceptance are open. [Staff runbook](../../Immortals-dashboard/docs/STAFF_ACCESS.md) |
 | Stage D: physical product integration | [Module wiring and bench status](../hardware/README.md), master Sections 4 and 15. Module 3 produced raw bridge and LiDAR readings on USB. BLE reconnect and a USB speech microphone have separate bench evidence. | In progress | Finish the four-cell mount, calibrate weight and height, and verify battery and dock operation. Tab integration, BP, GPS/camera, ECG electrical isolation and enclosure ingress testing remain open. |
@@ -115,6 +129,39 @@ acceptance is established by this document adoption.
   until the mount is ready. Height calibration, charge-and-run through the
   two-pin dock, eight-hour runtime and Pi integration remain open.
   [Wiring](../hardware/MODULE3_SCALE_WIRING.md) and [bench results](../../Module3_Scale/tests/BENCH.md)
+
+- **Two-way module synchronization, 15 December 2026.** Patient directories,
+  clinical history and image originals are now synchronized in both directions
+  between the Module 1 Pi 5 sender and the Module 0 gateway. Status:
+  **Implemented but not fully verified** — the directory create/edit/delete round
+  trip and the SFTP original link were exercised on the two Pis over the shared
+  radio; cloud upload, cloud corrections and cloud deletion detection are still
+  untested on the device, and no camera original exists yet.
+
+  - Directory merges by `updated_at` plus `profile_revision`. A strictly newer
+    copy wins, identical copies are a no-op, and equal revisions with different
+    details are reported as a conflict where the gateway keeps its copy. Each
+    module stores the conflict count and sync counts.
+  - Module 1 pushes registrations and corrections as `patient_push` (up to eight
+    per message) and receives a per-patient `patient_push_ack`. Submissions keep
+    the immutable registration envelope, so an earlier capture never changes when
+    a profile is corrected later.
+  - Directory pulls use a durable cursor (`patient_list_request.since`); the
+    legacy `offset` request is still answered for an older sender.
+  - The gateway creates missing cloud patient documents once and never overwrites
+    cloud `name`/`age`/`sex`. Staff `profile_edits` are applied to the gateway cache
+    with a higher local revision and reach Module 1 on the next pull.
+  - Clinical history (transcript/care/note/input) is pulled into Module 1's
+    `m1_history` without `original_base64` and served by the new `history_remote`
+    op. Module 2 does not display it yet.
+  - Image originals move over the shared gateway SFTP inbox both ways. Module 1
+    fetches cloud/staff originals from a media manifest, verifies size and SHA-256,
+    and deduplicates by name.
+
+  Remaining work: device-side corrections are not yet surfaced to the website as
+  staff-visible corrections (the cloud keeps registration fields and
+  `profile_edits` for audit); Module 2 history/media presentation; and all Pi,
+  radio, SFTP, Firebase and field acceptance.
 
 - **15 December prototype milestone, owner clarification on 16 November 2026:**
   demonstrate working hardware and software on green double-sided prototyping

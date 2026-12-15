@@ -1,6 +1,6 @@
 param(
     [string]$ReportPath = '',
-    [ValidateSet('workspace', 'sender', 'receiver', 'patient', 'tab', 'speech', 'website')]
+    [ValidateSet('workspace', 'sender', 'receiver', 'patient', 'gateway', 'tab', 'speech', 'website')]
     [string[]]$Only = @()
 )
 
@@ -66,6 +66,9 @@ try {
     Invoke-ProjectCheck 'Patient v2 cross-role tests' (Join-Path $projectRoot 'Sender_v2') {
         & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
     } 'patient'
+    Invoke-ProjectCheck 'Module 0 gateway sync tests' (Join-Path $projectRoot 'Receiver_v2') {
+        & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
+    } 'gateway'
     Invoke-ProjectCheck 'Module 2 offline tab workflows' (Join-Path $projectRoot 'Module2_Tab') {
         & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
     } 'tab'

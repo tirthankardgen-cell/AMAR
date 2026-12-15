@@ -1,4 +1,4 @@
-# v2 delivery verification — 12 November 2026
+# v2 delivery verification â€” 12 November 2026
 
 - Sender and receiver source files are SHA-256 verified against their respective
   Pi v2 folders. Original folders/releases and pre-update archives remain saved.
@@ -32,7 +32,7 @@ Firebase credentials are on the gateway only. The sender app has no Firebase
 library import, credential or internet upload path; gateway statuses arrive over
 Zigbee. Runtime databases and platform environments are excluded from source sync.
 
-## Close control — 12 November 2026
+## Close control â€” 12 November 2026
 
 - Native Close controls added to the screen headers and monitoring view;
   app-close buttons are absent from popups, as requested.
@@ -44,6 +44,28 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
   released its hardware-owner lock and cleared live sensor values. The installed
   desktop launcher then reopened the app successfully.
 - Original UI files are retained under
-  `/home/pi/.local/share/immortals-backups/sender-close-20261112-131521`.
+  `/home/pi/.local/share/amar-backups/sender-close-20261112-131521`.
   Display evidence is `output/patient-v2-close-home.png` and
   `output/patient-v2-closed.png` on the laptop.
+
+## Two-way directory and gateway media â€” 15 December 2026
+
+- Module 1 (`192.168.137.88`, `/home/pi/Desktop/Immortals_Monitor_v2`,
+  `immortals-module1.service`) received the v3 directory work with
+  `sync.py --push` (23 source files, SHA-256 verified). With the service stopped,
+  the deployed suite passed 52 tests with 22 skipped, exit 0. The service restarted
+  active and logged `Module 1 ready for tab connections and sensor acquisition`;
+  the patient database holds 12 directory profiles and the new `deleted` table.
+- Live round trip over the shared Zigbee link to Module 0: a patient created on
+  the gateway arrived here, a gateway correction replaced the local directory copy
+  while the stored registration copy kept its original name, and a gateway deletion
+  removed the patient and left a tombstone. The deletion survived a further
+  restart. See the gateway validation record
+  ([`Receiver_v2/VALIDATION.md`](../Receiver_v2/VALIDATION.md)) for the same run
+  from the other side.
+- The gateway original-media link is provisioned: `gateway_sftp` is
+  `immortals-media@module0.local`, the pinned host key is
+  `~/.config/immortals-module1/gateway_known_hosts`, and a 20 kB upload plus fetch
+  through `Media.send_original`/`Media.fetch_original` matched by SHA-256.
+- No camera capture has produced a real original yet, so the tab-to-gateway image
+  chain is proven in code and transport only.

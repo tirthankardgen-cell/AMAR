@@ -10,6 +10,6 @@
   "gpio_chip": 0,
   "pressure_input_enabled": false,
   "battery_divider_enabled": false,
-  "gateway_sftp": "immortals-media@immortals-recv.local"
+  "gateway_sftp": "immortals-media@module0.local"
 }
 

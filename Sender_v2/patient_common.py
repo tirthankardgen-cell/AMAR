@@ -16,6 +16,9 @@ import zlib
 HEADER = struct.Struct('>2sBBIIHHI')
 PATIENT_CODE = r'IMM-\d{8}-[0-9A-F]{8}-\d{5,9}'
 SEXES = ('Female', 'Male', 'Other', 'Prefer not to say')
+# Fields an operator may correct. Copies that agree on these are the same profile.
+PROFILE_FIELDS = ('name', 'age', 'sex', 'mobile_number')
+SYNC_STATES = ('saved', 'same', 'conflict', 'stale', 'rejected')
 MAX_JSON, MAX_COMPRESSED = 262144, 65536
 
 def utc_now():
@@ -25,6 +28,16 @@ def identifier(value):
     if not isinstance(value, str) or str(uuid.UUID(value)) != value:
         raise ValueError('Invalid unique ID')
     return value
+
+
+def patient_key(value):
+    """A displayed IMM-... code or a legacy UUID patient key."""
+    if not isinstance(value, str):
+        raise ValueError('Invalid patient key')
+    if re.fullmatch(PATIENT_CODE, value):
+        return value
+    return identifier(value)
+
 
 def date(value):
     if not isinstance(value, str) or len(value) > 64:
@@ -75,7 +88,59 @@ def profile(value):
         if not isinstance(mobile, str) or not re.fullmatch(r'[+]?[0-9]{7,15}', mobile):
             raise ValueError('Invalid mobile number')
         result['mobile_number'] = mobile
+    # Revision metadata travels with the record so copies can be merged without
+    # a central clock. A correction must be strictly newer to replace a copy.
+    revision = value.get('profile_revision', 0)
+    if isinstance(revision, bool) or not isinstance(revision, int) or not 0 <= revision <= 10**9:
+        raise ValueError('Invalid profile revision')
+    updated = value.get('updated_at', value.get('created_at'))
+    date(updated)
+    result['profile_revision'], result['updated_at'] = revision, updated
     return result
+
+
+def stamp(record):
+    """Ordering key for two copies of one patient profile.
+
+    The revision is our own monotonic counter, so it decides before the
+    timestamp: an offline module whose clock lags must still win with a newer
+    correction. Timestamps only break equal-revision disagreements.
+    """
+    return int(record['profile_revision']), date(record['updated_at'])
+
+
+def mirror(record):
+    return {key: record.get(key) for key in PROFILE_FIELDS}
+
+
+def merge(current, incoming):
+    """Choose between two copies of a patient profile.
+
+    Returns (status, record) with status saved/same/stale/conflict. A strictly
+    newer copy wins; equal revisions mean a real disagreement, which never
+    silently replaces data. The caller decides how to report a conflict.
+    """
+    current, incoming = profile(current), profile(incoming)
+    if current['patient_id'] != incoming['patient_id']:
+        raise ValueError('Patient IDs differ')
+    if mirror(current) == mirror(incoming):
+        return 'same', current
+    left, right = stamp(current), stamp(incoming)
+    if right > left:
+        return 'saved', incoming
+    if left > right:
+        return 'stale', current
+    return 'conflict', current
+
+
+def prefer(record, fallback):
+    """Keep registration extras that only one copy carries."""
+    record = dict(record)
+    for key in ('mobile_number', 'created_by'):
+        if record.get(key) is None and fallback.get(key) is not None:
+            record[key] = fallback[key]
+    return record
+
 
 CARE_CATEGORIES = {'checkup', 'recommended', 'not_recommended', 'ai_suggestion',
                    'treatment_done', 'treatment_not_done', 'note', 'summary'}
@@ -157,15 +222,113 @@ def validate_event(message, source, session, sequence):
             raise ValueError('Capture precedes patient selection')
     elif kind == 'patient_list_request':
         offset = message.get('offset')
-        if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= 10000:
+        since = message.get('since')
+        if offset is None and since is None:
+            raise ValueError('Invalid list cursor')
+        if offset is not None and (isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= 10000):
             raise ValueError('Invalid list offset')
+        if since is not None and (isinstance(since, bool) or not isinstance(since, int) or not 0 <= since <= 10**12):
+            raise ValueError('Invalid directory cursor')
+        limit = message.get('limit', 6)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+            raise ValueError('Invalid list size')
     elif kind == 'patient_list_page':
         if not isinstance(message.get('patients'), list) or len(message['patients']) > 10:
             raise ValueError('Invalid patient page')
         for item in message['patients']:
             profile(item)
+        deleted = message.get('deleted', [])
+        if not isinstance(deleted, list) or len(deleted) > 10:
+            raise ValueError('Invalid patient deletion page')
+        for item in deleted:
+            if not isinstance(item, dict):
+                raise ValueError('Invalid patient deletion')
+            patient_key(item.get('patient_id'))
+            date(item.get('deleted_at'))
+            revision = item.get('revision')
+            if isinstance(revision, bool) or not isinstance(revision, int) or not 0 <= revision <= 10**9:
+                raise ValueError('Invalid patient deletion revision')
         if type(message.get('next_offset')) is not int or not 0 <= message['next_offset'] <= 10000 or type(message.get('more')) is not bool:
             raise ValueError('Invalid patient page cursor')
+        cursor = message.get('cursor')
+        if cursor is not None and (isinstance(cursor, bool) or not isinstance(cursor, int) or not 0 <= cursor <= 10**12):
+            raise ValueError('Invalid directory cursor')
+    elif kind == 'patient_push':
+        patients = message.get('patients')
+        if not isinstance(patients, list) or not 1 <= len(patients) <= 8:
+            raise ValueError('Invalid patient push')
+        for item in patients:
+            profile(item)
+    elif kind == 'patient_push_ack':
+        results = message.get('results')
+        if not isinstance(results, list) or len(results) > 8:
+            raise ValueError('Invalid patient acknowledgement')
+        for item in results:
+            if not isinstance(item, dict) or item.get('status') not in SYNC_STATES:
+                raise ValueError('Invalid patient acknowledgement')
+            patient_key(item.get('patient_id'))
+            if not isinstance(item.get('detail', ''), str) or len(item.get('detail', '')) > 300:
+                raise ValueError('Invalid patient detail')
+            if item.get('patient') is not None and profile(item['patient'])['patient_id'] != item['patient_id']:
+                raise ValueError('Acknowledged patient differs')
+    elif kind == 'history_request':
+        patient_key(message.get('patient_id'))
+        if message.get('since') is not None:
+            date(message['since'])
+        limit = message.get('limit', 4)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 6:
+            raise ValueError('Invalid history size')
+    elif kind == 'history_page':
+        records = message.get('records')
+        if not isinstance(records, list) or len(records) > 6:
+            raise ValueError('Invalid history page')
+        for item in records:
+            if not isinstance(item, dict) or not isinstance(item.get('kind'), str) or len(item['kind']) > 40:
+                raise ValueError('Invalid history record')
+            identifier(item.get('submission_id'))
+            identifier(item.get('session_id'))
+            date(item.get('captured_at'))
+            if not isinstance(item.get('data'), dict):
+                raise ValueError('Invalid history data')
+        if message.get('cursor') is not None:
+            date(message['cursor'])
+        if type(message.get('more')) is not bool:
+            raise ValueError('Invalid history cursor')
+    elif kind == 'media_manifest_request':
+        patient_key(message.get('patient_id'))
+        since = message.get('since')
+        if isinstance(since, bool) or not isinstance(since, int) or not 0 <= since <= 10**12:
+            raise ValueError('Invalid media cursor')
+        limit = message.get('limit', 8)
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+            raise ValueError('Invalid media page size')
+    elif kind == 'media_manifest_page':
+        items = message.get('items')
+        if not isinstance(items, list) or len(items) > 10:
+            raise ValueError('Invalid media manifest')
+        for item in items:
+            if not isinstance(item, dict):
+                raise ValueError('Invalid media item')
+            identifier(item.get('id'))
+            if item.get('session_id') is not None:
+                identifier(item['session_id'])
+            name = item.get('file')
+            if not isinstance(name, str) or not re.fullmatch(r'[0-9a-fA-F-]{36}-[0-9a-f]{64}\.blob', name):
+                raise ValueError('Invalid media file name')
+            if not isinstance(item.get('kind'), str) or len(item['kind']) > 40:
+                raise ValueError('Invalid media kind')
+            date(item.get('captured_at'))
+            if type(item.get('size')) is not int or not 0 < item['size'] <= 16 * 1024 * 1024:
+                raise ValueError('Invalid media size')
+            if not re.fullmatch('[0-9a-f]{64}', str(item.get('sha256'))):
+                raise ValueError('Invalid media checksum')
+        cursor = message.get('cursor')
+        if isinstance(cursor, bool) or not isinstance(cursor, int) or not 0 <= cursor <= 10**12:
+            raise ValueError('Invalid media cursor')
+        if type(message.get('more')) is not bool:
+            raise ValueError('Invalid media cursor')
+        if type(message.get('pending', 0)) is not int or not 0 <= message.get('pending', 0) <= 10**6:
+            raise ValueError('Invalid pending media count')
     elif kind in ('submission_ack', 'submission_status'):
         if message.get('state') not in ('pending', 'uploaded', 'rejected', 'unknown'):
             raise ValueError('Invalid submission status')
@@ -241,10 +404,24 @@ class Store:
         self.db = sqlite3.connect(path, timeout=2, check_same_thread=False)
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA synchronous=FULL')
-        self.db.executescript('''CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, data TEXT NOT NULL);
+        self.db.executescript('''CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, data TEXT NOT NULL,
+                dir_seq INTEGER NOT NULL DEFAULT 0);
             CREATE TABLE IF NOT EXISTS counters(id TEXT PRIMARY KEY, value INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, data TEXT NOT NULL, state TEXT NOT NULL,
-            detail TEXT NOT NULL DEFAULT '', created REAL NOT NULL);''')
+            detail TEXT NOT NULL DEFAULT '', created REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS sync_state(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS patient_sync(patient TEXT PRIMARY KEY, data TEXT NOT NULL,
+            revision INTEGER NOT NULL, updated_at TEXT NOT NULL, state TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '', pushed_at REAL NOT NULL DEFAULT 0);
+            CREATE TABLE IF NOT EXISTS deleted(patient TEXT PRIMARY KEY, deleted_at TEXT NOT NULL,
+            revision INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL);''')
+        if 'dir_seq' not in {row[1] for row in self.db.execute('PRAGMA table_info(patients)')}:
+            # Upgrade a directory created before two-way synchronization.
+            self.db.execute('ALTER TABLE patients ADD COLUMN dir_seq INTEGER NOT NULL DEFAULT 0')
+            self.db.execute('UPDATE patients SET dir_seq=rowid WHERE dir_seq=0')
+        self.db.execute('CREATE INDEX IF NOT EXISTS patients_dir ON patients(dir_seq)')
+        self.db.execute('CREATE INDEX IF NOT EXISTS deleted_seq ON deleted(seq)')
+        self.db.commit()
         self.limit, self.byte_limit = limit, byte_limit
 
     @contextmanager
@@ -257,6 +434,10 @@ class Store:
                 with self.db:
                     self.db.execute('BEGIN IMMEDIATE')
                     yield
+
+    def _next_dir_seq(self):
+        return max(self.db.execute('SELECT COALESCE(MAX(dir_seq),0) FROM patients').fetchone()[0],
+                   self.db.execute('SELECT COALESCE(MAX(seq),0) FROM deleted').fetchone()[0])+1
 
     def create_patient(self, name, age, sex, device, mobile_number=None, created_by=None):
         now = datetime.now(timezone.utc)
@@ -272,29 +453,170 @@ class Store:
                 counter += 1
             code = f'{prefix}-{counter:05d}'
             item = profile(dict(patient_id=code, patient_code=code, patient_uuid=str(uuid.uuid4()),
-                                name=name.strip(), age=age, sex=sex, mobile_number=mobile_number, created_by=created_by, created_at=now.isoformat(), age_recorded_at=now.isoformat()))
+                                name=name.strip(), age=age, sex=sex, mobile_number=mobile_number,
+                                created_by=created_by, created_at=now.isoformat(),
+                                age_recorded_at=now.isoformat(), profile_revision=0, updated_at=now.isoformat()))
             self.db.execute('INSERT OR REPLACE INTO counters VALUES (?,?)', (prefix, counter))
-            self.db.execute('INSERT INTO patients VALUES (?,?)', (item['patient_id'], json.dumps(item)))
+            self.db.execute('INSERT INTO patients(id,data,dir_seq) VALUES (?,?,?)',
+                            (item['patient_id'], json.dumps(item), self._next_dir_seq()))
         return item
 
-    def cache(self, patient):
+    def patient(self, key):
+        with self.lock:
+            row = self.db.execute('SELECT data FROM patients WHERE id=?', (key,)).fetchone()
+        return profile(json.loads(row[0])) if row else None
+
+    def _store_patient(self, patient):
+        """Write one directory copy, keeping a strictly fresh cursor for pullers."""
+        self.db.execute('INSERT OR REPLACE INTO patients(id,data,dir_seq) VALUES (?,?,?)',
+                        (patient['patient_id'], json.dumps(patient), self._next_dir_seq()))
+        return patient
+
+    def merge_patient(self, patient):
+        """Merge a copy arriving from the other module. Newest correction wins."""
         patient = profile(patient)
         with self.transaction():
-            old = self.db.execute('SELECT data FROM patients WHERE id=?', (patient['patient_id'],)).fetchone()
-            if old and any(json.loads(old[0])[k] != patient[k] for k in ('name', 'age', 'sex')):
-                raise ValueError('Patient ID already has different details')
-            if old and 'mobile_number' not in patient:
-                mobile = json.loads(old[0]).get('mobile_number')
-                if mobile is not None:
-                    patient['mobile_number'] = mobile
-            if old and json.loads(old[0]).get('created_by'):
-                patient['created_by'] = json.loads(old[0])['created_by']
-            code = patient.get('patient_code')
-            if code and any(json.loads(row[0]).get('patient_code') == code and json.loads(row[0])['patient_id'] != patient['patient_id']
+            prior = self.patient(patient['patient_id'])
+            status, chosen = ('saved', patient) if prior is None else merge(prior, patient)
+            if status in ('same', 'stale', 'conflict'):
+                return status, prior
+            chosen = prefer(chosen, prior or {})
+            code = chosen.get('patient_code')
+            if code and any(json.loads(row[0]).get('patient_code') == code and json.loads(row[0])['patient_id'] != chosen['patient_id']
                             for row in self.db.execute('SELECT data FROM patients')):
                 raise ValueError('Patient display ID already belongs to another patient')
-            self.db.execute('INSERT OR REPLACE INTO patients VALUES (?,?)', (patient['patient_id'], json.dumps(patient)))
-        return patient
+            self._store_patient(chosen)
+        return status, chosen
+
+    def cache(self, patient):
+        """Accept a submitted registration copy without downgrading a correction."""
+        patient = profile(patient)
+        with self.transaction():
+            if self.tombstone(patient['patient_id']):
+                # A deletion already reached this copy; a late page must not undo it.
+                return None
+            prior = self.patient(patient['patient_id'])
+            status, chosen = ('saved', patient) if prior is None else merge(prior, patient)
+            if status == 'conflict':
+                raise ValueError('Patient ID already has different details')
+            if status in ('same', 'stale'):
+                return prior
+            chosen = prefer(chosen, prior or {})
+            code = chosen.get('patient_code')
+            if code and any(json.loads(row[0]).get('patient_code') == code and json.loads(row[0])['patient_id'] != chosen['patient_id']
+                            for row in self.db.execute('SELECT data FROM patients')):
+                raise ValueError('Patient display ID already belongs to another patient')
+            self._store_patient(chosen)
+        return chosen
+
+    def dir_changes(self, since=0, limit=6):
+        """One page of directory changes, including deletions, in change order."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT 0, data, dir_seq, NULL, NULL FROM patients WHERE dir_seq>? "
+                "UNION ALL SELECT 1, patient, seq, deleted_at, revision FROM deleted WHERE seq>? "
+                "ORDER BY 3 LIMIT ?", (since, since, limit+1)).fetchall()
+        page = rows[:limit]
+        records = [profile(json.loads(row[1])) for row in page if row[0] == 0]
+        deleted = [dict(patient_id=row[1], deleted_at=row[3], revision=row[4]) for row in page if row[0] == 1]
+        return records, deleted, (page[-1][2] if page else since), len(rows) > limit
+
+    def dir_cursor(self):
+        with self.lock:
+            return max(self.db.execute('SELECT COALESCE(MAX(dir_seq),0) FROM patients').fetchone()[0],
+                       self.db.execute('SELECT COALESCE(MAX(seq),0) FROM deleted').fetchone()[0])
+
+    def tombstone(self, key):
+        """Recorded deletion of one patient, if the other module still needs it."""
+        with self.lock:
+            row = self.db.execute('SELECT patient,deleted_at,revision FROM deleted WHERE patient=?',
+                                  (key,)).fetchone()
+        return dict(patient_id=row[0], deleted_at=row[1], revision=row[2]) if row else None
+
+    def delete_patient(self, key, revision=None, deleted_at=None):
+        """Remove one directory entry and leave a tombstone for the puller.
+
+        The tombstone takes the next change sequence, so a pull from an older
+        cursor removes the copy instead of keeping a ghost. Queued profile
+        pushes are dropped so the next round cannot recreate the patient.
+        """
+        patient_key(key)
+        with self.transaction():
+            prior = self.patient(key)
+            if prior is None and self.tombstone(key) is None:
+                return None
+            if revision is None:
+                revision = prior['profile_revision']+1 if prior else 0
+            deleted_at = deleted_at or utc_now()
+            date(deleted_at)
+            seq = self._next_dir_seq()
+            self.db.execute('DELETE FROM patients WHERE id=?', (key,))
+            self.db.execute('DELETE FROM patient_sync WHERE patient=?', (key,))
+            self.db.execute('INSERT OR REPLACE INTO deleted(patient,deleted_at,revision,seq) VALUES (?,?,?,?)',
+                            (key, deleted_at, int(revision), seq))
+        return dict(patient_id=key, deleted_at=deleted_at, revision=int(revision))
+
+    def setting(self, key, default=None):
+        with self.lock:
+            row = self.db.execute('SELECT v FROM sync_state WHERE k=?', (key,)).fetchone()
+        return json.loads(row[0]) if row else default
+
+    def save_setting(self, key, value):
+        with self.transaction():
+            self.db.execute('INSERT OR REPLACE INTO sync_state VALUES (?,?)', (key, json.dumps(value, allow_nan=False)))
+
+    def mark_sync(self, record):
+        """Queue the current copy of a patient for the other module."""
+        record = profile(record)
+        with self.transaction():
+            row = self.db.execute('SELECT revision,updated_at,state FROM patient_sync WHERE patient=?',
+                                  (record['patient_id'],)).fetchone()
+            if row and row[2] == 'synced' and (row[0], row[1]) == (record['profile_revision'], record['updated_at']):
+                return False
+            self.db.execute('INSERT OR REPLACE INTO patient_sync VALUES (?,?,?,?,?,?,?)',
+                            (record['patient_id'], json.dumps(record), record['profile_revision'],
+                             record['updated_at'], 'pending', '', time.time()))
+        return True
+
+    def pending_patients(self, limit=8):
+        with self.lock:
+            rows = self.db.execute("SELECT data FROM patient_sync WHERE state IN ('pending','conflict') "
+                                   "ORDER BY rowid LIMIT ?", (limit,)).fetchall()
+        return [profile(json.loads(row[0])) for row in rows]
+
+    def sync_ack(self, key, state, detail=''):
+        with self.transaction():
+            self.db.execute('UPDATE patient_sync SET state=?,detail=?,pushed_at=? WHERE patient=?',
+                            (state, detail[:300], time.time(), key))
+
+    def sync_counts(self):
+        with self.lock:
+            return dict(self.db.execute('SELECT state,COUNT(*) FROM patient_sync GROUP BY state').fetchall())
+
+    def history(self, patient_id, since=None, limit=4, byte_limit=40000):
+        """Clinical captures of one patient, oldest first, bounded per page."""
+        with self.lock:
+            rows = self.db.execute(
+                "SELECT data FROM outbox WHERE state IN ('pending','uploaded') "
+                "AND json_extract(data,'$.patient.patient_id')=? "
+                "AND json_extract(data,'$.reading.module2.kind') IS NOT NULL "
+                "AND json_extract(data,'$.reading.timestamp')>? "
+                "ORDER BY json_extract(data,'$.reading.timestamp') LIMIT ?",
+                (patient_id, since or '', limit+1)).fetchall()
+        records, size = [], 0
+        for row in rows:
+            item = json.loads(row[0])
+            capture = item['reading']['module2']
+            data = {key: value for key, value in capture.get('data', {}).items() if key != 'original_base64'}
+            record = dict(submission_id=item['request_id'], session_id=item['monitoring_session_id'],
+                          kind=capture['kind'], captured_at=item['reading']['timestamp'], data=data)
+            used = len(json.dumps(record, separators=(',', ':'), allow_nan=False))
+            if records and (len(records) >= limit or size+used > byte_limit):
+                break
+            records.append(record)
+            size += used
+        more = len(rows) > len(records)
+        return records, (records[-1]['captured_at'] if records else since), more
 
     def patients(self, search='', offset=0, limit=10000):
         with self.lock:
@@ -330,7 +652,7 @@ class Store:
         return dict(state=row[0], detail=row[1]) if row else dict(state='unknown', detail='Not yet received')
 
     def discard_draft(self,key):
-        with self.transaction():
+        with self.lock,self.db:
             self.db.execute("DELETE FROM outbox WHERE id=? AND state='draft'",(key,))
 
     def pending(self, states=('pending',), limit=1):

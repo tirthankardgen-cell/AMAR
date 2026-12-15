@@ -15,15 +15,22 @@ from unittest.mock import patch
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT/'Receiver_v2'))
+GATEWAY = ROOT/'Receiver_v2'
+sys.path.insert(0,str(GATEWAY))
 sys.path.insert(0,str(ROOT/'Sender_v2'))
 from patient_common import Store, Assembler, frames, event, profile, utc_now
 from patient_sender import PatientSender
-from patient_gateway import FirestoreBackend, PatientGateway
-from patient_images import image_job, original
-spec = importlib.util.spec_from_file_location('receiver_app',ROOT/'Receiver_v2/main.py')
-receiver_app = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(receiver_app)
+try:
+    # The sender deployment tree has no sibling gateway source, so these
+    # cross-role contracts only run where both components are checked out.
+    from patient_gateway import FirestoreBackend, PatientGateway
+    from patient_images import image_job, original
+    spec = importlib.util.spec_from_file_location('receiver_app',GATEWAY/'main.py')
+    receiver_app = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(receiver_app)
+    GATEWAY_SOURCE = True
+except (ImportError, FileNotFoundError):
+    GATEWAY_SOURCE = False
 
 SOURCE, DEST = '0013A200408DF0F0','0013A200408DF0CE'
 
@@ -71,6 +78,7 @@ class FakeReceiver:
         self.latest = None
         self.state = dict(snapshots_received=0)
 
+@unittest.skipUnless(GATEWAY_SOURCE, 'The gateway source is not present beside this component')
 class PatientTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -400,5 +408,88 @@ class PatientTests(unittest.TestCase):
         finally:
             second.receiver.stop.set()
             worker.join(3)
+
+    def test_directory_push_and_cursor_pull_round_trip_through_the_gateway(self):
+        gateway, sender = self.gateway(), self.sender()
+        first = sender.store.create_patient('Register One', 30, 'Other', SOURCE)
+        sender.store.mark_sync(first)
+        gateway.accept(event('patient_push', SOURCE, 5, 1, patients=sender.store.pending_patients(8)))
+        ack = gateway.responses.get_nowait()
+        self.assertEqual(ack['message_type'], 'patient_push_ack')
+        self.assertEqual(ack['results'], [dict(patient_id=first['patient_id'], status='saved')])
+        sender._received(ack)
+        self.assertEqual(sender.store.sync_counts(), {'synced': 1})
+        self.assertEqual(gateway.store.patient(first['patient_id'])['name'], 'Register One')
+        # The first pull contains this patient; the cursor then only advances.
+        def pull():
+            sender.request_sync()
+            control = sender.controls.get_nowait()
+            sender.last_control = control
+            gateway.accept(control)
+            page = gateway.responses.get_nowait()
+            sender._received(page)
+            return page
+        page = pull()
+        self.assertEqual([item['patient_id'] for item in page['patients']], [first['patient_id']])
+        cursor = sender.store.setting('directory_cursor')
+        self.assertEqual(cursor, page['cursor'])
+        # A patient added on the gateway arrives on the next page only.
+        other = gateway.store.create_patient('Added Elsewhere', 41, 'Male', DEST)
+        page = pull()
+        self.assertEqual([item['patient_id'] for item in page['patients']], [other['patient_id']])
+        self.assertEqual(sender.store.patient(other['patient_id'])['name'], 'Added Elsewhere')
+        self.assertEqual(len(sender.store.patients()), 2)
+        # Repeating the pull with the stored cursor returns nothing new.
+        self.assertEqual(pull()['patients'], [])
+
+    def test_gateway_deletion_removes_the_patient_on_the_next_pull(self):
+        gateway, sender = self.gateway(), self.sender()
+        record = gateway.store.create_patient('Delete Me', 30, 'Other', DEST)
+        def pull():
+            sender.request_sync()
+            control = sender.controls.get_nowait()
+            sender.last_control = control
+            gateway.accept(control)
+            page = gateway.responses.get_nowait()
+            sender._received(page)
+            return page
+        pull()
+        self.assertEqual(sender.store.patient(record['patient_id'])['name'], 'Delete Me')
+        gateway.delete_patient(record['patient_id'])
+        page = pull()
+        self.assertEqual([item['patient_id'] for item in page['deleted']], [record['patient_id']])
+        self.assertIsNone(sender.store.patient(record['patient_id']))
+        self.assertEqual(sender.store.patients(), [])
+        # A delayed copy cannot undo the deletion on this module either.
+        sender.store.cache(record)
+        self.assertIsNone(sender.store.patient(record['patient_id']))
+
+    def test_correction_pushed_from_the_module_reaches_the_gateway_once(self):
+        gateway, sender = self.gateway(), self.sender()
+        record = sender.store.create_patient('Spelled Wrong', 30, 'Other', SOURCE)
+        sender.store.mark_sync(record)
+        gateway.accept(event('patient_push', SOURCE, 5, 1, patients=[record]))
+        sender._received(gateway.responses.get_nowait())
+        corrected = dict(record, name='Spelled Right', profile_revision=1, updated_at=utc_now())
+        self.assertTrue(sender.store.mark_sync(corrected))
+        gateway.accept(event('patient_push', SOURCE, 5, 2, patients=sender.store.pending_patients(8)))
+        ack = gateway.responses.get_nowait()
+        self.assertEqual(ack['results'][0]['status'], 'saved')
+        sender._received(ack)
+        self.assertEqual(gateway.store.patient(record['patient_id'])['name'], 'Spelled Right')
+        # A cloud profile upload is queued for the correction, then drained.
+        self.assertEqual(gateway.status()['pending_patients'], 1)
+
+    def test_gateway_original_manifest_is_pulled_for_the_sftp_worker(self):
+        gateway, sender = self.gateway(), self.sender()
+        record = gateway.store.create_patient('Media Owner', 33, 'Other', DEST)
+        gateway.accept(event('media_manifest_request', SOURCE, 6, 1,
+                             patient_id=record['patient_id'], since=0, limit=8))
+        page = gateway.responses.get_nowait()
+        self.assertEqual((page['items'], page['more'], page['pending']), ([], False, 0))
+        sender.store.save_setting('media_cursor:'+record['patient_id'], page['cursor'])
+        self.assertEqual(sender.store.setting('media_cursor:'+record['patient_id']), page['cursor'])
+        sender._received(dict(page, request_id='not-ours'))
+        self.assertEqual(sender.store.setting('media_cursor:'+record['patient_id']), page['cursor'])
 
 if __name__ == '__main__':unittest.main()

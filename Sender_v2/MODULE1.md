@@ -11,7 +11,7 @@ The Pi 5 runs [module1.py](module1.py) from its existing sender directory and Py
 | Module 3 ESP32 | The Pi scans as a BLE central and subscribes to the 20-byte calibrated characteristic of the configured station. | Weight, height, quality, sequence and independent sensor ticks. The address in [module1_config.json](module1_config.json) follows the ESP32's recorded base MAC and the classic ESP32 Bluetooth offset. Confirm it against the actual advertisement at commissioning. [Station packet](../Module3_Scale/README.md) |
 | Development laptop | The Pi also joins the saved laptop hotspot on `wlan0`. SSH as `pi` at its DHCP address. | SSH debugging and source synchronization. The tab AP works locally when the development hotspot is absent. |
 
-The Zero 2 W requires 2.4 GHz. The Pi 5 firmware supports one simultaneous station and AP on a common channel. The AP helper follows the station frequency, with channel 1 as its standalone default. The tab subnet has DHCP with no advertised default route or DNS server. Both module connections work without an external router. Configure the tab with the AP password, the private application token and the Pi's public TLS certificate using a trusted provisioning link. The Pi stores these as `ap.psk`, `tab.token` and `tab.crt` under `~/.config/immortals-module1/`; keep `tab.key` on the Pi. Connect with certificate verification and server name `10.73.1.1` or `module1`. Limit BlueZ discoverability to tab pairing.
+The Zero 2 W requires 2.4 GHz. The Pi 5 firmware supports one simultaneous station and AP on a common channel. The AP helper follows the station frequency, with channel 1 as its standalone default. The tab subnet has DHCP with no advertised default route or DNS server. Both module connections work without an external router. Configure the tab with the AP password, the private application token and the Pi's public TLS certificate using a trusted provisioning link. The Pi stores these as `ap.psk`, `tab.token` and `tab.crt` under `~/.config/amar-module1/`; keep `tab.key` on the Pi. Connect with certificate verification and server name `10.73.1.1` or `module1`. Limit BlueZ discoverability to tab pairing.
 
 ## Tab protocol
 
@@ -41,6 +41,8 @@ For example, a tab temperature event uses the following structure. Substitute ac
 
 Bulk commissioning requires a reachable SFTP account on the gateway with a writable home. The gateway can join the Pi-hosted network. Authorize the Pi's `media_ed25519.pub` for a restricted SFTP user, provision the verified gateway host-key line as `~/.config/immortals-module1/gateway_known_hosts`, and match `gateway_sftp` to that account. This Module 1 deployment supplies the sender side. The [receiver](../Receiver_v2/README.md) independently uploads image originals to Firebase Storage after their manifest reaches Firestore. Set its image inbox to the SFTP account's finalized originals directory. Verify physical enrollment and end-to-end transfer when commissioning the devices. No Firebase credentials belong on the sender.
 
+As provisioned on 15 December 2026: Module 0 runs the restricted account `immortals-media`, its home is `/home/immortals-media`, the finalized originals directory is `/home/immortals-media/originals` (mode 2770, group `immortals-media`, which the gateway service user `module0` belongs to), and `gateway_sftp` is `immortals-media@module0.local`. The account's shell is `/bin/bash` because sshd executes a forced `command=` through the login shell; `authorized_keys` restricts it to `/usr/lib/openssh/sftp-server`. A 20 kB upload and download through `Media.send_original` and `Media.fetch_original` matched by SHA-256. The camera capture that would produce a real image is still a field check.
+
 ## Wiring and operation
 
 The MAX30102 supplies optical heart rate and estimated SpO₂. The isolated Nano UART supplies ECG, lead-off and a six-bit frame sequence. Duplicates are dropped, loss clears the waveform segment, and the qualified and candidate ECG rates remain separate. Set `ecg_vref` from the measured Nano reference. GPS uses checksummed NMEA RMC on UART0. The HX710B reader is for raw pressure-bench counts. ADS1115 A0 is reserved for the protected battery divider. Both inputs default off pending verification of the new wiring. Module 1 does not operate the pump or valves. The infrared surface-temperature sensor is on the tab. [Current wiring](../docs/hardware/MODULE1_MAIN_WIRING.md)
@@ -48,20 +50,20 @@ The MAX30102 supplies optical heart rate and estimated SpO₂. The isolated Nano
 Scale readings start unavailable. The first notification after connecting or selecting a patient establishes a baseline. An advancing device timestamp, ready status and fresh Pi observation are required per sensor. Both original 32-bit device times and Pi receipt times are retained. Calibration, identity checks and the ECG simulator precede physical acceptance.
 
 ```sh
-systemctl status immortals-module1 immortals-module1-ap
-journalctl -fu immortals-module1
+systemctl status amar-module1 amar-module1-ap
+journalctl -fu amar-module1
 iw dev
 nmcli device status
 ```
 
-Runtime source is under `/home/pi/Desktop/Immortals_Monitor_v2`. Bleak 0.22.3 and its dependencies are installed in `~/.local/share/immortals-module1/deps` for this service. The AP uses the system wpa_supplicant, iw, NetworkManager and dnsmasq. Its root-owned helper in `/usr/local/libexec` and units in `/etc/systemd/system` are installed copies. On subsequent source changes run `python Sender_v2/sync.py --push` from the laptop. Reinstall changed units or the AP helper before restarting their service. A verify-only invocation omits `--push`. Runtime databases, media, secrets and Python environments stay on the Pi.
+Runtime source is under `/home/pi/Desktop/AMAR_Monitor_v2`. Bleak 0.22.3 and its dependencies are installed in `~/.local/share/amar-module1/deps` for this service. The AP uses the system wpa_supplicant, iw, NetworkManager and dnsmasq. Its root-owned helper in `/usr/local/libexec` and units in `/etc/systemd/system` are installed copies. On subsequent source changes run `python Sender_v2/sync.py --push` from the laptop. Reinstall changed units or the AP helper before restarting their service. A verify-only invocation omits `--push`. Runtime databases, media, secrets and Python environments stay on the Pi.
 
 ### Clinical record extension — 10 December 2026
 
 The tab's `register` command also accepts `mobile_number` as a 7–15 digit string, optionally beginning with `+`. The existing `capture` command accepts two additional text kinds. Both carry the original `captured_at`, selected patient/session IDs, a unique request ID and `data.quality`. Explicit partial recording and these detached captures work without waiting for the automatic all-sensor stability gate.
 
 - `transcript` accepts `segments` with original text, integer `start_ms` and `end_ms` offsets, optional `speaker_id` and quality. Optional event fields include `language`, `transcription_model`, `diarization_model`, `model_version` and `ended_at`. Use separate event IDs for consecutive bounded batches that exceed the existing tab envelope limit.
-- `care` accepts `category`, `text` and optional `recorded_by`, `model`, `model_version`, `language`, `review_status` and `source_refs`. The [record contract](../Immortals-dashboard/docs/PATIENT_HISTORY.md) lists the supported decisions and Firestore paths.
+- `care` accepts `category`, `text` and optional `recorded_by`, `model`, `model_version`, `language`, `review_status` and `source_refs`. The [record contract](../AMAR-Connect/docs/PATIENT_HISTORY.md) lists the supported decisions and Firestore paths.
 
 The existing draft, explicit send, durable acknowledgement and retry path carries these events. The operator or offline processor supplies the text.
 

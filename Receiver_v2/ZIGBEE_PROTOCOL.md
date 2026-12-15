@@ -11,18 +11,44 @@ Every JSON event contains `schema_version:3`, `message_type`, `sender_id`,
 
 | Type | Direction | Content |
 |---|---|---|
-| `patient_list_request` | Sender → gateway | Local-cache page offset |
-| `patient_list_page` | Gateway → sender | At most ten validated profiles; next offset and more flag |
+| `patient_list_request` | Sender → gateway | Directory cursor (`since`, 0 or absent = from the start) or legacy page `offset`; `limit` 1–10 |
+| `patient_list_page` | Gateway → sender | At most ten validated profiles and `deleted` tombstones in change order, `cursor`, `more`; legacy `next_offset` |
+| `patient_push` | Sender → gateway | One to eight profiles (registration or correction) with revision metadata |
+| `patient_push_ack` | Gateway → sender | Per-patient saved/same/stale/conflict/rejected, plus the gateway copy on stale/conflict |
 | `patient_submit` | Sender → gateway | Immutable patient profile, monitoring-session UUID, started_at, complete recorded reading |
 | `submission_ack` | Gateway → sender | pending/uploaded/rejected, with request ID matching submission |
 | `submission_status_request` | Sender → gateway | Persisted submission receipt lookup |
 | `submission_status` | Gateway → sender | pending/uploaded/rejected/unknown |
+| `history_request` | Sender → gateway | Patient ID, optional capture-time cursor, `limit` 1–6 |
+| `history_page` | Gateway → sender | Clinical events oldest first, `cursor`, `more`; `original_base64` removed |
+| `media_manifest_request` | Sender → gateway | Patient ID, media cursor, `limit` 1–10 |
+| `media_manifest_page` | Gateway → sender | Inbox file names, kind, capture time, session, size, SHA-256, `cursor`, `more`, `pending` |
 
 Profiles use the same `IMM-YYYYMMDD-DEVICE8-COUNTER` patient ID shown to the
 operator and used in Firestore. A separate UUID is saved internally. The nested
 reading preserves the established sensor schema, all groups/units/statuses,
 available full waveforms, explicit patient/session/device IDs, capture time,
 and `recording_mode:submitted_snapshot`.
+
+Directory profiles also carry `profile_revision` and `updated_at`. A strictly
+newer copy wins; identical copies are a no-op; equal revisions with different
+`name`/`age`/`sex`/`mobile_number` are reported as a conflict and the gateway
+keeps its copy. `patient_submit` keeps the immutable registration envelope, so a
+correction never rewrites an earlier submission. A gateway that receives an
+`offset` request still answers an older sender, and a sender that receives a page
+without `cursor` follows legacy `next_offset`.
+
+A deletion is a tombstone (`patient_id`, `deleted_at`, `revision`) in the same
+`patient_list_page` and cursor space as changed profiles. The gateway records one
+when a patient is deleted locally or disappears from a complete Firestore listing;
+the sender then deletes its copy, projected history and queued correction, and
+closes an open encounter. Tombstones are durable on both modules, so a late page or
+push cannot recreate a deleted patient, and `patient_push` for a deleted ID is
+answered `rejected`.
+
+Media files are named `{event UUID}-{sha256}.blob` and are fetched from the shared
+gateway SFTP inbox, not over the radio. The manifest only lists files already
+finalized on disk; `pending` counts uploads still queued from the cloud.
 
 Recording creates a local draft. Only Send to Gateway releases it to the outbox.
 Duplicate RF/application deliveries remain safe: v3 reassembly allows a repeated

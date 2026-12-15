@@ -51,6 +51,13 @@ class Module1Radio(PatientSender):
             return super().sync_patient(record)
         return self.controller.apply_remote(record)
 
+    def delete_patient(self, tombstone):
+        """Apply a gateway deletion to the tab directory and derived data."""
+        result = super().delete_patient(tombstone)
+        if self.controller is not None:
+            self.controller.forget_patient(tombstone['patient_id'])
+        return result
+
     def remote_history(self, patient, message):
         if self.controller is not None:
             self.controller.project_history(patient, message['records'])
@@ -104,6 +111,12 @@ class Controller:
                 self.db.execute('ALTER TABLE m1_sessions ADD COLUMN operator TEXT')
             if 'direction' not in {row[1] for row in self.db.execute('PRAGMA table_info(m1_media)')}:
                 self.db.execute("ALTER TABLE m1_media ADD COLUMN direction TEXT NOT NULL DEFAULT 'out'")
+            # First start after the two-way upgrade: queue the existing directory
+            # so the gateway receives profiles registered before synchronization.
+            # Revisions make a repeated push harmless.
+            with self.store.transaction():
+                for (data,) in self.db.execute('SELECT data FROM m1_directory'):
+                    self.store.mark_sync(json.loads(data))
         self.media.recover(self.db)
         self.start_mono = self.acq.begin()
         self.stable = []
@@ -229,6 +242,9 @@ class Controller:
         record = profile(record)
         patient = record['patient_id']
         with self.store.transaction():
+            if self.store.tombstone(patient):
+                # A deletion already arrived; a stale page must not resurrect it.
+                return 'stale'
             row = self.db.execute('SELECT data FROM m1_directory WHERE id=?', (patient,)).fetchone()
             current = json.loads(row[0]) if row else None
             status, chosen = ('saved', record) if current is None else merge(current, record)
@@ -239,6 +255,20 @@ class Controller:
             self.db.execute('INSERT OR REPLACE INTO m1_profile_edits VALUES(?,?)', (patient, compact(chosen)))
         self.store.sync_ack(patient, 'synced', 'Received from gateway')
         return status
+
+    def forget_patient(self, patient):
+        """Remove a gateway-deleted patient from this module's directory.
+
+        Recorded submissions keep their own immutable outbox copies; only the
+        directory entry, projected history and queued corrections are removed.
+        An encounter for that patient is closed so the tab cannot open it.
+        """
+        with self.store.transaction():
+            self.db.execute('UPDATE m1_sessions SET ended=? WHERE patient=? AND ended IS NULL',
+                            (utc_now(), patient))
+            self.db.execute('DELETE FROM m1_profile_edits WHERE patient=?', (patient,))
+            self.db.execute('DELETE FROM m1_history WHERE patient=?', (patient,))
+            self.db.execute('DELETE FROM m1_discards WHERE patient=?', (patient,))
 
     def project_history(self, patient, records):
         """Keep gateway clinical events available to the tab without the cloud."""

@@ -7,9 +7,11 @@ import os
 from pathlib import Path,PurePosixPath
 import paramiko
 ROOT=Path(__file__).resolve().parent
-HOST,REMOTE,PIN={
- 'Sender_v2':('192.168.137.88','/home/pi/Desktop/Immortals_Monitor_v2','451ef3f32e84752ed6a654d74e5e684c'),
- 'Receiver_v2':('immortals-recv.local','/home/pi/Desktop/Immortals_Receiver_v2','c089f27e5237d13e6418f6bb45279457')
+# (host, user, remote directory, pinned host-key MD5). Module 0 is the gateway
+# Pi 5; the older receiver Pi answered to immortals-recv.local as user pi.
+HOST,USER,REMOTE,PIN={
+ 'Sender_v2':('192.168.137.88','pi','/home/pi/Desktop/Immortals_Monitor_v2','451ef3f32e84752ed6a654d74e5e684c'),
+ 'Receiver_v2':('module0.local','module0','/home/module0/Desktop/Immortals_Receiver_v2','ae9bfa5b85e294d63b5b3decc2148992')
 }[ROOT.name]
 EXCLUDED={'__pycache__','.venv','venv','logs','settings.json','latest_readings.json','last_packet.json','source-sha256.json'}
 
@@ -47,7 +49,7 @@ def main():
             if key.get_fingerprint().hex()!=PIN:raise RuntimeError('Pi SSH identity changed')
     client=paramiko.SSHClient();client.set_missing_host_key_policy(Pinned())
     try:
-        client.connect(HOST,username='pi',password=os.environ.get('PI_SSH_PASSWORD') or getpass(f'Password for pi@{HOST}: '),timeout=15,allow_agent=False,look_for_keys=False)
+        client.connect(HOST,username=USER,password=os.environ.get('PI_SSH_PASSWORD') or getpass(f'Password for {USER}@{HOST}: '),timeout=15,allow_agent=False,look_for_keys=False)
         synchronize(client,args.push)
     finally:client.close()
 if __name__=='__main__':main()

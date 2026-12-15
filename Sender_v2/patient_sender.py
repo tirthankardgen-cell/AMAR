@@ -28,7 +28,13 @@ class PatientSender:
             latest = self.store.db.execute('SELECT id FROM outbox ORDER BY created DESC LIMIT 1').fetchone()
         self.last_submission = latest[0] if latest else None
         self.last_control = None
-        self.page_offset = 0
+        self.last_history = None
+        self.last_media = None
+        self.push_request = None
+        self.pull_rotation = []
+        self.history_more = False
+        self.media_pending = 0
+        self.focus_patient = None
         self.stable_values = []
 
     def status(self):
@@ -37,10 +43,14 @@ class PatientSender:
             active = copy.deepcopy(self.active)
             last = self.last_submission
         counts = self.store.counts()
+        sync = self.store.sync_counts()
         result.update(pending_count=counts.get('pending', 0), gateway_pending_count=counts.get('gateway', 0),
                       recorded_count=counts.get('draft',0),
                       rejected_count=counts.get('rejected', 0), active_patient=active,
-                      submission_id=last, submission=self.store.receipt(last) if last else None)
+                      submission_id=last, submission=self.store.receipt(last) if last else None,
+                      patient_sync=dict(counts=sync, pending=sync.get('pending', 0)+sync.get('conflict', 0),
+                                        failed=sync.get('failed', 0),
+                                        cursor=self.store.setting('directory_cursor', 0)))
         return result
 
     def set_enabled(self, enabled):
@@ -200,19 +210,49 @@ class PatientSender:
         for item in saved:
             if self.store.receipt(item['request_id'])['state'] in ('draft','rejected'):
                 self.store.set_state(item['request_id'],'pending','Saved on sender — waiting for gateway')
+        # Push every stored profile too, so edits and registrations leave the
+        # device even when no operator opens that patient again.
+        for record in self.store.patients(limit=500):
+            self.store.mark_sync(record)
         with self.lock:
             self.state.update(status='Syncing all saved records with gateway',last_error=None)
         return [item['request_id'] for item in saved]
 
-    def request_sync(self, offset=0):
-        self.page_offset = offset
-        message = self._event('patient_list_request', offset=offset)
+    def request_sync(self, since=None):
+        """Pull one page of the gateway directory from a durable cursor."""
+        since = int(self.store.setting('directory_cursor', 0)) if since is None else int(since)
+        message = self._event('patient_list_request', since=since, limit=6)
         try:
             self.controls.put_nowait(message)
         except queue.Full:
             return
         with self.lock:
             self.state['sync_status'] = 'Synchronizing patients…'
+
+    def sync_patient(self, record):
+        """Store one directory copy received from the gateway."""
+        return self.store.cache(record)
+
+    def delete_patient(self, tombstone):
+        """Drop a patient the gateway reports deleted, with its queued pushes."""
+        return self.store.delete_patient(tombstone['patient_id'], tombstone.get('revision'),
+                                         tombstone.get('deleted_at'))
+
+    def next_pull_patient(self):
+        """Round-robin over the stored directory so history and media fill in."""
+        if not self.pull_rotation:
+            self.pull_rotation = [item['patient_id'] for item in self.store.patients(limit=500)]
+        if not self.pull_rotation:
+            return None
+        patient = self.pull_rotation.pop(0)
+        self.pull_rotation.append(patient)
+        return patient
+
+    def remote_history(self, patient_id, message):
+        """Hook for a module that projects gateway clinical events locally."""
+
+    def remote_media(self, patient_id, message):
+        """Hook for a module that queues gateway originals for transfer."""
 
     def _received(self, message):
         kind, key = message['message_type'], message['request_id']
@@ -221,15 +261,60 @@ class PatientSender:
                 return
             for item in message['patients']:
                 try:
-                    self.store.cache(item)
+                    self.sync_patient(item)
                 except ValueError:
                     logging.warning('Patient cache conflict for %s', item['patient_id'])
+            for item in message.get('deleted', []):
+                try:
+                    self.delete_patient(item)
+                except ValueError:
+                    logging.warning('Patient deletion conflict for %s', item.get('patient_id'))
             self.last_control = None
-            if message['more']:
-                self.request_sync(message['next_offset'])
+            if message.get('cursor') is not None:
+                self.store.save_setting('directory_cursor', message['cursor'])
+            if message['more'] and message.get('cursor') is not None:
+                self.request_sync(message['cursor'])
+            elif message['more']:
+                # Legacy offset page from an older gateway.
+                self.request_sync(0)
             else:
                 with self.lock:
-                    self.state['sync_status'] = 'Patient list synchronized with gateway'
+                    self.state['sync_status'] = 'Patient directory synchronized with gateway'
+        elif kind == 'patient_push_ack':
+            self.push_request = None
+            for item in message['results']:
+                key, status = item['patient_id'], item['status']
+                if status in ('saved', 'same'):
+                    self.store.sync_ack(key, 'synced', item.get('detail', ''))
+                elif status in ('conflict', 'stale'):
+                    record = item.get('patient')
+                    if record:
+                        try:
+                            self.sync_patient(record)
+                        except ValueError:
+                            logging.warning('Gateway patient copy rejected for %s', key)
+                    self.store.sync_ack(key, 'synced', 'Gateway copy adopted')
+                else:
+                    self.store.sync_ack(key, 'failed', item.get('detail', 'Gateway rejected the profile'))
+                    logging.warning('Gateway rejected patient profile %s: %s', key, item.get('detail', ''))
+        elif kind == 'history_page':
+            request = self.last_history
+            if not request or key != request['request_id']:
+                return
+            self.last_history = None
+            self.history_more = bool(message.get('more'))
+            self.remote_history(request['patient_id'], message)
+            if message.get('cursor') is not None:
+                self.store.save_setting('history_cursor:'+request['patient_id'], message['cursor'])
+        elif kind == 'media_manifest_page':
+            request = self.last_media
+            if not request or key != request['request_id']:
+                return
+            self.last_media = None
+            self.media_pending = int(message.get('pending', 0))
+            self.remote_media(request['patient_id'], message)
+            if message.get('cursor') is not None:
+                self.store.save_setting('media_cursor:'+request['patient_id'], message['cursor'])
         elif kind in ('submission_ack', 'submission_status'):
             state = message['state']
             if state == 'unknown':
@@ -247,6 +332,7 @@ class PatientSender:
         from digi.xbee.devices import XBeeDevice, RemoteXBeeDevice
         from digi.xbee.models.address import XBee64BitAddress
         next_submit, next_sync, next_status = 0., 0., 0.
+        next_push = next_history = next_media = 0.
         last_sent_key = None
         retry_control_at = 0.
         reported_error, log_again_at = None, 0.
@@ -283,14 +369,54 @@ class PatientSender:
                     outgoing = None
                     pending = self.store.pending()
                     if pending and (now >= next_submit or pending[0]['request_id'] != last_sent_key):
+                        # A released capture is the operator's priority on the shared radio.
                         outgoing = pending[0]
                         last_sent_key = outgoing['request_id']
                         next_submit = now+25
+                    elif now >= next_push:
+                        batch = self.store.pending_patients(8)
+                        if batch:
+                            if self.push_request and self.push_request['keys'] == [item['patient_id'] for item in batch]:
+                                # The gateway never acknowledged. Stop blocking the
+                                # directory on one bad copy and report it instead.
+                                self.push_request['attempts'] += 1
+                            else:
+                                self.push_request = dict(keys=[item['patient_id'] for item in batch], attempts=1)
+                            if self.push_request['attempts'] > 4:
+                                for key in self.push_request['keys']:
+                                    self.store.sync_ack(key, 'failed', 'Gateway did not acknowledge the profile')
+                                self.push_request = None
+                                next_push = now
+                                continue
+                            outgoing = self._event('patient_push', patients=batch)
+                            with self.lock:
+                                self.state['sync_status'] = 'Sending patient directory to gateway'
+                        next_push = now+12
                     elif now >= next_status:
                         waiting = self.store.pending(('gateway',), 1)
                         if waiting:
                             outgoing = self._event('submission_status_request', waiting[0]['request_id'])
                         next_status = now+10
+                    elif now >= next_history:
+                        # Follow whoever the operator is attending; otherwise keep
+                        # filling the local clinical history of the directory.
+                        patient = self.focus_patient() if self.focus_patient is not None else None
+                        if not patient:
+                            patient = self.next_pull_patient()
+                        next_history = now+(10 if self.history_more else 90)
+                        if patient:
+                            since = self.store.setting('history_cursor:'+patient)
+                            outgoing = self._event('history_request', patient_id=patient, since=since, limit=4)
+                            self.last_history = dict(patient_id=patient, request_id=outgoing['request_id'])
+                    elif now >= next_media:
+                        patient = self.focus_patient() if self.focus_patient is not None else None
+                        if not patient:
+                            patient = self.next_pull_patient()
+                        next_media = now+(15 if self.media_pending else 300)
+                        if patient:
+                            since = int(self.store.setting('media_cursor:'+patient, 0) or 0)
+                            outgoing = self._event('media_manifest_request', patient_id=patient, since=since, limit=8)
+                            self.last_media = dict(patient_id=patient, request_id=outgoing['request_id'])
                     if outgoing is None:
                         if not self.last_control:
                             try:

@@ -42,7 +42,8 @@ is saved on the sender and retained after restart; saved recordings do not chang
 Use Review Saved Record to reopen an unsent or pending capture. A recorded draft
 needs an explicit Send action; captures already released for sending retry
 automatically. Changing patient never reassigns earlier records.
-**Sync All Saved Data** releases prior drafts and retries pending/rejected records.
+**Sync All Saved Data** releases prior drafts, retries pending/rejected records and
+pends every stored patient profile for the gateway.
 Every record retains its patient ID, monitoring session and original capture.
 The main screen separates patient actions, gateway/device status and saved-data
 controls. Popups have rounded surfaces, soft shadows and a blurred/dimmed
@@ -72,21 +73,52 @@ code is allocated. This release supports the one configured sender/gateway pair.
 
 ```text
 Touch sender + sensors (no internet / no Firebase credentials)
-       ⇅ Zigbee: patient list, submissions, acknowledgements/status
+       ⇅ Zigbee: patient directory push/pull, submissions, acknowledgements/status
+       ⇅ SFTP:   image originals both ways via the gateway media inbox
 Gateway Pi with internet ⇄ Firebase Firestore ⇄ website
 ```
 
 `patient_data.sqlite3` is device-local runtime data. It contains the patient cache,
-ID counters, recorded drafts, immutable outgoing captures, and saved receipts.
-Pending storage is bounded to 500 records / 32 MiB; up to 50 completed receipts
-are retained. A full buffer is reported and records are not silently discarded.
-The sender's UI, sensor workers, disk snapshots, and Zigbee worker remain separate.
+ID counters, recorded drafts, immutable outgoing captures, saved receipts and the
+directory synchronization state. Pending storage is bounded to 500 records /
+32 MiB; up to 50 completed receipts are retained. A full buffer is reported and
+records are not silently discarded. The sender's UI, sensor workers, disk
+snapshots, and Zigbee worker remain separate.
+
+### Two-way directory, history and images
+
+The patient directory is merged by `updated_at` and `profile_revision`: a strictly
+newer copy replaces an older one, identical copies are ignored, and an equal
+revision with different `name`/`age`/`sex`/`mobile_number` is reported as a
+conflict. The gateway's copy wins a conflict. A registration or edit is queued in
+`patient_sync` and pushed as `patient_push`; the immutable registration envelope is
+kept for submissions, so an earlier capture never changes when a profile is
+corrected later.
+
+A directory page also carries `deleted` tombstones. When a patient is removed on
+the gateway or in Firestore, this module deletes the patient from `patients`, drops
+its projected `m1_history`, its queued correction and any pending push, and closes
+an open encounter for that patient. Tombstones persist locally, so a delayed page
+cannot recreate the patient and a late push is rejected rather than resurrected.
+
+Pulls use a durable `directory_cursor` saved in SQLite, so a restart resumes where
+it stopped. The sender also pulls clinical history into `m1_history` (served by the
+`history_remote` op) and image manifests for the stored directory. Originals move
+over the provisioned SFTP link: the sender uploads its own captures and fetches
+cloud/staff originals from the shared gateway inbox, verifying size and SHA-256 and
+keeping one file per `{event UUID}-{sha256}.blob`.
+
+The local directory view is `m1_directory`: `m1_profile_edits` shadows the base
+`patients` row. That keeps the original registration intact for submissions while
+the operator and the tab see the latest agreed profile.
 
 Zigbee v3 keeps the existing 115200 baud and 84-byte RF cap. Larger recordings
 are compressed, fragmented, CRC checked, and reconstructed within a 60-second
 assembly window. Sending a whole waveform recording takes longer than a compact
 live batch. Gateway acceptance means a durable local commit; Firebase completion
 is a separate status. Retries retain the same submission ID and capture time.
+An unacknowledged profile batch is retried four times, then reported as failed so
+the rest of the directory keeps moving.
 
 ## Files and deployment
 
@@ -122,8 +154,13 @@ Both releases use the same hardware-owner lock and must not run together.
 - `patient_ui.py`: rounded touch controls, keyboard, patient screens and delivery popup.
 - `patient_sender.py`: session context, recording, outbox and bidirectional radio worker.
 - `patient_common.py`: shared v3 schema, framing and SQLite storage.
+- `module1.py`: tab command surface, session/capture store, directory merge and history projection.
+- `module1_links.py`: TLS tab links and the gateway SFTP media worker.
+- `module1_sensors.py`: ESP32 scale/height station and sensor acquisition.
 - `zigbee_config.json`: existing serial/radio configuration.
 - `sync.py`: source-only synchronization and SHA-256 verification.
 
 Firebase libraries, credentials and cloud calls are not used by this application.
-Its patient list comes from the gateway over Zigbee and is cached for offline use.
+Its patient directory comes from the gateway over Zigbee and is cached for offline
+use. Image originals move over the provisioned SFTP link to and from the gateway's
+shared inbox; the sender still never contacts Firebase directly.
