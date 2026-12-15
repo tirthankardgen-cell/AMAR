@@ -339,6 +339,7 @@ class App(EncounterScreens):
         self.top_state.set_text("")
         if screen not in ("startup", "home", "recover", "saved"):
             self.footer.add(self.button("Back", self.back))
+        self.worker.profile_patient = None
         getattr(self, "page_" + screen)(arg)
         self.content.show_all()
         self.footer.show_all()
@@ -733,7 +734,23 @@ class App(EncounterScreens):
             + "   "
             + str(p.get("mobile_number") or "")
         )
-        self.text("Encounter history", "subtitle")
+        self.text("Latest cloud history", "subtitle")
+        latest = self.text("", "muted")
+        self.worker.profile_patient = p["patient_id"]
+        self.worker.remote_at = 0
+
+        def latest_cloud():
+            item = self.store.remote_history(p["patient_id"])
+            if item:
+                latest.set_text(self.remote_history_line(item))
+            elif self.worker.connected:
+                latest.set_text("No cloud history for this patient yet.")
+            else:
+                latest.set_text("Main unit offline - cloud history appears when it reconnects.")
+
+        latest_cloud()
+        self.page_update = latest_cloud
+        self.text("This device's encounters", "subtitle")
         history = self.store.rows(
             "SELECT * FROM sessions WHERE patient=? AND phase!='deleting' ORDER BY started DESC",
             (p["patient_id"],),
@@ -754,6 +771,21 @@ class App(EncounterScreens):
                 "Start Screening", lambda: self.go("confirm", p["patient_id"]), True
             )
         self.action("Edit patient", lambda: self.go("edit", p["patient_id"]))
+
+    def remote_history_line(self, item):
+        """One line for the newest cloud entry; the device never lists a whole history."""
+        data = item.get("data") or {}
+        detail = str(data.get("text") or data.get("caption") or "").strip()
+        if not detail and data.get("test"):
+            detail = (
+                f"{data['test']}: {data.get('value', '')} {data.get('unit', '')}".strip()
+            )
+        if not detail and data.get("object_c") is not None:
+            detail = f"{data['object_c']} °C"
+        line = item["kind"].capitalize() + "   ·   " + date_text(item["captured_at"])
+        if detail:
+            line += "   ·   " + (detail[:110] + "…" if len(detail) > 110 else detail)
+        return line
 
     def page_settings(self, _):
         self.heading("Device & Settings")

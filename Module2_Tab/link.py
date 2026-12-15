@@ -102,6 +102,7 @@ class Workers:
         self.page = 0
         self.receipt_offset = 0
         self.history_session, self.history_offset = None, 0
+        self.profile_patient, self.remote_at = None, 0
         self.seen = None
         self.threads = []
 
@@ -170,6 +171,12 @@ class Workers:
                 patients = self.client.call({"op": "patients", "offset": self.page})
                 self.store.cache(patients)
                 self.page = self.page + len(patients) if len(patients) == 10 else 0
+                if self.profile_patient and time.monotonic() >= self.remote_at:
+                    self.remote_at = time.monotonic() + 5
+                    items = self.client.call(
+                        dict(op="history_remote", patient_id=self.profile_patient)
+                    )
+                    self.store.cache_remote_history(self.profile_patient, items)
                 ctx = self.store.current()
                 if ctx and not json.loads(ctx["draft"]).get("provisional"):
                     sid = ctx["id"]

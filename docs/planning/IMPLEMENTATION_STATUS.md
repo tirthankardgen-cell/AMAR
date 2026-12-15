@@ -158,14 +158,17 @@ acceptance is established by this document adoption.
     with a higher local revision and reach Module 1 on the next pull.
   - Clinical history (transcript/care/note/input) is pulled into Module 1's
     `m1_history` without `original_base64` and served by the new `history_remote`
-    op. Module 2 does not display it yet.
+    op. Module 1 keeps only the newest cloud entry per patient; Module 2 caches
+    that single entry and shows it as **Latest cloud history** on the patient
+    profile. The tab-side display awaits its next device session.
   - Image originals move over the shared gateway SFTP inbox both ways. Module 1
     fetches cloud/staff originals from a media manifest, verifies size and SHA-256,
     and deduplicates by name.
 
   Remaining work: device-side corrections are not yet surfaced to the website as
   staff-visible corrections (the cloud keeps registration fields and
-  `profile_edits` for audit); Module 2 history/media presentation; and all Pi,
+  `profile_edits` for audit); Module 2 media presentation; the latest-cloud-history
+  display needs its device session; and all Pi,
   radio, SFTP, Firebase and field acceptance.
 
 - **15 December prototype milestone, owner clarification on 16 November 2026:**

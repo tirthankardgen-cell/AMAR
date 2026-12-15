@@ -240,6 +240,20 @@ os._exit(19)
         self.assertEqual(self.store.current()["id"], other)
         self.assertIsNotNone(self.store.patient(pid))
 
+    def test_only_the_latest_cloud_history_entry_is_kept(self):
+        pid = self.reg()
+        older = dict(submission_id=uid(), session_id=uid(), kind="care",
+                     captured_at="2026-12-15T05:00:00+00:00", data=dict(text="Earlier care"))
+        newer = dict(submission_id=uid(), session_id=uid(), kind="note",
+                     captured_at="2026-12-15T06:00:00+00:00", data=dict(text="Latest note"))
+        self.store.cache_remote_history(pid, [older, newer])
+        self.assertEqual(self.store.remote_history(pid)["submission_id"], newer["submission_id"])
+        self.assertEqual(self.store.remote_history(pid)["data"]["text"], "Latest note")
+        self.store.cache_remote_history(pid, [older])
+        self.assertEqual(self.store.remote_history(pid)["submission_id"], newer["submission_id"])
+        self.store.cache_remote_history(pid, [])
+        self.assertEqual(self.store.remote_history(pid)["submission_id"], newer["submission_id"])
+
     def test_local_discard_and_already_released_history(self):
         local = self.reg()
         sid = self.store.open(local, False)

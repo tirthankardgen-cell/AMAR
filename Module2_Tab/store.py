@@ -90,6 +90,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS results(id TEXT PRIMARY KEY, session TEXT NOT NULL REFERENCES sessions(id),
                 at TEXT NOT NULL, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS discarded_files(path TEXT PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS remote_history(patient TEXT PRIMARY KEY, submission TEXT NOT NULL,
+                session TEXT, kind TEXT NOT NULL, captured TEXT NOT NULL, data TEXT NOT NULL);
         """)
         if os.name == "posix":
             self.root.chmod(0o700)
@@ -535,6 +537,44 @@ class Store:
                 "SELECT data FROM results WHERE session=? ORDER BY at", (session,)
             )
         ]
+
+    def cache_remote_history(self, patient, items):
+        """Keep only the patient's latest cloud history entry for the profile page.
+
+        Module 1 serves one newest row per patient; this store keeps the same
+        single entry so the screen never renders a whole cloud history. A late
+        older answer does not replace a newer cached entry.
+        """
+        newest = max(items, key=lambda item: item["captured_at"]) if items else None
+        if not newest:
+            return
+        with self.transaction():
+            row = self.db.execute(
+                "SELECT captured FROM remote_history WHERE patient=?", (patient,)
+            ).fetchone()
+            if row and row["captured"] > newest["captured_at"]:
+                return
+            self.db.execute("DELETE FROM remote_history WHERE patient=?", (patient,))
+            self.db.execute(
+                "INSERT OR REPLACE INTO remote_history VALUES(?,?,?,?,?,?)",
+                (
+                    patient,
+                    newest["submission_id"],
+                    newest.get("session_id"),
+                    newest["kind"],
+                    newest["captured_at"],
+                    pack(newest.get("data") or {}),
+                ),
+            )
+
+    def remote_history(self, patient):
+        for row in self.rows(
+            "SELECT submission AS submission_id, session AS session_id, kind, "
+            "captured AS captured_at, data FROM remote_history WHERE patient=?",
+            (patient,),
+        ):
+            return dict(row, data=json.loads(row["data"]))
+        return None
 
     def finalize(self, session, statuses):
         with self.transaction():
