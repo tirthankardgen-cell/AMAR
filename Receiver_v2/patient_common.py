@@ -274,6 +274,8 @@ def validate_event(message, source, session, sequence):
         patient_key(message.get('patient_id'))
         if message.get('since') is not None:
             date(message['since'])
+        if message.get('latest') not in (None, True, False):
+            raise ValueError('Invalid history mode')
         limit = message.get('limit', 4)
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 6:
             raise ValueError('Invalid history size')
@@ -424,8 +426,23 @@ class Store:
         self.limit, self.byte_limit = limit, byte_limit
 
     def _next_dir_seq(self):
-        return max(self.db.execute('SELECT COALESCE(MAX(dir_seq),0) FROM patients').fetchone()[0],
-                   self.db.execute('SELECT COALESCE(MAX(seq),0) FROM deleted').fetchone()[0])+1
+        """A strictly increasing change sequence that survives row removal."""
+        # MAX() over the two tables can go backwards when a row is removed: an
+        # operator cleanup, a tombstone purge or a restored database. A puller
+        # that had already passed that number would then skip every later change,
+        # so the highest value ever issued is remembered in sync_state.
+        with self.lock:
+            high = int(self.setting('dir_high', 0) or 0)
+            nxt = max(high,
+                      self.db.execute('SELECT COALESCE(MAX(dir_seq),0) FROM patients').fetchone()[0],
+                      self.db.execute('SELECT COALESCE(MAX(seq),0) FROM deleted').fetchone()[0])+1
+            # Write through without closing the caller's transaction.
+            outer = self.db.in_transaction
+            self.db.execute('INSERT OR REPLACE INTO sync_state VALUES (?,?)',
+                            ('dir_high', json.dumps(nxt)))
+            if not outer:
+                self.db.commit()
+        return nxt
 
     def create_patient(self, name, age, sex, device):
         now = datetime.now(timezone.utc)
@@ -581,16 +598,22 @@ class Store:
         with self.lock:
             return dict(self.db.execute('SELECT state,COUNT(*) FROM patient_sync GROUP BY state').fetchall())
 
-    def history(self, patient_id, since=None, limit=4, byte_limit=40000):
-        """Clinical captures of one patient, oldest first, bounded per page."""
+    def history(self, patient_id, since=None, limit=4, byte_limit=40000, latest=False):
+        """Clinical captures of one patient, oldest first, bounded per page.
+
+        ``latest`` answers with the newest capture only. A module that shows the
+        patient's last cloud history entry should not page the whole file over
+        the radio, so the query runs newest first and returns a single record.
+        """
         with self.lock:
             rows = self.db.execute(
                 "SELECT data FROM outbox WHERE state IN ('pending','uploaded') "
                 "AND json_extract(data,'$.patient.patient_id')=? "
                 "AND json_extract(data,'$.reading.module2.kind') IS NOT NULL "
                 "AND json_extract(data,'$.reading.timestamp')>? "
-                "ORDER BY json_extract(data,'$.reading.timestamp') LIMIT ?",
-                (patient_id, since or '', limit+1)).fetchall()
+                "ORDER BY json_extract(data,'$.reading.timestamp') "
+                + ('DESC' if latest else '') + " LIMIT ?",
+                (patient_id, since or '', 1 if latest else limit+1)).fetchall()
         records, size = [], 0
         for row in rows:
             item = json.loads(row[0])
@@ -599,11 +622,11 @@ class Store:
             record = dict(submission_id=item['request_id'], session_id=item['monitoring_session_id'],
                           kind=capture['kind'], captured_at=item['reading']['timestamp'], data=data)
             used = len(json.dumps(record, separators=(',', ':'), allow_nan=False))
-            if records and (len(records) >= limit or size+used > byte_limit):
+            if records and (latest or len(records) >= limit or size+used > byte_limit):
                 break
             records.append(record)
             size += used
-        more = len(rows) > len(records)
+        more = False if latest else len(rows) > len(records)
         return records, (records[-1]['captured_at'] if records else since), more
 
     def patients(self, search='', offset=0, limit=10000):

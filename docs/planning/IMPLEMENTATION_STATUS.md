@@ -9,17 +9,22 @@ The module entries below identify the hardware used for each check and the
 acceptance work still open. Repository checks are recorded in the
 [development log](../development/development.md).
 
-**Gateway on Module 0 — 15 December 2026, implemented but not fully verified.** The
+**Gateway on Module 0 — 15 December 2026, implemented and verified on the devices.**
+The
 Zigbee/Firebase gateway now runs on the Module 0 Raspberry Pi 5 (`module0.local`,
 user `module0`, `immortals-receiver-v2.service`), with 12 directory profiles and a
 verified source push. Over the shared radio, a patient created on the gateway
 appeared on Module 1, a gateway correction replaced the Module 1 directory copy
 while the registration envelope stayed unchanged, and a gateway deletion removed the
-patient on Module 1 and stayed applied after a restart. The patient-original SFTP
+patient on Module 1 and stayed applied after a restart. Two staff corrections that an
+earlier cursor regression had missed were re-delivered and now show on Module 1. With
+the service-account file installed, a probe registration reached Firestore, a
+Firestore staff edit reached the gateway and Module 1, and deleting the document in
+Firestore removed the patient from both; a gateway deletion removed its Firestore
+document. Module 1 keeps one latest cloud history entry per patient on request. The
+patient-original SFTP
 link is provisioned on Module 0 and a 20 kB upload plus fetch matched by SHA-256.
-Cloud upload, cloud profile corrections and cloud-deletion detection are still
-unexercised on the device because the gateway has no Firebase service-account file
-yet. No camera original has been produced, so the camera-to-cloud image chain
+No camera original has been produced, so the camera-to-cloud image chain
 remains a field check. Records: [gateway validation](../../Receiver_v2/VALIDATION.md)
 and [sender validation](../../Sender_v2/VALIDATION.md).
 

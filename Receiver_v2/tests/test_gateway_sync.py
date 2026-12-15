@@ -132,6 +132,22 @@ class GatewaySyncTests(unittest.TestCase):
         self.assertEqual(store.dir_changes(cursor2, 2)[0], [])
         self.assertEqual(store.dir_cursor(), cursor2)
 
+    def test_cursor_never_goes_backwards_when_a_row_disappears(self):
+        store = self.store()
+        store.create_patient('Kept', 20, 'Other', SOURCE)
+        removed = store.create_patient('Removed', 21, 'Other', SOURCE)
+        high = store.dir_cursor()
+        # An operator cleanup removes the newest row, then the process restarts.
+        store.db.execute('DELETE FROM patients WHERE id=?', (removed['patient_id'],))
+        store.db.commit()
+        store.db.close()
+        store = Store(self.path/'directory.sqlite3')
+        self.stores.append(store)
+        after = store.create_patient('After cleanup', 22, 'Other', SOURCE)
+        records, _, cursor, _ = store.dir_changes(high, 10)
+        self.assertEqual([record['patient_id'] for record in records], [after['patient_id']])
+        self.assertGreater(cursor, high)
+
     def test_push_acknowledges_new_same_conflict_and_stale_copies(self):
         gateway = self.gateway()
         record = patient()
@@ -277,6 +293,21 @@ class GatewaySyncTests(unittest.TestCase):
         self.assertNotIn('original_base64', page['records'][0]['data'])
         gateway.accept(event('history_request', SOURCE, 6, 2,
                              patient_id=record['patient_id'], since=page['cursor'], limit=2))
+        page = gateway.responses.get_nowait()
+        self.assertEqual([item['kind'] for item in page['records']], ['note'])
+        self.assertFalse(page['more'])
+
+    def test_latest_history_request_returns_only_the_newest_capture(self):
+        gateway = self.gateway()
+        record = patient()
+        gateway.store.cache(record)
+        for index, kind in enumerate(('care', 'transcript', 'note')):
+            item = clinical(record['patient_id'], kind, 'Fixture '+str(index),
+                            f'2026-12-15T05:00:0{index}+00:00')
+            gateway.store.enqueue(item)
+            gateway.store.set_state(item['request_id'], 'uploaded')
+        gateway.accept(event('history_request', SOURCE, 6, 1,
+                             patient_id=record['patient_id'], since=None, limit=1, latest=True))
         page = gateway.responses.get_nowait()
         self.assertEqual([item['kind'] for item in page['records']], ['note'])
         self.assertFalse(page['more'])

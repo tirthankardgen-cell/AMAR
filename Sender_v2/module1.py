@@ -271,10 +271,20 @@ class Controller:
             self.db.execute('DELETE FROM m1_discards WHERE patient=?', (patient,))
 
     def project_history(self, patient, records):
-        """Keep gateway clinical events available to the tab without the cloud."""
+        """Keep only the patient's latest gateway clinical event.
+
+        Module 1 mirrors one cloud history row per patient: the newest capture.
+        Older copies are replaced, so the radio pull stays bounded and the device
+        shows the last history entry instead of paging the whole encounter file.
+        """
         with self.store.transaction():
             for item in records:
-                self.db.execute('INSERT OR IGNORE INTO m1_history VALUES (?,?,?,?,?,?)',
+                row = self.db.execute('SELECT captured FROM m1_history WHERE patient=? '
+                                      'ORDER BY captured DESC LIMIT 1', (patient,)).fetchone()
+                if row and row[0] > item['captured_at']:
+                    continue
+                self.db.execute('DELETE FROM m1_history WHERE patient=?', (patient,))
+                self.db.execute('INSERT OR REPLACE INTO m1_history VALUES (?,?,?,?,?,?)',
                                 (patient, item['submission_id'], item.get('session_id'), item['kind'],
                                  item['captured_at'], compact(item['data'])))
 

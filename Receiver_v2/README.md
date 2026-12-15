@@ -74,8 +74,10 @@ the gateway keeps its own copy. The gateway never silently overwrites a correcti
   revision so they reach Module 1 on the next pull.
 - **Clinical history.** `history_request`/`history_page` return a patient's
   transcript, care, note and input captures from the gateway outbox, oldest first,
-  without `original_base64`. Module 1 stores them in `m1_history` and serves them
-  through the `history_remote` op. Module 2 does not display them yet.
+  without `original_base64`. A request with `latest` returns only the newest
+  capture (`more=false`). Module 1 keeps that single latest row per patient in
+  `m1_history` and serves it through the `history_remote` op. Module 2 does not
+  display it yet.
 - **Images both ways.** Module 1 uploads originals through the SFTP inbox.
   The gateway publishes cloud originals (device and staff uploads) into the same
   inbox and lists them with `media_manifest_request`/`media_manifest_page`; Module 1

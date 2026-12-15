@@ -102,8 +102,9 @@ an open encounter for that patient. Tombstones persist locally, so a delayed pag
 cannot recreate the patient and a late push is rejected rather than resurrected.
 
 Pulls use a durable `directory_cursor` saved in SQLite, so a restart resumes where
-it stopped. The sender also pulls clinical history into `m1_history` (served by the
-`history_remote` op) and image manifests for the stored directory. Originals move
+it stopped. The sender also pulls the latest cloud history entry per patient into
+`m1_history` (served by the `history_remote` op, one newest row per patient) and image
+manifests for the stored directory. Originals move
 over the provisioned SFTP link: the sender uploads its own captures and fetches
 cloud/staff originals from the shared gateway inbox, verifying size and SHA-256 and
 keeping one file per `{event UUID}-{sha256}.blob`.

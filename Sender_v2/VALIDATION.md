@@ -67,5 +67,12 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
   `immortals-media@module0.local`, the pinned host key is
   `~/.config/immortals-module1/gateway_known_hosts`, and a 20 kB upload plus fetch
   through `Media.send_original`/`Media.fetch_original` matched by SHA-256.
+- The cloud leg now works on the device: a Firestore staff edit reached this
+  directory, and a Firestore deletion removed the patient here (both rows plus a
+  tombstone) without reappearing after a restart. Two earlier missed corrections
+  were re-delivered after a change-sequence fix.
+- Clinical history is kept as one latest cloud entry per patient: the sender requests
+  `latest`, the gateway returns a single record with `more=false`, and an older page
+  arriving late does not replace it.
 - No camera capture has produced a real original yet, so the tab-to-gateway image
   chain is proven in code and transport only.

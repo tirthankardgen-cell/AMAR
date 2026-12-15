@@ -32,7 +32,6 @@ class PatientSender:
         self.last_media = None
         self.push_request = None
         self.pull_rotation = []
-        self.history_more = False
         self.media_pending = 0
         self.focus_patient = None
         self.stable_values = []
@@ -302,9 +301,8 @@ class PatientSender:
             if not request or key != request['request_id']:
                 return
             self.last_history = None
-            self.history_more = bool(message.get('more'))
             self.remote_history(request['patient_id'], message)
-            if message.get('cursor') is not None:
+            if message.get('cursor') is not None and not request.get('latest'):
                 self.store.save_setting('history_cursor:'+request['patient_id'], message['cursor'])
         elif kind == 'media_manifest_page':
             request = self.last_media
@@ -398,16 +396,16 @@ class PatientSender:
                             outgoing = self._event('submission_status_request', waiting[0]['request_id'])
                         next_status = now+10
                     elif now >= next_history:
-                        # Follow whoever the operator is attending; otherwise keep
-                        # filling the local clinical history of the directory.
+                        # Refresh only the patient's latest cloud history entry;
+                        # the device keeps one row per patient, not the whole file.
                         patient = self.focus_patient() if self.focus_patient is not None else None
                         if not patient:
                             patient = self.next_pull_patient()
-                        next_history = now+(10 if self.history_more else 90)
+                        next_history = now+30
                         if patient:
-                            since = self.store.setting('history_cursor:'+patient)
-                            outgoing = self._event('history_request', patient_id=patient, since=since, limit=4)
-                            self.last_history = dict(patient_id=patient, request_id=outgoing['request_id'])
+                            outgoing = self._event('history_request', patient_id=patient, limit=1, latest=True)
+                            self.last_history = dict(patient_id=patient, request_id=outgoing['request_id'],
+                                                     latest=True)
                     elif now >= next_media:
                         patient = self.focus_patient() if self.focus_patient is not None else None
                         if not patient:

@@ -55,8 +55,22 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
 - The SFTP original path was provisioned and tested. A 20 kB upload through
   `Media.send_original` and a fetch through `Media.fetch_original` matched by
   SHA-256, and the gateway service user can write the inbox.
-- Still pending: `/home/module0/.config/immortals/firebase.json` is absent, so the
-  service logs `DefaultCredentialsError` and no cloud upload, cloud profile
-  correction or cloud-deletion detection has been exercised on the device. No
-  camera has produced an original yet, so the camera-to-cloud image chain remains
+- The Firebase service-account file was installed at
+  `/home/module0/.config/immortals/gateway-service-account.json` (mode 0600, project
+  `immortals-3`), with `/home/module0/.config/immortals/firebase.json` pointing at it.
+  The gateway then reported `Connected to Firebase`. A live cloud round trip ran:
+  a probe registration reached Firestore; a staff edit written to `profile_edits`
+  (name `Cloud Probe` to `Cloud Probe Edited`) was adopted by the gateway and
+  appeared in Module 1's directory while its registered copy kept the original name;
+  deleting the Firestore document as the console does left a gateway tombstone and
+  removed the patient from Module 1 (directory and base rows, tombstone revision 2);
+  and a gateway-side deletion removed its Firestore document and its Module 1 copy.
+  Every probe row and tombstone was removed afterwards; both Pis and Firestore end
+  with the 12 real patients.
+- Two staff corrections previously missed by a cursor regression (TIRTHA to
+  Tirthankar Dasgupta, Partha to Partha Pratim Chakrabarty) were re-delivered after
+  the change-sequence fix and now show in the Module 1 directory.
+- Module 1 now asks for `history_request` with `latest` and keeps one newest cloud
+  history row per patient; the gateway answers with a single record and `more=false`.
+- No camera has produced an original yet, so the camera-to-cloud image chain remains
   a field check.

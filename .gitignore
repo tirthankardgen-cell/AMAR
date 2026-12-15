@@ -73,6 +73,7 @@ outputs/
 **/*service-account*.json
 **/gateway-service-account.json
 **/firebase-adminsdk*.json
+**/*firebase-adminsdk*.json
 **/settings.json
 **/latest_readings.json
 **/last_packet.json

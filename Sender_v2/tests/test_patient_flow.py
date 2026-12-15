@@ -164,6 +164,20 @@ class PatientTests(unittest.TestCase):
         self.assertEqual(len(reopened.patients('same name')),2)
         self.assertEqual(reopened.patients(second['patient_code'])[0]['patient_id'],second['patient_id'])
 
+    def test_directory_cursor_survives_a_removed_row(self):
+        store = self.store()
+        store.create_patient('Kept',20,'Other',SOURCE)
+        removed = store.create_patient('Removed',21,'Other',SOURCE)
+        high = store.dir_cursor()
+        # An operator cleanup removes the newest row and the process restarts.
+        store.db.execute('DELETE FROM patients WHERE id=?',(removed['patient_id'],))
+        store.db.commit()
+        reopened = self.store()
+        after = reopened.create_patient('After cleanup',22,'Other',SOURCE)
+        records,_,cursor,_ = reopened.dir_changes(high,10)
+        self.assertEqual([record['patient_id'] for record in records],[after['patient_id']])
+        self.assertGreater(cursor,high)
+
     def test_invalid_form_does_not_consume_id(self):
         store = self.store()
         for name,age,sex in [('',30,'Male'),('Name',131,'Female'),('Name',True,'Other'),('Name',22,'')]:

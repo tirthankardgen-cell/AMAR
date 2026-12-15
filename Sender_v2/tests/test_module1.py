@@ -307,7 +307,7 @@ class HubTests(unittest.TestCase):
         self.assertEqual(self.app.apply_remote(dict(newer)) , 'same')
         self.assertEqual(self.app.dispatch({'op':'patients','search':'stale copy'}, 'wifi'), [])
 
-    def test_gateway_history_is_kept_without_its_media_bytes(self):
+    def test_gateway_history_keeps_only_the_latest_capture(self):
         patient = self.command('register', name='History Fixture', age=25, sex='Other')
         pid = patient['patient_id']
         records = [dict(submission_id=uid(), session_id=uid(), kind='transcript',
@@ -318,10 +318,14 @@ class HubTests(unittest.TestCase):
         self.app.radio.remote_history(pid, dict(records=records, cursor=records[-1]['captured_at'], more=False))
         self.app.radio.remote_history(pid, dict(records=records, cursor=records[-1]['captured_at'], more=False))
         page = self.command('history_remote', patient_id=pid)
-        self.assertEqual([item['kind'] for item in page], ['care', 'transcript'])
-        self.assertEqual(page[1]['data']['text'], 'সূত্র')
+        self.assertEqual([item['kind'] for item in page], ['care'])
+        self.assertEqual(page[0]['data']['text'], 'Fixture care')
         live = self.app.dispatch(dict(op='live'), 'wifi')
-        self.assertEqual(live['sync']['history'], 2)
+        self.assertEqual(live['sync']['history'], 1)
+        older = [dict(submission_id=uid(), session_id=uid(), kind='note',
+                      captured_at='2026-12-14T05:00:00+00:00', data=dict(text='Old note'))]
+        self.app.radio.remote_history(pid, dict(records=older, cursor=older[-1]['captured_at'], more=False))
+        self.assertEqual([item['kind'] for item in self.command('history_remote', patient_id=pid)], ['care'])
 
     def test_gateway_media_manifest_is_queued_once_for_sftp(self):
         patient = self.command('register', name='Media Fixture', age=25, sex='Other')

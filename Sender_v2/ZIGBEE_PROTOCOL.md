@@ -19,8 +19,8 @@ Every JSON event contains `schema_version:3`, `message_type`, `sender_id`,
 | `submission_ack` | Gateway → sender | pending/uploaded/rejected, with request ID matching submission |
 | `submission_status_request` | Sender → gateway | Persisted submission receipt lookup |
 | `submission_status` | Gateway → sender | pending/uploaded/rejected/unknown |
-| `history_request` | Sender → gateway | Patient ID, optional capture-time cursor, `limit` 1–6 |
-| `history_page` | Gateway → sender | Clinical events oldest first, `cursor`, `more`; `original_base64` removed |
+| `history_request` | Sender → gateway | Patient ID, optional capture-time cursor, `limit` 1–6, `latest` for the newest capture only |
+| `history_page` | Gateway → sender | Clinical events oldest first, `cursor`, `more`; `latest` returns one newest record with `more=false`; `original_base64` removed |
 | `media_manifest_request` | Sender → gateway | Patient ID, media cursor, `limit` 1–10 |
 | `media_manifest_page` | Gateway → sender | Inbox file names, kind, capture time, session, size, SHA-256, `cursor`, `more`, `pending` |
 

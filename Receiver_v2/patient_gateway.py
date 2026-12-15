@@ -342,7 +342,8 @@ class PatientGateway:
                 self.respond('patient_push_ack', key, results=results)
         elif kind == 'history_request':
             records, cursor, more = self.store.history(message['patient_id'], message.get('since'),
-                                                      message.get('limit', 4))
+                                                      message.get('limit', 4),
+                                                      latest=bool(message.get('latest')))
             self.respond('history_page', key, records=records, cursor=cursor, more=more)
         elif kind == 'media_manifest_request':
             patient = message['patient_id']

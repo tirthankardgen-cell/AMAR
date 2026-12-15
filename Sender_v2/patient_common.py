@@ -275,6 +275,8 @@ def validate_event(message, source, session, sequence):
         patient_key(message.get('patient_id'))
         if message.get('since') is not None:
             date(message['since'])
+        if message.get('latest') not in (None, True, False):
+            raise ValueError('Invalid history mode')
         limit = message.get('limit', 4)
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 6:
             raise ValueError('Invalid history size')
@@ -436,8 +438,19 @@ class Store:
                     yield
 
     def _next_dir_seq(self):
-        return max(self.db.execute('SELECT COALESCE(MAX(dir_seq),0) FROM patients').fetchone()[0],
-                   self.db.execute('SELECT COALESCE(MAX(seq),0) FROM deleted').fetchone()[0])+1
+        """A strictly increasing change sequence that survives row removal."""
+        # MAX() over the two tables can go backwards when a row is removed: an
+        # operator cleanup, a tombstone purge or a restored database. A puller
+        # that had already passed that number would then skip every later change,
+        # so the highest value ever issued is remembered in sync_state.
+        with self.transaction():
+            high = int(self.setting('dir_high', 0) or 0)
+            nxt = max(high,
+                      self.db.execute('SELECT COALESCE(MAX(dir_seq),0) FROM patients').fetchone()[0],
+                      self.db.execute('SELECT COALESCE(MAX(seq),0) FROM deleted').fetchone()[0])+1
+            self.db.execute('INSERT OR REPLACE INTO sync_state VALUES (?,?)',
+                            ('dir_high', json.dumps(nxt)))
+        return nxt
 
     def create_patient(self, name, age, sex, device, mobile_number=None, created_by=None):
         now = datetime.now(timezone.utc)
