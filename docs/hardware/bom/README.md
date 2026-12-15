@@ -12,8 +12,8 @@
 
 | Module | Main components | Allocation or procurement status |
 |---|---|---|
-| Module 1 — Raspberry Pi 5 main unit | Pi 5 with USB XBee, ADS1115, AD8232, MAX30102, main battery, dedicated Pi supply, 12 V actuator buck and two 5 V dock bucks. | Identify the pack and blue buck. Confirm Pi USB-C delivery, cell protection, balance charger, fusing, both dock current limits and three flyback paths. The owned Pi wall adapter is for testing only. |
-| Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Waveshare display, camera, two microphones, GY-906, INA219, and a single-cell charger/diode/boost circuit. | One dock pair, TP4056 and dual diode are allocated. Obtain one additional load-rated booster. Confirm Zero availability, cell, screen draw and the shunt rating. |
+| Module 1 — Raspberry Pi 5 main unit | Pi 5 with USB XBee, ADS1115, AD8232, MAX30102, INA219 pack monitor, main battery, dedicated Pi supply, 12 V actuator buck and two 5 V dock bucks. | Identify the pack and blue buck. Confirm Pi USB-C delivery, cell protection, balance charger, fusing, both dock current limits and three flyback paths. Verify the INA219 shunt against the measured pack current. The owned Pi wall adapter is for testing only. |
+| Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Waveshare display, camera, two microphones, GY-906, buzzer and a single-cell charger/diode/boost circuit. | One dock pair, TP4056 and dual diode are allocated. Obtain one additional load-rated booster. Confirm Zero availability, cell and screen draw. The tab has no battery monitor, since the single INA219 belongs to Module 1. |
 | Module 3 — ESP32 weight and height station | ESP32, four three-wire cells, HX711, VL53L0X and a single-cell supply with a two-pin dock. | The [allocation table](Inventory.md#module-3-parts-in-use-or-allocated) records exact stock quantities, including the sole MT3608. |
 
 Use the [module wiring guides](../README.md) for physical connections. The earlier by-module purchasing PDF uses superseded station numbers and is filed with the [archived source documents](../../../archive/README.md).

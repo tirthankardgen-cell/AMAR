@@ -15,6 +15,7 @@ Immortals/
 ├── Immortals-dashboard/                               standalone website Git repository
 ├── Speech_Test_Phase3/                     standalone offline speech tester
 ├── Module2_Tab/                            Zero 2 W touchscreen app, kiosk and sync
+├── Module2_Camera/                         Module 2 ESP32-CAM firmware and UART protocol
 ├── Module3_Scale/                          ESP32 weight and height firmware
 ├── Sender/                                preserved sender baseline/versions
 ├── Receiver/                              preserved receiver baseline/versions
@@ -38,6 +39,7 @@ Immortals/
 | `Receiver_v2/` | `/home/pi/Desktop/Immortals_Receiver_v2` | Receiver gateway and Firebase uploader |
 | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` | Standalone local speech tester |
 | `Module3_Scale/` | ESP32 DevKit flash | Module 3 ESP32 weight and height station |
+| `Module2_Camera/` | ESP32-CAM flash | Module 2 camera board: JPEG stills and flash LED over the tab's GPIO UART |
 | `Module2_Tab/` | `/home/pi/Desktop/Immortals_Tab` | Module 2 touchscreen kiosk and recoverable local encounter drafts |
 | `Sender/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved sensor/Zigbee release |
 | `Receiver/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved receiver release |

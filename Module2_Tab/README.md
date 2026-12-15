@@ -37,7 +37,7 @@ The sync tool verifies each source file using SHA-256, switches the release syml
 On a Raspberry Pi OS desktop image with LightDM and labwc, install the following with SSH as `pi`.
 
 ```sh
-sudo apt-get install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-smbus fonts-noto-core labwc wlr-randr libinput-tools alsa-utils
+sudo apt-get install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-smbus python3-lgpio fonts-noto-core labwc wlr-randr libinput-tools alsa-utils
 cd ~/Desktop/Immortals_Tab
 sudo python3 -B install_kiosk.py
 sudo systemctl reboot
@@ -51,7 +51,7 @@ The Wi-Fi client uses Module 1's authenticated TLS API. A technician provisions 
 
 Module 1 issues permanent patient IDs and acknowledges sessions. Reconciliation matches the original registration request. If the main unit accepts a later session start, captures preceding that start remain recoverable on the tab with their original identity and timestamps. Fully offline, already-closed visits remain local drafts pending historical-session reconciliation. No current-patient substitution is performed.
 
-An optional `device.json` can set the ALSA capture device through `alsa_device` and declare actual bench approvals through the boolean `approved.ecg`, `approved.weight` and `approved.height` fields. The MLX90614 provides infrared surface temperature on I²C. INA219 telemetry reports measured voltage. Real recordings and camera originals use ALSA and Raspberry Pi camera tools. The Speech and AI screens display session-bound results when a main-unit processor supplies them. Models run on the main unit.
+An optional `device.json` can set the ALSA capture device through `alsa_device` and declare actual bench approvals through the boolean `approved.ecg`, `approved.weight` and `approved.height` fields. It also selects the camera: `camera_source` accepts `csi` (default, `rpicam-vid`/`rpicam-still`) or `esp32`, `esp32cam`, `esp32-cam` and `uart` for the camera board on the header UART, with `camera_device` (`/dev/serial0`) and an optional `camera_baud` (921600). The ESP32-CAM backend returns CRC32-checked JPEGs and adds a **Flash** control for the board's LED on GPIO4. [Camera component](../Module2_Camera/README.md) The MLX90614 provides infrared surface temperature on I²C (0x5A); while its test screen is open the tab switches the red aiming laser on GPIO23 through an NPN switch and releases it on any other screen, on skip/save, at shutdown and after 90 seconds. [Aiming circuit](../docs/hardware/MODULE2_TAB_WIRING.md#aiming-laser--gpio23-with-an-npn-low-side-switch) The tab has no battery monitor: the single INA219 was reallocated to the Module 1 pack on 12 December 2026, so the optional 0x40 probe stays empty. Real recordings and camera originals use ALSA and Raspberry Pi camera tools. The Speech and AI screens display session-bound results when a main-unit processor supplies them. Models run on the main unit.
 
 ## Checks
 

@@ -31,14 +31,26 @@ class MainUnit:
         if len(header) > 16384:
             raise ValueError("Request exceeds the main unit limit.")
         host = config.get("host", "10.73.1.1")
-        try:
-            sock = socket.create_connection(
-                (host, int(config.get("port", 8741))), timeout=2
-            )
-        except OSError:
+        # A tab can sit on Module 1's access point or on the service network, so
+        # try each configured address before giving up. The first that accepts a
+        # connection wins; TLS and the pairing token still authorise the request.
+        candidates = [host] + [
+            item for item in config.get("hosts", []) if item and item != host
+        ]
+        last_error = None
+        sock = None
+        for candidate in candidates:
+            try:
+                sock = socket.create_connection(
+                    (candidate, int(config.get("port", 8741))), timeout=2
+                )
+                break
+            except OSError as exc:
+                last_error = exc
+        if sock is None:
             addr = config.get("bluetooth_address")
             if not addr or file or not hasattr(socket, "AF_BLUETOOTH"):
-                raise
+                raise last_error
             sock = socket.socket(
                 socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM
             )
@@ -54,7 +66,7 @@ class MainUnit:
                 sock, server_hostname=config.get("server_name", "module1")
             ) as peer,
         ):
-            peer.settimeout(8 if file else 4)
+            peer.settimeout(16 if request.get("op") == "scale" else 8 if file else 4)
             with peer.makefile("rwb") as stream:
                 stream.write(header)
                 stream.flush()

@@ -1,5 +1,12 @@
 # Private laptop operations, historical material, and captured evidence.
 .work/
+
+# Private agent working files kept on this laptop, not project material.
+/DREAMS.md
+/IDENTITY.md
+/SOUL.md
+/USER.md
+/memory/
 archive/*
 !archive/README.md
 !archive/documentation/

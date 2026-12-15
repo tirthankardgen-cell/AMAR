@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from instruments import Guide
+from instruments import Guide, measurement_text
 from media import Audio
 from store import Store, uid, validate_profile
 
@@ -254,6 +254,87 @@ os._exit(19)
         self.assertEqual(len(self.store.events(sid)), 1)
         with self.assertRaises(ValueError):
             self.store.discard(sid)
+
+
+class ScaleStationTests(unittest.TestCase):
+    def test_height_is_shown_in_centimetres_inches_and_feet(self):
+        self.assertEqual(
+            measurement_text("height", 1705, "mm"),
+            "170.5 cm  ·  67.1 in  ·  5 ft 7.1 in",
+        )
+        self.assertEqual(measurement_text("height", 160, "cm"), "160.0 cm  ·  63.0 in  ·  5 ft 3.0 in")
+        self.assertEqual(measurement_text("weight", 72.4, "kg"), "72.4 kg")
+        self.assertEqual(measurement_text("height", None, "cm"), "—")
+
+    def test_gate_names_the_station_state_to_clear(self):
+        offline = Guide("weight", {})
+        self.assertIn("offline", offline.gate("weight", {"station": {"online": False}}).lower())
+        tare = Guide("weight", {}).gate(
+            "weight", {"station": {"online": True, "weight": {"status": "needs_tare"}}}
+        )
+        self.assertIn("Tare", tare)
+        calibration = Guide("height", {}).gate(
+            "height", {"station": {"online": True, "height": {"status": "needs_mount"}}}
+        )
+        self.assertIn("height reference", calibration)
+        ready = Guide("weight", {}).gate(
+            "weight", {"station": {"online": True, "weight": {"status": "ready"}}}
+        )
+        self.assertIn("approval", ready)
+
+    def test_approved_calibrated_station_supplies_a_weight_reading(self):
+        now = datetime.now(timezone.utc)
+        ctx = {
+            "id": uid(),
+            "patient": "Test",
+            "started": (now - timedelta(seconds=20)).isoformat(),
+        }
+        stamp = (now - timedelta(seconds=1)).isoformat()
+        live = dict(
+            session=dict(session_id=ctx["id"], patient_id="Test"),
+            reading=dict(
+                module3=dict(
+                    weight=dict(value=72.4, unit="kg", status="ready", observed_at=stamp)
+                )
+            ),
+        )
+        guide = Guide("weight", {"weight": True})
+        with patch(
+            "instruments.age",
+            side_effect=lambda s: (
+                datetime.now(timezone.utc) - datetime.fromisoformat(s)
+            ).total_seconds()
+            if s
+            else float("inf"),
+        ):
+            status, data = guide.sample(ctx, live, True, {})
+        self.assertIsNotNone(data)
+        self.assertEqual(data["value"], 72.4)
+        self.assertEqual(data["unit"], "kg")
+        self.assertEqual(data["source"], "Module 3 load cells")
+
+    def test_unapproved_station_does_not_report_a_reading(self):
+        now = datetime.now(timezone.utc)
+        ctx = {
+            "id": uid(),
+            "patient": "Test",
+            "started": (now - timedelta(seconds=20)).isoformat(),
+        }
+        live = dict(
+            session=dict(session_id=ctx["id"], patient_id="Test"),
+            station=dict(online=True, weight=dict(status="needs_tare", value=None)),
+            reading=dict(
+                module3=dict(
+                    weight=dict(
+                        value=72.4, unit="kg", status="ready",
+                        observed_at=(now - timedelta(seconds=1)).isoformat(),
+                    )
+                )
+            ),
+        )
+        status, data = Guide("weight", {}).sample(ctx, live, True, {})
+        self.assertIsNone(data)
+        self.assertIn("Tare", status)
 
 
 if __name__ == "__main__":

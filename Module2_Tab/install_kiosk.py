@@ -1,6 +1,7 @@
 """Install the Module 2 hardware/kiosk configuration with a versioned rollback directory."""
 
 from datetime import datetime
+import json
 import os
 from pathlib import Path
 import re
@@ -12,6 +13,13 @@ BOOT = Path("/boot/firmware")
 LIGHTDM = Path("/etc/lightdm/lightdm.conf")
 SESSION = Path("/usr/share/wayland-sessions/immortals-tab.desktop")
 BASE = Path(__file__).resolve().parent
+TAB_USER = "pi"
+DEVICE_CONFIG = Path("/home") / TAB_USER / ".config/immortals-tab/device.json"
+DEVICE_DEFAULTS = {
+    "camera_source": "esp32",
+    "camera_device": "/dev/serial0",
+    "camera_baud": 921600,
+}
 
 
 def seat_config(text):
@@ -27,6 +35,38 @@ def seat_config(text):
             )
             return "".join(sections)
     raise ValueError("LightDM seat configuration missing")
+
+
+def merge_settings(text, lines, comment):
+    """Append settings to an `[all]` block, skipping any the file already has."""
+    present = {x.strip() for x in text.splitlines()}
+    missing = [line for line in lines if line not in present]
+    if not missing:
+        return text
+    head = comment + "\n" if comment else ""
+    return text.rstrip() + "\n[all]\n" + head + "\n".join(missing) + "\n"
+
+
+def kernel_command(text):
+    """Keep the panel mode and free the header UART from a login console."""
+    words = text.strip().split()
+    words = [
+        w
+        for w in words
+        if not w.startswith(
+            ("video=HDMI-A-1:", "console=serial0,", "console=ttyAMA0,")
+        )
+    ]
+    words = ["console=tty3" if w == "console=tty1" else w for w in words]
+    words.append("video=HDMI-A-1:1024x600@60D")
+    return " ".join(words) + "\n"
+
+
+def device_config(path, defaults):
+    """Merge the tab's hardware defaults without replacing operator settings."""
+    current = json.loads(path.read_text()) if path.exists() else {}
+    merged = {**defaults, **current}
+    return json.dumps(merged, indent=2, sort_keys=True) + "\n"
 
 
 def main():
@@ -50,18 +90,34 @@ def main():
         "# AMAR Module 2 host USB data port and local sensor bus",
     )
     hardware = "\n[all]\n# AMAR Module 2 host USB data port and local sensor bus\ndtoverlay=dwc2,dr_mode=host\ndtparam=i2c_arm=on\n"
-    words = cmdline.read_text().strip().split()
-    words = [w for w in words if not w.startswith("video=HDMI-A-1:")]
-    words = ["console=tty3" if w == "console=tty1" else w for w in words]
-    words.append("video=HDMI-A-1:1024x600@60D")
-    desired = {
-        config: original
+    # The ESP32-CAM camera link uses the PL011 on GPIO14/15. miniuart-bt moves
+    # Bluetooth to the mini UART so the RFCOMM control fallback still works.
+    board = (
+        original
         if hardware.strip() in original
-        else original.rstrip() + "\n" + hardware,
-        cmdline: " ".join(words) + "\n",
+        else original.rstrip() + "\n" + hardware
+    )
+    board = merge_settings(
+        board,
+        ("enable_uart=1", "dtoverlay=miniuart-bt"),
+        "# AMAR Module 2 ESP32-CAM UART on GPIO14 (TXD) and GPIO15 (RXD)",
+    )
+    if (BOOT / "overlays/adau7002-simple.dtbo").exists():
+        # A plain I2S capture source: the two INMP441 microphones on
+        # GPIO18 (BCLK), GPIO19 (LRCLK) and GPIO20 (DIN).
+        board = merge_settings(
+            board,
+            ("dtoverlay=adau7002-simple",),
+            "# AMAR Module 2 stereo microphones on I2S GPIO18/19/20",
+        )
+    desired = {
+        config: board,
+        cmdline: kernel_command(cmdline.read_text()),
         LIGHTDM: seat_config(LIGHTDM.read_text()),
         SESSION: (BASE / "kiosk" / SESSION.name).read_text(),
     }
+    if DEVICE_CONFIG.exists() or DEVICE_DEFAULTS:
+        desired[DEVICE_CONFIG] = device_config(DEVICE_CONFIG, DEVICE_DEFAULTS)
     changes = {
         p: data
         for p, data in desired.items()
@@ -86,6 +142,7 @@ def main():
     (backup / "restore.sh").write_text("\n".join(restore) + "\n")
     for p, data in changes.items():
         mode = stat.S_IMODE(p.stat().st_mode) if p.exists() else 0o644
+        p.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(dir=p.parent, delete=False) as tmp:
             tmp.write(data.encode())
             tmp.flush()
@@ -93,6 +150,9 @@ def main():
             tmp_path = Path(tmp.name)
         tmp_path.chmod(mode)
         tmp_path.replace(p)
+        if p == DEVICE_CONFIG:
+            shutil.chown(p, TAB_USER, TAB_USER)
+            shutil.chown(p.parent, TAB_USER, TAB_USER)
     print("Installed. Recovery: sudo sh", backup / "restore.sh")
     print("Reboot to activate the HDMI mode, USB host and kiosk session.")
 

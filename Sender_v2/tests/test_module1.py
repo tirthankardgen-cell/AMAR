@@ -1,4 +1,5 @@
 """Module 1 bench substitutes. No radio, hardware access or patient database."""
+import asyncio
 from contextlib import ExitStack
 import hashlib
 import importlib.util
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from unittest.mock import patch
 import uuid
@@ -27,7 +29,7 @@ with ExitStack() as stack:
             stack.callback(sys.modules.pop, name)
     import module1
     from module1_links import Links, Media
-    from module1_sensors import Acquisition, gps_fix, NanoFrames, ScaleStream, SCALE_PACKET
+    from module1_sensors import Acquisition, gps_fix, NanoFrames, ScaleLink, ScaleStream, SCALE_PACKET
     from patient_common import Assembler, frames, utc_now
 
 
@@ -36,6 +38,68 @@ def uid():
 
 
 class SensorTests(unittest.TestCase):
+    def test_wifi_station_line_feeds_weight_height_and_status(self):
+        stream = ScaleStream()
+        first = ('w=12345 d=180 kg=72.400 weight=ready height_mm=1545 '
+                 'height=ready t_w_ms=100 t_d_ms=100 seq=3')
+        second = ('w=12345 d=180 kg=72.400 weight=ready height_mm=1545 '
+                  'height=ready t_w_ms=600 t_d_ms=600 seq=4')
+        stream.feed_line(first, 1, utc_now())
+        stream.feed_line(second, 2, utc_now())
+        info = stream.snapshot(2, 0)
+        self.assertEqual((info['weight']['value'], info['height']['value']), (72.4, 1545))
+        self.assertEqual(info['weight']['unit'], 'kg')
+        self.assertEqual(info['height']['unit'], 'mm')
+
+    def test_wifi_station_line_keeps_statuses_and_rejects_junk(self):
+        stream = ScaleStream()
+        line = ('w=NA d=NA kg=NA weight=needs_calibration height_mm=NA '
+                'height=needs_mount t_w_ms=10 t_d_ms=10 seq=1')
+        stream.feed_line(line, 1, utc_now())
+        self.assertEqual(stream.latest['weight']['status'], 'needs_calibration')
+        self.assertIsNone(stream.latest['weight']['value'])
+        self.assertEqual(stream.latest['height']['status'], 'needs_mount')
+        for junk in ('garbage', 'w=1 d=2 weight=ready height=ready',
+                     'w=1 d=2 kg=heavy weight=ready height=ready t_w_ms=1 t_d_ms=1 seq=1'):
+            with self.assertRaises(ValueError):
+                stream.feed_line(junk, 2, utc_now())
+
+    def test_wifi_link_delivers_telemetry_and_commands(self):
+        acq = Acquisition({})
+        threading.Thread(target=acq.station_net, daemon=True).start()
+        self.assertTrue(acq.scale_wifi.ready.wait(5))
+        with socket.create_connection(('127.0.0.1', acq.scale_wifi.port), timeout=5) as client:
+            for ticks, seq in ((100, 1), (600, 2)):
+                client.sendall(
+                    ('w=12345 d=180 kg=72.400 weight=ready height_mm=1545 '
+                     f'height=ready t_w_ms={ticks} t_d_ms={ticks} seq={seq}\n').encode())
+            deadline = time.monotonic() + 5
+            status = acq.station_status()
+            while status['weight']['value'] != 72.4 and time.monotonic() < deadline:
+                time.sleep(0.05)
+                status = acq.station_status()
+            self.assertTrue(status['online'])
+            self.assertEqual(status['weight']['value'], 72.4)
+            self.assertEqual(status['height']['value'], 1545)
+
+            def answer():
+                data = b''
+                while not data.endswith(b'\n'):
+                    chunk = client.recv(64)
+                    if not chunk:
+                        break
+                    data += chunk
+                client.sendall(b'{"ok":1,"detail":"info","info":{"tare":1}}\n')
+
+            responder = threading.Thread(target=answer, daemon=True)
+            responder.start()
+            reply = acq.scale_command('INFO')
+            responder.join(5)
+            self.assertEqual((reply['ok'], reply['info']['tare']), (1, 1))
+
+            with self.assertRaises(ValueError):
+                acq.scale_command('DROP')
+
     def test_nano_fragmentation_duplicate_resync_gap_and_lead_off(self):
         parser = NanoFrames()
         self.assertEqual(list(parser.feed(bytes([7, 0xff, 0xbe, 0x0c]))), [])
@@ -67,6 +131,33 @@ class SensorTests(unittest.TestCase):
         self.assertAlmostEqual(gps_fix(sentence)['latitude'], 48.1173)
         self.assertIsNone(gps_fix(sentence[:-2]+'00'))
 
+    def test_scale_commands_are_validated_and_need_a_live_link(self):
+        link = ScaleLink()
+        for bad in ('', 'DROP', 'TARE 2', 'CAL', 'CAL two', 'MOUNT 1.5', 'CLEAR now'):
+            with self.assertRaises(ValueError):
+                link.command(bad)
+        for good in ('TARE', 'cal 5.25', 'MOUNT 700', 'INFO', 'CLEAR'):
+            with self.assertRaises(ValueError) as caught:
+                link.command(good)
+            self.assertIn('not connected', str(caught.exception))
+
+    def test_scale_command_reply_is_delivered_once(self):
+        async def scenario():
+            link = ScaleLink()
+            class Client:
+                is_connected = True
+                async def write_gatt_char(self, _uuid, data, response=True):
+                    self.written = data
+                    asyncio.get_running_loop().call_soon(
+                        link.deliver, None, b'{"ok":1,"detail":"OK tare saved","info":{"tare":1}}')
+            client = Client()
+            link.attach(asyncio.get_running_loop(), client)
+            return client, await link.send('TARE')
+        client, reply = asyncio.run(scenario())
+        self.assertEqual(client.written, b'TARE')
+        self.assertEqual(reply['detail'], 'OK tare saved')
+        self.assertEqual(reply['info']['tare'], 1)
+
 
 class HubTests(unittest.TestCase):
     def setUp(self):
@@ -92,6 +183,26 @@ class HubTests(unittest.TestCase):
         patient = self.command('register', name='Bench Fixture', age=30, sex='Other')
         session = self.command('open', patient_id=patient['patient_id'])
         return {k:session[k] for k in ('patient_id','session_id')}
+
+    def test_scale_operation_reaches_the_station_link(self):
+        calls = []
+        self.app.acq.scale_command = lambda text: calls.append(text) or dict(
+            ok=1, detail='OK', info={'tare': 1, 'cpk': 4123.5, 'mount': 700})
+        reply = self.app.dispatch(dict(op='scale', command='TARE'), 'wifi')
+        self.assertEqual(calls, ['TARE'])
+        self.assertEqual(reply['scale']['info']['tare'], 1)
+        live = self.app.dispatch(dict(op='live'), 'wifi')
+        self.assertEqual(live['station']['online'], False)
+        self.assertEqual(live['station']['weight']['status'], 'waiting_for_station')
+
+    def test_live_station_status_stays_json_serialisable(self):
+        class Connected:
+            # Older bleak returns a truthy wrapper, not a bool.
+            is_connected = 1
+        self.app.acq.scale_link.client = Connected()
+        live = self.app.dispatch(dict(op='live'), 'wifi')
+        self.assertIs(live['station']['online'], True)
+        json.dumps(live)
 
     def test_tab_open_requires_idle_at_commit_and_replays_its_own_receipt(self):
         patient = self.command('register', name='Bench Fixture', age=30, sex='Other')

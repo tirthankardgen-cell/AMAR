@@ -283,6 +283,51 @@ def main():
         app.home()
         click("Device & Settings")
         snap("device-status")
+        click("Weight & Height Station")
+        snap("weight-station-offline")
+        assert not button("Tare Platform").get_sensitive()
+        worker.live = dict(
+            session={"session_id": sid},
+            station=dict(
+                online=True,
+                weight=dict(value=72.4, unit="kg", status="ready", observed_at=now()),
+                height=dict(value=1705, unit="mm", status="ready", observed_at=now()),
+            ),
+        )
+        worker.observed = time.monotonic()
+        app.tick()
+        settle()
+        snap("weight-station-live")
+        assert any(
+            isinstance(w, Gtk.Label)
+            and "170.5 cm" in w.get_text()
+            and "67.1 in" in w.get_text()
+            and "5 ft 7.1 in" in w.get_text()
+            for w in children(app.content)
+        ), "Height not shown in cm, inches and feet"
+        assert any(
+            isinstance(w, Gtk.Label) and "72.4 kg" in w.get_text()
+            for w in children(app.content)
+        ), "Weight not shown in kilograms"
+        assert button("Tare Platform").get_sensitive()
+        click("Calibrate")
+        assert app.message.get_text() == "Enter the known weight in kilograms."
+        worker.live, worker.observed = {}, 0
+        app.tick()
+        app.go("settings")
+        settle()
+        click("Tab Hardware")
+        snap("tab-hardware")
+        click("Test Microphone")
+        click("Beep")
+        click("Silence Buzzer")
+        snapshot_dialog(
+            "aim-light-confirm",
+            lambda: button("Aim Light 3 Seconds").clicked(),
+            response=0,
+        )
+        app.go("settings")
+        settle()
         click("App Settings")
         snap("settings")
         app.go("languages")

@@ -17,7 +17,7 @@ import time
 import uuid
 
 import main as sensors_v2
-from patient_common import operator_name, profile, validate_clinical_capture
+from patient_common import merge, operator_name, patient_key, profile, validate_clinical_capture
 from module1_sensors import Acquisition
 from module1_links import INLINE_MEDIA, Links, Media
 from patient_common import date, frames, identifier, utc_now
@@ -30,6 +30,8 @@ MAX_FUTURE_SECONDS = 5
 
 
 class Module1Radio(PatientSender):
+    controller = None
+
     def _received(self, message):
         if message['message_type'] not in ('submission_ack', 'submission_status'):
             return super()._received(message)
@@ -43,6 +45,19 @@ class Module1Radio(PatientSender):
             elif state == 'pending':
                 self.store.db.execute("UPDATE m1_media SET state='pending' WHERE id=? AND size<=?",
                                       (key, INLINE_MEDIA))
+
+    def sync_patient(self, record):
+        if self.controller is None:
+            return super().sync_patient(record)
+        return self.controller.apply_remote(record)
+
+    def remote_history(self, patient, message):
+        if self.controller is not None:
+            self.controller.project_history(patient, message['records'])
+
+    def remote_media(self, patient, message):
+        if self.controller is not None:
+            self.controller.queue_media(patient, message['items'])
 
 
 def compact(value):
@@ -73,16 +88,22 @@ class Controller:
                 CREATE UNIQUE INDEX IF NOT EXISTS m1_audio_chunks ON m1_captures(
                     session,json_extract(info,'$.stream_id'),json_extract(info,'$.chunk_index')) WHERE kind='audio';
                 CREATE TABLE IF NOT EXISTS m1_media(id TEXT PRIMARY KEY, name TEXT NOT NULL,
-                    digest TEXT NOT NULL, size INTEGER NOT NULL, state TEXT NOT NULL);
+                    digest TEXT NOT NULL, size INTEGER NOT NULL, state TEXT NOT NULL,
+                    direction TEXT NOT NULL DEFAULT 'out');
                 CREATE TABLE IF NOT EXISTS m1_profile_edits(patient TEXT PRIMARY KEY, data TEXT NOT NULL);
                 CREATE VIEW IF NOT EXISTS m1_directory AS
                     SELECT p.id, coalesce(e.data,p.data) AS data FROM patients p
                     LEFT JOIN m1_profile_edits e ON e.patient=p.id;
                 CREATE TABLE IF NOT EXISTS m1_discards(session TEXT PRIMARY KEY, patient TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS m1_history(patient TEXT NOT NULL, submission TEXT PRIMARY KEY,
+                    session TEXT, kind TEXT NOT NULL, captured TEXT NOT NULL, info TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS m1_history_patient ON m1_history(patient,captured);
             ''')
             self.db.create_function('casefold', 1, str.casefold)
             if 'operator' not in {row[1] for row in self.db.execute('PRAGMA table_info(m1_sessions)')}:
                 self.db.execute('ALTER TABLE m1_sessions ADD COLUMN operator TEXT')
+            if 'direction' not in {row[1] for row in self.db.execute('PRAGMA table_info(m1_media)')}:
+                self.db.execute("ALTER TABLE m1_media ADD COLUMN direction TEXT NOT NULL DEFAULT 'out'")
         self.media.recover(self.db)
         self.start_mono = self.acq.begin()
         self.stable = []
@@ -101,10 +122,20 @@ class Controller:
 
     def dispatch(self, req, transport):
         op = req.get('op')
+        # Station calibration writes to the ESP32 over BLE, so it runs outside
+        # the controller lock that serialises record and media operations.
+        if op == 'scale':
+            return dict(scale=self.acq.scale_command(req.get('command', '')))
         with self.lock, self.store.lock:
             if op == 'live':
                 context = self.current()
                 response = dict(session=context, radio=self.radio.status(), links=dict(self.last_links))
+                response['station'] = self.acq.station_status()
+                response['sync'] = dict(
+                    directory=self.store.sync_counts(),
+                    cursor=self.store.setting('directory_cursor', 0),
+                    history=self.db.execute('SELECT count(*) FROM m1_history').fetchone()[0],
+                    media=self.db.execute("SELECT count(*) FROM m1_media WHERE direction='in' AND state='available'").fetchone()[0])
                 if context:
                     row = self.db.execute('SELECT data FROM m1_directory WHERE id=?', (context['patient_id'],)).fetchone()
                     response['patient'] = json.loads(row[0])
@@ -127,6 +158,12 @@ class Controller:
             if op == 'history':
                 self.context(req)
                 return self.history(req['session_id'], self.offset(req), 20)
+            if op == 'history_remote':
+                patient = patient_key(req.get('patient_id'))
+                return [dict(submission_id=s, session_id=ses, kind=k, captured_at=t, data=json.loads(info))
+                        for s, ses, k, t, info in self.db.execute(
+                            'SELECT submission,session,kind,captured,info FROM m1_history WHERE patient=? '
+                            'ORDER BY captured DESC LIMIT 20 OFFSET ?', (patient, self.offset(req)))]
             if op in ('receipt', 'read'):
                 key = identifier(req.get('submission_id'))
                 result = self.store.receipt(key)
@@ -187,9 +224,44 @@ class Controller:
                 self.db.execute('SELECT id,kind,captured,info FROM m1_captures WHERE session=? '
                                 'ORDER BY captured DESC LIMIT ? OFFSET ?', (session, count, offset))]
 
+    def apply_remote(self, record):
+        """Merge a directory copy received from the gateway into this module."""
+        record = profile(record)
+        patient = record['patient_id']
+        with self.store.transaction():
+            row = self.db.execute('SELECT data FROM m1_directory WHERE id=?', (patient,)).fetchone()
+            current = json.loads(row[0]) if row else None
+            status, chosen = ('saved', record) if current is None else merge(current, record)
+            if status in ('same', 'stale', 'conflict'):
+                return status
+            if current is None:
+                self.db.execute('INSERT INTO patients(id,data) VALUES (?,?)', (patient, compact(chosen)))
+            self.db.execute('INSERT OR REPLACE INTO m1_profile_edits VALUES(?,?)', (patient, compact(chosen)))
+        self.store.sync_ack(patient, 'synced', 'Received from gateway')
+        return status
+
+    def project_history(self, patient, records):
+        """Keep gateway clinical events available to the tab without the cloud."""
+        with self.store.transaction():
+            for item in records:
+                self.db.execute('INSERT OR IGNORE INTO m1_history VALUES (?,?,?,?,?,?)',
+                                (patient, item['submission_id'], item.get('session_id'), item['kind'],
+                                 item['captured_at'], compact(item['data'])))
+
+    def queue_media(self, patient, items):
+        """Queue gateway originals for the SFTP worker; local captures are kept as they are."""
+        with self.store.transaction():
+            for item in items:
+                if self.db.execute('SELECT 1 FROM m1_media WHERE id=?', (item['id'],)).fetchone():
+                    continue
+                self.db.execute('INSERT INTO m1_media(id,name,digest,size,state,direction) VALUES (?,?,?,?,?,?)',
+                                (item['id'], item['file'], item['sha256'], item['size'], 'queued', 'in'))
+
     def change(self, op, key, req):
         if op == 'register':
-            return self.radio.create_patient(small_text(req.get('name'), 80), req.get('age'), req.get('sex'), req.get('mobile_number'), req.get('created_by', req.get('operator', req.get('operator_name'))))
+            patient = self.radio.create_patient(small_text(req.get('name'), 80), req.get('age'), req.get('sex'), req.get('mobile_number'), req.get('created_by', req.get('operator', req.get('operator_name'))))
+            self.store.mark_sync(patient)
+            return patient
         if op == 'edit_patient':
             row = self.db.execute('SELECT data FROM m1_directory WHERE id=?', (req.get('patient_id'),)).fetchone()
             if not row:
@@ -202,9 +274,11 @@ class Controller:
                 edited['age_recorded_at'] = utc_now()
             edited = profile(edited)
             edited['profile_revision'] = previous.get('profile_revision', 0) + 1
+            edited['updated_at'] = utc_now()
             # Gateway registration envelopes are immutable across retries.
             self.db.execute('INSERT OR REPLACE INTO m1_profile_edits VALUES(?,?)',
                             (edited['patient_id'], compact(edited)))
+            self.store.mark_sync(edited)
             return edited
         if op == 'discard':
             return self.discard(req)
@@ -350,8 +424,8 @@ class Controller:
                 identifier(data.get('stream_id'))
                 if kind != 'audio' or type(data.get('chunk_index')) is not int or not 0 <= data['chunk_index'] < 2**31:
                     raise ValueError('Invalid audio stream index')
-            self.db.execute('INSERT INTO m1_media VALUES(?,?,?,?,?)',
-                (key, self.media.filename(key, data), data['sha256'], data['size'], 'draft'))
+            self.db.execute('INSERT INTO m1_media(id,name,digest,size,state,direction) VALUES (?,?,?,?,?,?)',
+                (key, self.media.filename(key, data), data['sha256'], data['size'], 'draft', 'out'))
         else:
             raise ValueError('Unknown capture kind')
         # A detached upload describes its original session, never today's sensor buffers.
@@ -421,6 +495,8 @@ def main():
         radio = Module1Radio(acq, sensors_v2.zigbee_config, sensors_v2.zigbee_message, args.storage)
         media = Media(args.storage/'module1-media', args.private, cfg)
         app = Controller(acq, radio, media)
+        radio.controller = app
+        radio.focus_patient = lambda: (app.current() or {}).get('patient_id')
         links = Links(app, args.private, cfg)
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: acq.stop.set())

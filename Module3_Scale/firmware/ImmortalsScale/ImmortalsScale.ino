@@ -1,20 +1,16 @@
 #include <Arduino.h>
-#include <BLE2902.h>
-#include <BLEDevice.h>
 #include <Preferences.h>
 
-#include <atomic>
 #include <math.h>
+#include "ScaleNet.h"
 #include "ScaleSensors.h"
 
 namespace {
-constexpr char kServiceUuid[] = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
-constexpr char kRawUuid[] = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
-constexpr char kMeasurementUuid[] = "586834b0-a010-48f7-bcf5-a4fd24dcb972";
 constexpr uint32_t kPublishIntervalMs = 500;
 constexpr uint32_t kCalibrationVersion = 1;
 constexpr const char *kCalibrationKey = kHx711ChannelB ? "cal-b" : "cal";
 constexpr int32_t kMinCalibrationCounts = 100;
+constexpr uint8_t kCommandLength = 96;
 
 struct Calibration {
   uint32_t version;
@@ -25,53 +21,11 @@ struct Calibration {
   uint8_t reserved;
 };
 
-// ESP32 is little-endian. Both notifications fit the default 23-byte ATT MTU.
-struct MeasurementPacket {
-  uint8_t version;
-  ReadingStatus weightStatus;
-  ReadingStatus heightStatus;
-  uint8_t reserved;
-  uint32_t weightCapturedMs;
-  uint32_t distanceCapturedMs;
-  int32_t grams;
-  uint16_t heightMm;
-  uint16_t sequence;
-};
-static_assert(sizeof(MeasurementPacket) == 20, "Unexpected BLE measurement layout");
-
 Preferences storage;
 bool storageReady = false;
 Calibration calibration{kCalibrationVersion, 0, 0, 0, 0, 0};
-BLECharacteristic *rawCharacteristic;
-BLECharacteristic *measurementCharacteristic;
-std::atomic<bool> restartAdvertising{false};
 uint16_t sequence = 0;
 uint32_t lastPublishMs = 0;
-
-class ScaleServerCallbacks : public BLEServerCallbacks {
-  void onDisconnect(BLEServer *) override {
-    restartAdvertising.store(true);
-  }
-};
-ScaleServerCallbacks serverCallbacks;
-
-void startBle() {
-  BLEDevice::init("IMM-SCALE");
-  BLEServer *server = BLEDevice::createServer();
-  server->setCallbacks(&serverCallbacks);
-  BLEService *service = server->createService(kServiceUuid);
-  rawCharacteristic = service->createCharacteristic(
-      kRawUuid, BLECharacteristic::PROPERTY_NOTIFY);
-  measurementCharacteristic = service->createCharacteristic(
-      kMeasurementUuid, BLECharacteristic::PROPERTY_NOTIFY);
-  rawCharacteristic->addDescriptor(new BLE2902());
-  measurementCharacteristic->addDescriptor(new BLE2902());
-  service->start();
-  BLEAdvertising *advertising = BLEDevice::getAdvertising();
-  advertising->addServiceUUID(kServiceUuid);
-  advertising->setScanResponse(true);
-  advertising->start();
-}
 
 void loadCalibration() {
   storageReady = storage.begin("imm-scale", false);
@@ -89,14 +43,14 @@ void loadCalibration() {
   }
 }
 
-void saveCalibration(const Calibration &updated) {
+bool saveCalibration(const Calibration &updated) {
   if (!storageReady ||
       storage.putBytes(kCalibrationKey, &updated, sizeof(updated)) != sizeof(updated)) {
     Serial.println("ERR could not save calibration");
-    return;
+    return false;
   }
   calibration = updated;
-  Serial.println("OK saved");
+  return true;
 }
 
 const char *statusText(ReadingStatus status) {
@@ -112,61 +66,118 @@ const char *statusText(ReadingStatus status) {
   return "invalid";
 }
 
-void handleCommand(const char *command) {
+void calibrationInfo(char *out, size_t size);
+void respondResult(bool ok, const char *detail);
+
+bool handleCommand(const char *command, char *detail, size_t size) {
+  if (strcmp(command, "INFO") == 0) {
+    snprintf(detail, size, "info");
+    return true;
+  }
+  if (strcmp(command, "WIFI") == 0) {
+    netDescribe(detail, size);
+    return true;
+  }
+  if (strcmp(command, "SCAN") == 0) {
+    netScan();
+    snprintf(detail, size, "scan printed");
+    return true;
+  }
+  if (strncmp(command, "WIFI ", 5) == 0) {
+    const char *argument = command + 5;
+    const char *separator = strchr(argument, ' ');
+    if (!separator || separator == argument || separator[1] == '\0') {
+      snprintf(detail, size, "ERR use WIFI <ssid> <password>");
+      return false;
+    }
+    char newSsid[33];
+    char newPsk[65];
+    const size_t ssidLength = size_t(separator - argument);
+    if (ssidLength >= sizeof(newSsid) || strlen(separator + 1) >= sizeof(newPsk)) {
+      snprintf(detail, size, "ERR wifi value too long");
+      return false;
+    }
+    memcpy(newSsid, argument, ssidLength);
+    newSsid[ssidLength] = '\0';
+    snprintf(newPsk, sizeof(newPsk), "%s", separator + 1);
+    if (!netSetWifi(newSsid, newPsk)) {
+      snprintf(detail, size, "ERR password must be 8-64 characters");
+      return false;
+    }
+    snprintf(detail, size, "OK wifi saved");
+    return true;
+  }
+  if (strcmp(command, "CLEAR") == 0) {
+    Calibration cleared{kCalibrationVersion, 0, 0, 0, 0, 0};
+    const bool saved = saveCalibration(cleared);
+    snprintf(detail, size, saved ? "OK cleared" : "ERR could not save calibration");
+    return saved;
+  }
   Calibration updated = calibration;
   if (strncmp(command, "MOUNT ", 6) == 0) {
     const char *argument = command + 6;
     char *end = nullptr;
     const long mm = strtol(argument, &end, 10);
     if (end == argument || *end != '\0' || mm <= 0 || mm > UINT16_MAX) {
-      Serial.println("ERR use MOUNT <whole mm from sensor to platform>");
-      return;
+      snprintf(detail, size, "ERR use MOUNT <whole mm from sensor to platform>");
+      return false;
     }
     updated.mountMm = static_cast<uint16_t>(mm);
-    saveCalibration(updated);
-    return;
+    const bool saved = saveCalibration(updated);
+    snprintf(detail, size, saved ? "OK mount saved" : "ERR could not save calibration");
+    return saved;
   }
 
   const bool tare = strcmp(command, "TARE") == 0;
   if (!tare && strncmp(command, "CAL ", 4) != 0) {
-    Serial.println("Commands: TARE, CAL <known kg>, MOUNT <mm>");
-    return;
+    snprintf(detail, size, "Commands: TARE, CAL <kg>, MOUNT <mm>, INFO, CLEAR");
+    return false;
   }
   const SensorSample weight = weightSample();
   if (weight.status != ReadingStatus::Ready) {
-    Serial.println("ERR no fresh HX711 sample");
-    return;
+    snprintf(detail, size, "ERR no fresh HX711 sample");
+    return false;
   }
   if (tare) {
     updated.tareOffset = weight.value;
     updated.tareSet = 1;
-    saveCalibration(updated);
-    return;
+    const bool saved = saveCalibration(updated);
+    snprintf(detail, size, saved ? "OK tare saved" : "ERR could not save calibration");
+    return saved;
   }
   if (!calibration.tareSet) {
-    Serial.println("ERR tare the empty platform first");
-    return;
+    snprintf(detail, size, "ERR tare the empty platform first");
+    return false;
   }
   const char *argument = command + 4;
   char *end = nullptr;
   const float knownKg = strtof(argument, &end);
   if (end == argument || *end != '\0' || !isfinite(knownKg) || knownKg <= 0 ||
       knownKg > INT32_MAX / 1000.0) {
-    Serial.println("ERR use CAL <positive known kg>");
-    return;
+    snprintf(detail, size, "ERR use CAL <positive known kg>");
+    return false;
   }
   const int32_t delta = weight.value - calibration.tareOffset;
   const float countsPerKg = delta / knownKg;
   if (abs(delta) < kMinCalibrationCounts || !isfinite(countsPerKg)) {
-    Serial.println("ERR calibration load change too small or invalid");
-    return;
+    snprintf(detail, size, "ERR calibration load change too small or invalid");
+    return false;
   }
   updated.countsPerKg = countsPerKg;
-  saveCalibration(updated);
+  const bool saved = saveCalibration(updated);
+  snprintf(detail, size, saved ? "OK calibration saved" : "ERR could not save calibration");
+  return saved;
+}
+
+void executeCommand(const char *command) {
+  char detail[96] = "";
+  const bool ok = handleCommand(command, detail, sizeof(detail));
+  Serial.println(detail);
+  respondResult(ok, detail);
 }
 
 void readCommands() {
-  static char command[48];
+  static char command[kCommandLength];
   static size_t length = 0;
   static bool tooLong = false;
   for (uint8_t i = 0; i < sizeof(command) && Serial.available(); ++i) {
@@ -176,7 +187,7 @@ void readCommands() {
         Serial.println("ERR command too long");
       } else if (length != 0) {
         command[length] = '\0';
-        handleCommand(command);
+        executeCommand(command);
       }
       length = 0;
       tooLong = false;
@@ -211,8 +222,12 @@ ReadingStatus calculateHeight(const SensorSample &distance, uint16_t &heightMm) 
   if (distance.status != ReadingStatus::Ready) {
     return distance.status;
   }
+  // The station may point the sensor up from the base, where the distance to
+  // the top of the head is the height itself. A configured mount distance keeps
+  // the overhead arrangement: height = mount - distance.
   if (calibration.mountMm == 0) {
-    return ReadingStatus::NeedsMount;
+    heightMm = distance.value;
+    return ReadingStatus::Ready;
   }
   if (distance.value > calibration.mountMm) {
     return ReadingStatus::Invalid;
@@ -221,16 +236,52 @@ ReadingStatus calculateHeight(const SensorSample &distance, uint16_t &heightMm) 
   return ReadingStatus::Ready;
 }
 
+void calibrationInfo(char *out, size_t size) {
+  const SensorSample weight = weightSample();
+  const SensorSample distance = distanceSample();
+  int32_t grams = 0;
+  uint16_t height = 0;
+  const ReadingStatus weightStatus = calculateWeight(weight, grams);
+  const ReadingStatus heightStatus = calculateHeight(distance, height);
+  char kg[16] = "null";
+  char heightMm[8] = "null";
+  if (weightStatus == ReadingStatus::Ready) {
+    snprintf(kg, sizeof(kg), "%.3f", grams / 1000.0);
+  }
+  if (heightStatus == ReadingStatus::Ready) {
+    snprintf(heightMm, sizeof(heightMm), "%u", unsigned(height));
+  }
+  const long raw = weight.status == ReadingStatus::Ready
+                       ? long(weight.value - calibration.tareOffset)
+                       : 0;
+  snprintf(out, size,
+           "{\"tare\":%d,\"cpk\":%.3f,\"mount\":%u,\"raw\":%ld,"
+           "\"ws\":%d,\"hs\":%d,\"kg\":%s,\"hm\":%s}",
+           calibration.tareSet ? 1 : 0, calibration.countsPerKg,
+           unsigned(calibration.mountMm), raw, int(weightStatus), int(heightStatus),
+           kg, heightMm);
+}
+
+void respondResult(bool ok, const char *detail) {
+  char info[160];
+  char json[288];
+  calibrationInfo(info, sizeof(info));
+  snprintf(json, sizeof(json), "{\"ok\":%d,\"detail\":\"%s\",\"info\":%s}",
+           ok ? 1 : 0, detail, info);
+  // The Wi-Fi link answers each command with this document, so the tab sees one
+  // station protocol regardless of which transport carried the request.
+  netMirror(json);
+  netMirror("\n");
+}
+
 void publishReadings() {
   const SensorSample weight = weightSample();
   const SensorSample distance = distanceSample();
-  MeasurementPacket packet{};
-  packet.version = 1;
-  packet.sequence = sequence++;
-  packet.weightCapturedMs = weight.capturedMs;
-  packet.distanceCapturedMs = distance.capturedMs;
-  packet.weightStatus = calculateWeight(weight, packet.grams);
-  packet.heightStatus = calculateHeight(distance, packet.heightMm);
+  int32_t grams = 0;
+  uint16_t height = 0;
+  const ReadingStatus weightStatus = calculateWeight(weight, grams);
+  const ReadingStatus heightStatus = calculateHeight(distance, height);
+  const uint16_t seq = sequence++;
 
   char counts[12] = "NA";
   char rangeMm[6] = "NA";
@@ -242,26 +293,25 @@ void publishReadings() {
   if (distance.status == ReadingStatus::Ready) {
     snprintf(rangeMm, sizeof(rangeMm), "%u", unsigned(distance.value));
   }
-  if (packet.weightStatus == ReadingStatus::Ready) {
-    snprintf(kg, sizeof(kg), "%.3f", packet.grams / 1000.0);
+  if (weightStatus == ReadingStatus::Ready) {
+    snprintf(kg, sizeof(kg), "%.3f", grams / 1000.0);
   }
-  if (packet.heightStatus == ReadingStatus::Ready) {
-    snprintf(heightMm, sizeof(heightMm), "%u", unsigned(packet.heightMm));
+  if (heightStatus == ReadingStatus::Ready) {
+    snprintf(heightMm, sizeof(heightMm), "%u", unsigned(height));
   }
 
   char raw[21];
   // A difference of two signed 24-bit counts fits in nine characters.
   // The validated distance is at most four digits.
   snprintf(raw, sizeof(raw), "w=%.9s d=%.4s", counts, rangeMm);
-  Serial.printf("%s kg=%s weight=%s height_mm=%s height=%s t_w_ms=%lu t_d_ms=%lu seq=%u\n",
-                raw, kg, statusText(packet.weightStatus), heightMm, statusText(packet.heightStatus),
-                static_cast<unsigned long>(packet.weightCapturedMs),
-                static_cast<unsigned long>(packet.distanceCapturedMs), unsigned(packet.sequence));
-
-  rawCharacteristic->setValue(raw);
-  rawCharacteristic->notify();
-  measurementCharacteristic->setValue(reinterpret_cast<uint8_t *>(&packet), sizeof(packet));
-  measurementCharacteristic->notify();
+  char line[192];
+  snprintf(line, sizeof(line),
+           "%s kg=%s weight=%s height_mm=%s height=%s t_w_ms=%lu t_d_ms=%lu seq=%u\n",
+           raw, kg, statusText(weightStatus), heightMm, statusText(heightStatus),
+           static_cast<unsigned long>(weight.capturedMs),
+           static_cast<unsigned long>(distance.capturedMs), unsigned(seq));
+  Serial.print(line);
+  netMirror(line);
 }
 }  // namespace
 
@@ -270,15 +320,15 @@ void setup() {
   Serial.println(kHx711ChannelB ? "HX711 input=B gain=32" : "HX711 input=A gain=128");
   loadCalibration();
   startSensors();
-  startBle();
-  Serial.println("AMAR Module 3 (IMM-SCALE). Commands: TARE, CAL <known kg>, MOUNT <mm>");
+  startNet();
+  Serial.println(
+      "AMAR Module 3 (IMM-SCALE). Commands: TARE, CAL <kg>, MOUNT <mm>, INFO, WIFI, SCAN, CLEAR");
 }
 
 void loop() {
-  if (restartAdvertising.exchange(false)) {
-    BLEDevice::startAdvertising();
-  }
   readCommands();
+  netLoop();
+  netPoll(executeCommand);
   const uint32_t now = millis();
   if (now - lastPublishMs >= kPublishIntervalMs) {
     lastPublishMs = now;

@@ -1,9 +1,13 @@
 """Acquisition for the suitcase wiring. Independent workers, no actuator outputs."""
 import asyncio
 from collections import deque
+from concurrent.futures import TimeoutError as FutureTimeout
 import copy
+import json
 import logging
+import queue
 import re
+import socket
 import struct
 import threading
 import time
@@ -12,6 +16,8 @@ import main as sensor
 from patient_common import utc_now
 
 SCALE_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e'
+SCALE_COMMAND = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'
+SCALE_RESULT = '6e400004-b5a3-f393-e0a9-e50e24dcca9e'
 SCALE_MEASUREMENT = '586834b0-a010-48f7-bcf5-a4fd24dcb972'
 SCALE_STATUS = ('no_data', 'collecting', 'invalid', 'needs_tare', 'needs_calibration', 'needs_mount', 'ready')
 SCALE_PACKET = struct.Struct('<BBBBIIiHH')
@@ -34,6 +40,44 @@ class ScaleStream:
         version, ws, hs, reserved, wt, ht, grams, mm, seq = SCALE_PACKET.unpack(packet)
         if version != 1 or reserved or max(ws, hs) >= len(SCALE_STATUS):
             raise ValueError('Invalid scale packet')
+        self._apply(seq, ws, hs, wt, ht, grams, mm, now, received_at)
+
+    def feed_line(self, text, now, received_at):
+        """Accept one `key=value` telemetry line from the Wi-Fi transport.
+
+        The station prints the same line on its serial console, so this is the
+        one parser for both transports and the status names stay identical.
+        """
+        fields = dict(item.split('=', 1) for item in str(text).split() if '=' in item)
+        if 'seq' not in fields or 'weight' not in fields or 'height' not in fields:
+            raise ValueError('Invalid station line')
+        try:
+            weight_status = SCALE_STATUS.index(fields['weight'])
+            height_status = SCALE_STATUS.index(fields['height'])
+        except (KeyError, ValueError):
+            raise ValueError('Invalid station line') from None
+        grams = 0
+        if fields.get('kg') not in (None, 'NA', 'null'):
+            try:
+                grams = int(round(float(fields['kg']) * 1000))
+            except ValueError:
+                raise ValueError('Invalid station weight') from None
+        millimetres = 0
+        if fields.get('height_mm') not in (None, 'NA', 'null'):
+            try:
+                millimetres = int(fields['height_mm'], 10)
+            except ValueError:
+                raise ValueError('Invalid station height') from None
+        try:
+            seq = int(fields.get('seq', '0'), 10)
+            weight_ticks = int(fields.get('t_w_ms', '0'), 10)
+            height_ticks = int(fields.get('t_d_ms', '0'), 10)
+        except ValueError:
+            raise ValueError('Invalid station timing') from None
+        self._apply(seq, weight_status, height_status, weight_ticks, height_ticks,
+                    grams, millimetres, now, received_at)
+
+    def _apply(self, seq, ws, hs, wt, ht, grams, mm, now, received_at):
         delta = None if self.sequence is None else (seq - self.sequence) & 0xffff
         if delta == 0:
             return
@@ -70,6 +114,164 @@ class ScaleStream:
                 measure['device_status'] = measure['status']
                 measure.update(value=None, status='waiting_for_fresh_sample')
         return result
+
+
+def validate_scale_command(text):
+    """Normalise and check a station command before either transport sends it."""
+    command = ' '.join(str(text).split()).upper()
+    head, _, argument = command.partition(' ')
+    if head in ('INFO', 'TARE', 'CLEAR'):
+        if argument:
+            raise ValueError('Weight-station command takes no value')
+    elif head == 'CAL':
+        if not re.fullmatch(r'\d+(\.\d{1,3})?', argument):
+            raise ValueError('Enter the known weight in kilograms')
+    elif head == 'MOUNT':
+        if not re.fullmatch(r'\d{1,5}', argument):
+            raise ValueError('Enter the sensor to platform distance in millimetres')
+    else:
+        raise ValueError('Unknown weight-station command')
+    return command
+
+
+class ScaleLink:
+    """Command channel to the Module 3 station over the live BLE connection.
+
+    Only one command is in flight at a time, so a reply can never be delivered
+    to the wrong request. Commands are validated before they reach the station.
+    """
+    TIMEOUT = 12
+
+    def __init__(self):
+        self.loop = None
+        self.client = None
+        self.pending = None
+        self.gate = threading.Lock()
+
+    def attach(self, loop, client):
+        self.loop, self.client = loop, client
+
+    def detach(self):
+        self.loop = self.client = None
+
+    def deliver(self, _characteristic, data):
+        pending = self.pending
+        if pending is not None and not pending.done():
+            pending.set_result(bytes(data))
+
+    async def send(self, command):
+        pending = self.loop.create_future()
+        self.pending = pending
+        try:
+            await self.client.write_gatt_char(SCALE_COMMAND, command.encode('ascii'), response=True)
+            reply = json.loads((await asyncio.wait_for(pending, 6)).decode('utf8'))
+        finally:
+            self.pending = None
+        if not isinstance(reply, dict) or 'ok' not in reply:
+            raise ValueError('Weight station sent an invalid reply')
+        return reply
+
+    def command(self, text):
+        command = validate_scale_command(text)
+        with self.gate:
+            loop, client = self.loop, self.client
+            if loop is None or client is None or not client.is_connected:
+                raise ValueError('Weight station is not connected')
+            future = asyncio.run_coroutine_threadsafe(self.send(command), loop)
+            try:
+                return future.result(self.TIMEOUT)
+            except FutureTimeout as exc:
+                future.cancel()
+                raise ValueError('Weight station did not reply') from exc
+
+
+class ScaleWifi:
+    """Line-oriented TCP link to the station's Wi-Fi transport.
+
+    The station joins Module 1's access point, mirrors the serial telemetry as
+    `key=value` lines and answers commands with the same JSON document as the
+    BLE result characteristic. One station protocol, two transports.
+    """
+
+    TIMEOUT = 12
+    FRESH = 3.0
+
+    def __init__(self):
+        self.client = None
+        self.since = 0.0
+        self.at = 0.0
+        self.port = None
+        self.ready = threading.Event()
+        self.replies = queue.Queue(maxsize=4)
+        self.gate = threading.Lock()
+        self.stop = threading.Event()
+
+    @property
+    def online(self):
+        return self.client is not None and time.monotonic() - self.at <= self.FRESH
+
+    def serve(self, bind, port, on_line, on_close):
+        self.stop.clear()
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+            server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            server.bind((bind, int(port)))
+            server.listen(1)
+            server.settimeout(1)
+            self.port = server.getsockname()[1]
+            self.ready.set()
+            while not self.stop.is_set():
+                try:
+                    client, _ = server.accept()
+                except TimeoutError:
+                    continue
+                with client:
+                    self.client = client
+                    self.since = self.at = time.monotonic()
+                    self.replies = queue.Queue(maxsize=4)
+                    logging.info('Weight station joined over Wi-Fi')
+                    try:
+                        with client.makefile('rb') as stream:
+                            for raw in stream:
+                                self.at = time.monotonic()
+                                text = raw.decode('ascii', 'replace').strip()
+                                if not text:
+                                    continue
+                                if text.startswith('{'):
+                                    try:
+                                        reply = json.loads(text)
+                                    except ValueError:
+                                        continue
+                                    try:
+                                        self.replies.put_nowait(reply)
+                                    except queue.Full:
+                                        pass
+                                else:
+                                    on_line(text)
+                    except OSError:
+                        pass
+                    finally:
+                        self.client = None
+                        on_close()
+
+    def command(self, text):
+        command = validate_scale_command(text)
+        with self.gate:
+            client = self.client
+            if client is None or not self.online:
+                raise ValueError('Weight station is not connected')
+            while not self.replies.empty():
+                self.replies.get_nowait()
+            try:
+                client.sendall((command + '\n').encode('ascii'))
+            except OSError as exc:
+                raise ValueError('Weight station is not connected') from exc
+            try:
+                reply = self.replies.get(timeout=self.TIMEOUT)
+            except queue.Empty:
+                raise ValueError('Weight station did not reply') from None
+        if not isinstance(reply, dict) or 'ok' not in reply:
+            raise ValueError('Weight station sent an invalid reply')
+        return reply
 
 
 class NanoFrames:
@@ -133,6 +335,9 @@ class Acquisition:
         self.ecg_trace = deque(maxlen=1100)
         self.states = {}
         self.scale = ScaleStream()
+        self.scale_link = ScaleLink()
+        self.scale_wifi = ScaleWifi()
+        self.station_wifi = ScaleStream()
         self.ecg_enabled = True
         self.gaps = 0
         self.workers = []
@@ -144,8 +349,12 @@ class Acquisition:
                 self.ecg_trace.clear()
 
     def start(self):
+        # The Module 3 station is Wi-Fi only since 12 December 2026: its BLE
+        # service was removed, so there is nothing to scan for. The station's
+        # TCP worker serves both telemetry and commands.
         for name, fn in [('pulse', self.pulse_worker), ('ecg', self.nano), ('gps', self.gps),
-                         ('battery', self.battery), ('pressure', self.pressure), ('scale', self.ble)]:
+                         ('battery', self.battery), ('pressure', self.pressure),
+                         ('scale_wifi', self.station_net)]:
             worker = threading.Thread(target=self.supervise, args=(name, fn), name=name, daemon=True)
             self.workers.append(worker)
             worker.start()
@@ -163,8 +372,15 @@ class Acquisition:
             self.pulse_trace.clear()
             self.ecg_trace.clear()
             self.scale.reset()
+            self.station_wifi.reset()
             self.gaps = 0
             return time.monotonic()
+
+    def station_values(self, now, start):
+        """Prefer the Wi-Fi station link; BLE stays the fallback transport."""
+        if self.scale_wifi.online:
+            return self.station_wifi.snapshot(now, start)
+        return self.scale.snapshot(now, start)
 
     def snapshot(self, start, traces=True):
         now = time.monotonic()
@@ -184,7 +400,7 @@ class Acquisition:
             extras = {n:state(n) for n in ('gps', 'battery', 'pressure')}
             extras['ecg_missing_frames'] = self.gaps
             snap = dict(timestamp=utc_now(), sensors=groups, ecg_enabled=True, module1=extras,
-                        module3=self.scale.snapshot(now, start))
+                        module3=self.station_values(now, start))
             for n in ('pulse', 'ecg'):
                 snap[n+'_trace'] = [(t, v) for t, v in getattr(self, n+'_trace') if t >= start] if traces else []
             return snap
@@ -288,6 +504,43 @@ class Acquisition:
     def ble(self):
         asyncio.run(self.scale_loop())
 
+    def station_net(self):
+        """Serve the station's Wi-Fi transport, one link at a time."""
+        self.scale_wifi.serve(
+            self.cfg.get('station_bind', '0.0.0.0'),
+            self.cfg.get('station_port', 8890),
+            self.station_line,
+            self.station_closed,
+        )
+
+    def station_line(self, text):
+        try:
+            with self.lock:
+                self.station_wifi.feed_line(text, time.monotonic(), utc_now())
+        except ValueError:
+            logging.info('Weight station sent an invalid line')
+
+    def station_closed(self):
+        with self.lock:
+            self.station_wifi.reset()
+        logging.info('Weight station Wi-Fi link closed')
+
+    def scale_command(self, text):
+        """Send a calibration or tare command to the Module 3 station."""
+        if self.scale_wifi.online:
+            return self.scale_wifi.command(text)
+        return self.scale_link.command(text)
+
+    def station_status(self):
+        """Station calibration state, independent of any monitoring session."""
+        link = self.scale_link
+        online = self.scale_wifi.online or bool(
+            link.client is not None and link.client.is_connected
+        )
+        with self.lock:
+            station = self.station_values(time.monotonic(), 0)
+        return dict(online=online, weight=station.get('weight'), height=station.get('height'))
+
     async def scale_loop(self):
         from bleak import BleakClient, BleakScanner
         from bleak.exc import BleakError
@@ -304,16 +557,28 @@ class Acquisition:
                     lambda d, ad: d.address.upper() == address and
                     (ad.local_name == 'IMM-SCALE' or SCALE_SERVICE in ad.service_uuids), timeout=5)
                 if device:
-                    async with BleakClient(device, timeout=8) as client:
+                    # BlueZ aborts individual LE connection attempts at marginal
+                    # range; bleak retries internally, so give it a long window.
+                    async with BleakClient(device, timeout=20) as client:
                         service = client.services.get_service(SCALE_SERVICE)
                         if not service or not service.get_characteristic(SCALE_MEASUREMENT):
                             raise ValueError('Scale service mismatch')
                         await client.start_notify(SCALE_MEASUREMENT, packet)
+                        if service.get_characteristic(SCALE_COMMAND):
+                            await client.start_notify(SCALE_RESULT, self.scale_link.deliver)
+                            self.scale_link.attach(asyncio.get_running_loop(), client)
+                            logging.info('Weight station connected')
                         while client.is_connected and not self.stop.is_set():
                             await asyncio.sleep(.4)
-            except (BleakError, OSError, ValueError, TimeoutError) as exc:
-                logging.debug('Scale unavailable: %s', exc)
+            # A dropped link surfaces as a D-Bus EOF or a backend-specific
+            # exception, so the acquisition loop must survive any failure here
+            # instead of losing the station until the next service restart.
+            except Exception as exc:
+                logging.info('Weight station unavailable: %s', exc)
             finally:
+                if self.scale_link.client is not None:
+                    logging.info('Weight station disconnected')
+                self.scale_link.detach()
                 with self.lock:
                     self.scale.reset()
             await asyncio.sleep(2)

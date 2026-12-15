@@ -7,6 +7,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import subprocess
 import threading
 import time
 
@@ -28,15 +29,26 @@ from widgets import (
     register_font,
 )
 from encounters import EncounterScreens
-from instruments import Hardware
+from instruments import Hardware, measurement_text
 from link import MainUnit, Workers
 from locale_ui import translate
 from languages import LANGUAGES
-from media import Audio, Camera
+from media import Audio, make_camera
 from store import Store, SEXES, validate_profile
 
 VERSION = "1.0"
 LANGS = {"en": "English", "bn": "বাংলা", "hi": "हिन्दी"}
+SCALE_STATES = {
+    "ready": "Ready",
+    "collecting": "Starting up",
+    "no_data": "No sample yet",
+    "invalid": "Invalid sample",
+    "needs_tare": "Needs tare",
+    "needs_calibration": "Needs calibration",
+    "needs_mount": "Needs height reference",
+    "waiting_for_station": "Station offline",
+    "waiting_for_fresh_sample": "Waiting for a fresh sample",
+}
 
 
 def date_text(stamp):
@@ -51,12 +63,16 @@ def date_text(stamp):
 
 
 class App(EncounterScreens):
-    def __init__(self, store, workers, hw, config=None):
+    def __init__(self, store, workers, hw, config=None, config_dir=None):
         self.store, self.worker, self.hw = store, workers, hw
         self.config = config or {}
+        self.config_dir = config_dir
+        self.scale_info = None
+        self.scale_info_error = False
+        self.scale_busy = False
         self.pref = store.get("preferences", {})
         self.audio = Audio(store, self.config.get("alsa_device", "default"))
-        self.camera = Camera(store)
+        self.camera = make_camera(store, self.config)
         self.audio.recover()
         self.screen, self.arg, self.stack, self.page_update = "", None, [], None
         self.photo, self.camera_owner = None, None
@@ -306,9 +322,14 @@ class App(EncounterScreens):
     def show(self, screen, arg=None):
         if self.screen == "camera" and screen != "camera":
             self.camera.stop()
+            getattr(self.camera, "lamp_off", lambda: None)()
             if self.photo:
                 Path(self.photo["path"]).unlink(missing_ok=True)
                 self.photo = None
+        if (screen, arg) != (self.screen, self.arg):
+            # No page owns the aim light across a screen change; the temperature
+            # screens arm it again as they open.
+            self.hw.aim.off()
         self.screen, self.arg, self.page_update = screen, arg, None
         self.keyboard.hide()
         clear(self.content)
@@ -737,6 +758,8 @@ class App(EncounterScreens):
     def page_settings(self, _):
         self.heading("Device & Settings")
         self.action("App Settings", lambda: self.go("preferences"), True)
+        self.action("Weight & Height Station", lambda: self.go("scale"))
+        self.action("Tab Hardware", lambda: self.go("hardware"))
         self.action("Retry", self.worker.refresh)
         panel = self.panel()
         self.text("Device Status", "subtitle", panel)
@@ -750,6 +773,7 @@ class App(EncounterScreens):
             m = r.get("module1", {})
             z = live.get("radio", {})
             last = z.get("submission") or {}
+            station = live.get("station") or {}
             uv = self.t("Unavailable")
             voltage = lambda v: f"{v:.2f} V" if isinstance(v, (float, int)) else uv
             entries = [
@@ -760,6 +784,12 @@ class App(EncounterScreens):
                     + (date_text(seen) if seen else "—"),
                 ),
                 ("BLE", r.get("module3", {}).get("weight", {}).get("status", uv)),
+                (
+                    "Weight station",
+                    self.t("Connected" if station.get("online") else "Offline")
+                    + "  ·  "
+                    + str((station.get("weight") or {}).get("status") or uv),
+                ),
                 ("Zigbee", z.get("status", uv)),
                 ("Cloud", last.get("detail", self.t("Unknown"))),
                 ("Control-unit battery", voltage(hw.get("battery_v"))),
@@ -802,6 +832,433 @@ class App(EncounterScreens):
             details.set_text("\n".join(f"{self.t(k)}    {v}" for k, v in entries))
 
         self.page_update = refresh
+
+    def page_scale(self, _):
+        self.heading("Weight & Height Station")
+        self.text(
+            "Tare the empty platform, then calibrate it with a known weight. "
+            "Height is measured directly; set a sensor to platform distance only "
+            "when the sensor is mounted above the platform. Readings unlock once "
+            "the station reports ready.",
+            "muted",
+        )
+        live_panel = self.panel()
+        self.text("Live station", "subtitle", live_panel)
+        reading = label("—", "value")
+        live_panel.add(reading)
+        state = label("", "muted")
+        live_panel.add(state)
+        facts_panel = self.panel()
+        self.text("Saved calibration", "subtitle", facts_panel)
+        facts = label("Reading station details…", "muted")
+        facts_panel.add(facts)
+
+        weight = self.field(
+            "Known weight on the platform (kg)", "", lambda _text: None, numeric=True, limit=6
+        )
+        mount = self.field(
+            "Sensor to platform distance (cm, optional)", "", lambda _text: None, numeric=True, limit=5
+        )
+
+        def mark(key):
+            approved = self.config.setdefault("approved", {})
+            if not approved.get(key):
+                approved[key] = True
+                self.save_config()
+            record = dict(self.store.get("scale_calibration", {}))
+            record[key] = datetime.now().astimezone().isoformat()
+            if self.scale_info:
+                record["station"] = self.scale_info
+            self.store.put("scale_calibration", record)
+
+        def clear_approval():
+            approved = self.config.setdefault("approved", {})
+            changed = False
+            for key in ("weight", "height"):
+                if approved.get(key):
+                    approved[key] = False
+                    changed = True
+            if changed:
+                self.save_config()
+
+        def tare():
+            self.scale_command("TARE", "Platform tared.")
+
+        def calibrate():
+            try:
+                known = float(weight.get_text().strip().replace(",", "."))
+            except ValueError:
+                raise ValueError("Enter the known weight in kilograms.") from None
+            if not 0.2 <= known <= 200:
+                raise ValueError("Known weight must be between 0.2 and 200 kg.")
+            self.scale_command(f"CAL {known:.3f}", "Platform calibrated.", lambda: mark("weight"))
+
+        def set_height():
+            try:
+                cm = float(mount.get_text().strip().replace(",", "."))
+            except ValueError:
+                raise ValueError("Enter the distance in centimetres.") from None
+            if not 1 <= cm <= 400:
+                raise ValueError("Distance must be between 1 and 400 cm.")
+            self.scale_command(
+                f"MOUNT {round(cm * 10)}", "Height reference saved.", lambda: mark("height")
+            )
+
+        def reset():
+            self.confirm(
+                "Reset station calibration?",
+                "Weight and height stay unavailable until the platform is tared and "
+                "calibrated again.",
+                [
+                    ("Cancel", lambda: None),
+                    (
+                        "Reset",
+                        lambda: self.scale_command(
+                            "CLEAR", "Station calibration cleared.", clear_approval
+                        ),
+                    ),
+                ],
+            )
+
+        def approve():
+            info = self.scale_info or {}
+            changed = False
+            approved = self.config.setdefault("approved", {})
+            if info.get("tare") and info.get("cpk") and not approved.get("weight"):
+                approved["weight"] = True
+                changed = True
+            # Height is ready either from a configured overhead reference or, with
+            # no reference, from the measured distance itself (status 6 = ready).
+            if (info.get("mount") or info.get("hs") == 6) and not approved.get("height"):
+                approved["height"] = True
+                changed = True
+            if changed:
+                self.save_config()
+                self.notice("Existing station calibration approved.")
+            else:
+                self.notice("The station has no saved calibration to approve.")
+            refresh()
+
+        tare_button = self.action("Tare Platform", tare, True)
+        calibrate_button = self.action("Calibrate", calibrate)
+        height_button = self.action("Set Height", set_height)
+        extra = box(spacing=8)
+        self.content.add(extra)
+        approve_button = self.button("Approve Saved Calibration", approve)
+        extra.add(approve_button)
+        extra.add(self.button("Reset Calibration", reset))
+
+        def refresh():
+            live = self.worker.live if self.worker.connected else {}
+            station = live.get("station") or {}
+            online = bool(station.get("online"))
+            w = station.get("weight") or {}
+            h = station.get("height") or {}
+            reading.set_text(
+                self.t("Weight")
+                + "   "
+                + measurement_text("weight", w.get("value"), w.get("unit") or "kg")
+                + "\n"
+                + self.t("Height")
+                + "   "
+                + measurement_text("height", h.get("value"), h.get("unit") or "mm")
+            )
+            state.set_text(
+                (self.t("Connected") if online else self.t("Offline"))
+                + "  ·  "
+                + self.t("Weight")
+                + ": "
+                + self.t(SCALE_STATES.get(w.get("status"), "Unknown"))
+                + "  ·  "
+                + self.t("Height")
+                + ": "
+                + self.t(SCALE_STATES.get(h.get("status"), "Unknown"))
+            )
+            if self.scale_info is not None:
+                facts.set_text(self.scale_facts(self.scale_info))
+            elif self.scale_info_error:
+                facts.set_text(
+                    self.t(
+                        "Station details unavailable. Check the station link, then "
+                        "reopen this page."
+                    )
+                )
+            for control in (tare_button, calibrate_button, height_button, approve_button):
+                control.set_sensitive(online)
+            # A reflashed or cleared station must not keep a stale approval.
+            approved = self.config.get("approved", {})
+            if online:
+                revoked = False
+                if w.get("status") in ("needs_tare", "needs_calibration") and approved.get(
+                    "weight"
+                ):
+                    approved["weight"] = False
+                    revoked = True
+                if h.get("status") == "needs_mount" and approved.get("height"):
+                    approved["height"] = False
+                    revoked = True
+                if revoked:
+                    self.save_config()
+
+        self.page_update = refresh
+        self.scale_info, self.scale_info_error = None, False
+        self.scale_fetch_info()
+        refresh()
+
+    def scale_facts(self, info):
+        tare = self.t("Tared") if info.get("tare") else self.t("Not tared")
+        factor = info.get("cpk")
+        calibrated = (
+            f"{factor:g} " + self.t("counts/kg")
+            if isinstance(factor, (int, float)) and factor
+            else self.t("Not calibrated")
+        )
+        mount = info.get("mount")
+        reference = f"{mount / 10:g} cm" if mount else self.t("Not set")
+        return (
+            self.t("Tare") + ":  " + tare + "\n"
+            + self.t("Factor") + ":  " + calibrated + "\n"
+            + self.t("Height reference") + ":  " + reference
+        )
+
+    def scale_fetch_info(self):
+        def done(result, error):
+            reply = (result or {}).get("scale") or {}
+            if not error and reply.get("info") is not None:
+                self.scale_info, self.scale_info_error = reply["info"], False
+            else:
+                self.scale_info, self.scale_info_error = None, True
+            if self.page_update:
+                self.page_update()
+
+        def work():
+            try:
+                result = self.worker.client.call({"op": "scale", "command": "INFO"})
+            except (OSError, ValueError, KeyError) as exc:
+                GLib.idle_add(done, None, exc)
+            else:
+                GLib.idle_add(done, result, None)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def scale_command(self, command, success, approve=None):
+        def done(result, error):
+            if error:
+                self.notice(str(error))
+                return
+            reply = (result or {}).get("scale") or {}
+            if reply.get("info") is not None:
+                self.scale_info = reply["info"]
+            if reply.get("ok"):
+                self.notice(success)
+                if approve:
+                    approve()
+            else:
+                self.notice(reply.get("detail") or "The station declined the command.")
+            if self.page_update:
+                self.page_update()
+
+        def work():
+            try:
+                result = self.worker.client.call({"op": "scale", "command": command})
+            except (OSError, ValueError, KeyError) as exc:
+                GLib.idle_add(done, None, exc)
+            else:
+                GLib.idle_add(done, result, None)
+
+        self.notice("Talking to the weight station…")
+        threading.Thread(target=work, daemon=True).start()
+
+    def save_config(self):
+        if not self.config_dir:
+            return
+        path = Path(self.config_dir) / "device.json"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            staging = path.with_name("device.json.new")
+            staging.write_text(json.dumps(self.config, indent=2, sort_keys=True) + "\n")
+            os.replace(staging, path)
+        except OSError:
+            logging.exception("Could not save the device configuration")
+            self.notice("Could not save the station approval.")
+
+    def page_hardware(self, _):
+        self.heading("Tab Hardware")
+        self.text(
+            "The tab's camera, stereo microphones, buzzer and aiming light. "
+            "Tests run here without touching a patient record.",
+            "muted",
+        )
+        status_panel = self.panel()
+        self.text("Tab peripherals", "subtitle", status_panel)
+        status = label("Reading hardware state…", "muted")
+        status_panel.add(status)
+        mic_panel = self.panel()
+        self.text("Microphone test", "subtitle", mic_panel)
+        mic_result = label("Speak near the tab, then run the test.", "muted")
+        mic_panel.add(mic_result)
+        temp_panel = self.panel()
+        self.text("Surface temperature test", "subtitle", temp_panel)
+        temp_result = label(
+            "The aim light stays on while a temperature is taken.", "muted"
+        )
+        temp_panel.add(temp_result)
+
+        def beep(times):
+            if not self.hw.buzzer.ready:
+                self.notice("Buzzer unavailable. Check GPIO17 and the lgpio package.")
+                return
+            self.hw.buzzer.beep(times)
+            self.notice("Buzzer on." if times == 1 else "Buzzer pattern played.")
+
+        def silence():
+            self.hw.buzzer.off()
+            self.notice("Buzzer silent.")
+
+        def aim():
+            if not self.hw.aim.on():
+                self.notice("Aim light unavailable. Check GPIO23 and the lgpio package.")
+                return
+            self.notice("Aim light on for 3 seconds.")
+            refresh()
+
+            def release():
+                self.hw.aim.off()
+                refresh()
+                return False
+
+            GLib.timeout_add(3000, release)
+
+        def aim_test():
+            self.confirm(
+                "Switch on the aiming light?",
+                "The red dot marks the measured spot. Keep the beam below eye level, "
+                "away from the patient's face and any shiny surface. It turns off "
+                "after 3 seconds and on every screen change.",
+                [("Cancel", lambda: None), ("Turn On", aim)],
+            )
+
+        def measure_temp():
+            """Take a surface temperature with the aim light marking the spot."""
+            if not self.hw.ir:
+                self.notice("Surface sensor unavailable. Check the MLX90614 on I2C.")
+                return
+            lit = self.hw.aim.on()
+            self.notice(
+                "Aim light on · measuring for 5 seconds."
+                if lit
+                else "Measuring for 5 seconds (aim light unavailable)."
+            )
+            temp_result.set_text(self.t("Measuring…"))
+
+            def finish():
+                ir = self.hw.ir
+                self.hw.aim.off()
+                if ir:
+                    temp_result.set_text(
+                        f"{ir['value']:.2f} °C    ·    "
+                        + self.t("Aim light switched off after the reading.")
+                    )
+                else:
+                    temp_result.set_text(self.t("The sensor returned no reading."))
+                return False
+
+            GLib.timeout_add(5000, finish)
+
+        def test_mic():
+            mic_result.set_text(self.t("Recording 2 seconds…"))
+
+            def done(result, error):
+                if error:
+                    mic_result.set_text(str(error))
+                    return
+                left, right = result["levels"][:2]
+                mic_result.set_text(
+                    self.t("Left")
+                    + f"  peak {left['peak']:.2f}  rms {left['rms']:.2f}"
+                    + "    ·    "
+                    + self.t("Right")
+                    + f"  peak {right['peak']:.2f}  rms {right['rms']:.2f}"
+                    + "\n"
+                    + result["device"]
+                )
+
+            def work():
+                try:
+                    from media import mic_test
+
+                    result = mic_test(self.config.get("alsa_device", "default"), 2)
+                except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+                    GLib.idle_add(done, None, exc)
+                else:
+                    GLib.idle_add(done, result, None)
+
+            threading.Thread(target=work, daemon=True).start()
+
+        def test_camera():
+            def done(text, error):
+                self.notice(str(error) if error else text)
+
+            def work():
+                try:
+                    if hasattr(self.camera, "ping"):
+                        self.camera.ping()
+                        info = self.camera.info()
+                        detail = (
+                            "Camera answered"
+                            + (
+                                f" · {info.get('sensor')} · {info.get('resolution')}"
+                                if isinstance(info, dict)
+                                else ""
+                            )
+                        )
+                    else:
+                        detail = (
+                            "Camera detected"
+                            if self.hw.camera_present()
+                            else "No camera detected"
+                        )
+                except (OSError, ValueError, KeyError) as exc:
+                    GLib.idle_add(done, None, exc)
+                else:
+                    GLib.idle_add(done, detail, None)
+
+            threading.Thread(target=work, daemon=True).start()
+
+        self.action("Test Microphone", test_mic, True)
+        self.action("Beep", lambda: beep(1))
+        self.action("Beep Twice", lambda: beep(2))
+        self.action("Silence Buzzer", silence)
+        self.action("Measure Temperature", measure_temp, True)
+        extra = box(spacing=8)
+        self.content.add(extra)
+        extra.add(self.button("Test Camera", test_camera))
+        extra.add(self.button("Aim Light 3 Seconds", aim_test))
+
+        def refresh():
+            hw = self.hw.local
+            mic = self.t("Detected") if hw.get("mic") else self.t("Not detected")
+            camera = (
+                self.t("Detected") if hw.get("camera") else self.t("Not detected")
+            )
+            source = self.hw.camera_source
+            ir = (self.hw.ir or {}).get("value")
+            surface = f"{ir:.2f} °C" if ir is not None else self.t("Unavailable")
+            status.set_text(
+                self.t("Camera")
+                + f":  {camera}  ({source})\n"
+                + self.t("Microphone")
+                + f":  {mic}\n"
+                + self.t("Buzzer")
+                + f":  {self.t('Ready' if self.hw.buzzer.ready else 'Unavailable')}\n"
+                + self.t("Aim light")
+                + f":  {self.t('On' if self.hw.aim.is_on else ('Ready' if self.hw.aim.ready else 'Unavailable'))}\n"
+                + self.t("Surface temperature")
+                + f":  {surface}"
+            )
+
+        self.page_update = refresh
+        refresh()
 
     def page_preferences(self, _):
         self.heading("App Settings")
@@ -893,16 +1350,23 @@ def main():
     store = Store(args.data)
     config_file = args.config / "device.json"
     config = json.loads(config_file.read_text()) if config_file.exists() else {}
-    hw = Hardware()
+    hw = Hardware(
+        config.get("camera_source", "csi"),
+        config.get("camera_device", "/dev/serial0"),
+    )
     workers = Workers(store, MainUnit(args.config))
-    app = App(store, workers, hw, config)
+    app = App(store, workers, hw, config, args.config)
     threading.Thread(target=hw.poll, daemon=True).start()
     workers.start()
     try:
         Gtk.main()
     finally:
         app.camera.stop()
+        if hasattr(app.camera, "close"):
+            app.camera.close()
         app.audio.stop()
+        hw.aim.close()
+        hw.buzzer.close()
         hw.stop.set()
         workers.stop.set()
 

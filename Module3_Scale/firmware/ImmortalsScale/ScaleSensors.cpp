@@ -194,6 +194,21 @@ void rangeContinuously(VL53L0X &tof) {
   }
 }
 
+void logI2c() {
+  // One line naming every device that answers, so a missing ToF is obvious in
+  // the serial console instead of only appearing as `d=NA`.
+  char found[48] = "";
+  size_t used = 0;
+  for (uint8_t address = 1; address < 127; ++address) {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0 && used + 4 < sizeof(found)) {
+      used += snprintf(found + used, sizeof(found) - used, "%02X ", address);
+    }
+  }
+  Serial.printf("ERR VL53L0X not answering at 0x29 on SDA %u SCL %u; I2C: %s\n",
+                unsigned(kTofSda), unsigned(kTofScl), used ? found : "none");
+}
+
 void sampleDistance(void *) {
   if (!Wire.begin(kTofSda, kTofScl, 100000)) {
     vTaskDelete(nullptr);
@@ -202,9 +217,19 @@ void sampleDistance(void *) {
   Wire.setTimeOut(20);
   VL53L0X tof;
   tof.setTimeout(100);
+  unsigned failures = 0;
   for (;;) {
     if (tof.init()) {
+      if (failures) {
+        Serial.println("VL53L0X ready");
+      }
+      failures = 0;
       rangeContinuously(tof);
+    } else {
+      // Report the first failure and then roughly once a minute.
+      if (failures++ % 60 == 0) {
+        logI2c();
+      }
     }
     publish(distanceQueue, 0, 0, ReadingStatus::NoData);
     vTaskDelay(pdMS_TO_TICKS(1000));

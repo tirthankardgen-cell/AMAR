@@ -1,8 +1,9 @@
 {
-  "tab_ip": "10.73.1.1",
+  "tab_ip": "0.0.0.0",
   "tab_port": 8741,
   "rfcomm_channel": 7,
   "scale_address": "88:57:21:AE:23:DE",
+  "station_port": 8890,
   "ecg_port": "/dev/ttyAMA3",
   "ecg_vref": 5.0,
   "gps_port": "/dev/ttyAMA0",

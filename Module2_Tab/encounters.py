@@ -5,8 +5,18 @@ import json
 from pathlib import Path
 import threading
 
-from widgets import Gdk, Gtk, GLib, box, clear, css_class, label, picture, diagram
-from instruments import TESTS, GATES, Guide
+from widgets import (
+    Gdk,
+    Gtk,
+    GLib,
+    box,
+    clear,
+    css_class,
+    label,
+    picture,
+    diagram,
+)
+from instruments import TESTS, GATES, Guide, measurement_text
 
 CATEGORIES = [
     "Prescription",
@@ -211,6 +221,17 @@ class EncounterScreens:
         wave.connect("draw", draw)
         guide = Guide(key, self.config.get("approved", {}))
 
+        # The IR thermometer reads whatever sits in front of it, so the aiming
+        # laser follows this screen. It is released by App.show() on any exit.
+        aim = self.hw.aim if key == "temp" else None
+        if aim is not None:
+            if aim.on():
+                detail.add(
+                    label(self.t("Aim light on · keep the beam away from eyes"), "small")
+                )
+            else:
+                detail.add(label(self.t("Aim light unavailable"), "small"))
+
         def save():
             refresh()
             if not guide.latest:
@@ -246,8 +267,10 @@ class EncounterScreens:
             status, data = guide.sample(
                 ctx, self.worker.live, self.worker.connected, self.hw.ir
             )
+            if aim is not None and not self.hw.ir:
+                aim.off()
             state.set_text(self.t(status))
-            result.set_text(f"{data['value']:g} {desc[1]}" if data else "—")
+            result.set_text(measurement_text(key, data["value"], desc[1]) if data else "—")
             save_button.set_sensitive(bool(guide.latest))
             retake_button.set_sensitive(bool(data))
             graph[0] = (data or {}).get("waveform")
@@ -383,6 +406,32 @@ class EncounterScreens:
 
             threading.Thread(target=save, daemon=True).start()
 
+        def toggle_flash():
+            if not consent.get_active() or not self.hw.local.get("camera"):
+                return
+            want = not self.camera.lamp_on
+            flash.set_sensitive(False)
+
+            def work():
+                try:
+                    self.camera.lamp(want)
+                except OSError:
+                    GLib.idle_add(failed)
+                    return
+                GLib.idle_add(done)
+
+            def done():
+                flash.set_label(self.t("Flash on" if want else "Flash off"))
+                flash.set_sensitive(consent.get_active())
+                return False
+
+            def failed():
+                self.notice("Flash unavailable. Check the connection and retry.")
+                flash.set_sensitive(True)
+                return False
+
+            threading.Thread(target=work, daemon=True).start()
+
         def use():
             if not self.photo or not consent.get_active():
                 return
@@ -409,6 +458,11 @@ class EncounterScreens:
         use_b = self.action("Use Photo", use, True, False)
         capture = self.action("Take Photo", snap, False, False)
         preview_b = self.action("Preview", preview, False, False)
+        flash = None
+        if getattr(self.camera, "supports_lamp", False):
+            flash = self.button("Flash off", toggle_flash)
+            flash.set_sensitive(False)
+            self.footer.pack_end(flash, False, False, 0)
 
         def changed(w):
             if not w.get_active():
@@ -417,6 +471,11 @@ class EncounterScreens:
                     Path(self.photo["path"]).unlink(missing_ok=True)
                     self.photo = None
                 clear(image_box)
+                if getattr(self.camera, "lamp_on", False):
+                    self.camera.lamp_off()
+                if flash is not None:
+                    flash.set_label(self.t("Flash off"))
+                    flash.set_sensitive(False)
 
         consent.connect("toggled", changed)
         last = [None]
@@ -430,6 +489,14 @@ class EncounterScreens:
                 bool(allowed and self.camera.frame and not self.photo and not taking[0])
             )
             use_b.set_sensitive(bool(self.photo and consent.get_active()))
+            if flash is not None:
+                flash.set_sensitive(bool(allowed and not taking[0]))
+                flash.set_label(
+                    self.t(
+                        "Flash on" if getattr(self.camera, "lamp_on", False)
+                        else "Flash off"
+                    )
+                )
             info.set_text(
                 self.t(
                     "Camera unavailable"
@@ -656,7 +723,11 @@ class EncounterScreens:
         for key, state in states.items():
             text = self.t(TESTS[key][0]) + "   ·   " + self.t(state["state"])
             if state.get("value") is not None:
-                text += f"    {state['value']:g} {state['unit']}    {state['source']}    {local_time(state['captured_at'])}    {state['quality']}"
+                text += (
+                    "    "
+                    + measurement_text(key, state["value"], state["unit"])
+                    + f"    {state['source']}    {local_time(state['captured_at'])}    {state['quality']}"
+                )
             elif state.get("reason"):
                 text += "    " + self.t(state["reason"])
             self.text(text, "muted")

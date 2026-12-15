@@ -10,6 +10,15 @@ import threading
 import time
 
 from store import now
+from media import ESP32_SOURCES
+
+# Camera sources served over the tab's GPIO UART by `Module2_Camera`.
+
+# Aiming laser: BCM GPIO23 / physical pin 16, low-side NPN switch.
+AIM_GPIO = 23
+
+# Buzzer: BCM GPIO17 / physical pin 11, BC547 low-side switch.
+BUZZER_GPIO = 17
 
 # key: title, unit, source, operator instruction, permitted spread during stability window
 TESTS = {
@@ -70,6 +79,19 @@ GATES = {
     "height": "Height geometry approval required",
 }
 
+# Why the Module 3 station cannot supply a measurement yet. The operator clears
+# these states from Device & Settings; see `page_scale`.
+STATION_STATES = {
+    "no_data": "Weight station has no fresh sensor sample",
+    "collecting": "Weight station is starting up",
+    "invalid": "Weight station reports an invalid sample",
+    "needs_tare": "Tare the empty platform in Device & Settings",
+    "needs_calibration": "Calibrate the platform with a known weight",
+    "needs_mount": "Set the height reference in Device & Settings",
+    "waiting_for_station": "Weight and height station is not connected",
+    "waiting_for_fresh_sample": "Waiting for a fresh weight-station sample",
+}
+
 
 def age(stamp):
     if not stamp:
@@ -86,6 +108,23 @@ def finite(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
+def measurement_text(key, value, unit):
+    """Format a reading for the operator. Heights also carry imperial units."""
+    if not isinstance(value, (int, float)):
+        return "—"
+    if key == "height":
+        if unit not in ("cm", "mm"):
+            return f"{value:g} {unit}"
+        cm = value / 10 if unit == "mm" else value
+        inches = cm / 2.54
+        feet = int(inches // 12)
+        return (
+            f"{cm:.1f} cm  ·  {inches:.1f} in  ·  "
+            f"{feet} ft {inches - feet * 12:.1f} in"
+        )
+    return f"{value:g} {unit}"
+
+
 def output(args):
     try:
         return subprocess.run(
@@ -95,23 +134,253 @@ def output(args):
         return ""
 
 
+class Aim:
+    """The aiming laser on GPIO23, held off unless a measurement asks for it.
+
+    A visible laser is a hazard, so every failure path leaves it dark: an
+    unavailable GPIO backend reports `ready` false and `on()` does nothing, and
+    a watchdog releases the beam after `max_on` seconds in case the screen
+    stops updating.
+    """
+
+    MAX_ON = 90.0
+
+    def __init__(self, gpio=AIM_GPIO, max_on=None, openers=None):
+        self.gpio = gpio
+        self.max_on = self.MAX_ON if max_on is None else max_on
+        self.ready = False
+        self.since = None
+        self.backend = None
+        self._mod = None
+        self._handle = None
+        self._closed = False
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._openers = tuple(
+            openers
+            if openers is not None
+            else (self._open_lgpio, self._open_rpi, self._open_sysfs)
+        )
+        self._connect()
+        threading.Thread(target=self._watch, daemon=True).start()
+
+    def _connect(self):
+        """Claim the pin, returning True once a backend drives it."""
+        if self._closed:
+            return False
+        for opener in self._openers:
+            try:
+                if opener():
+                    self.ready = True
+                    return True
+            except Exception:  # a lost chip or a competing claim
+                continue
+        self.ready = False
+        return False
+
+    # -- backends ----------------------------------------------------------
+    def _open_lgpio(self):
+        try:
+            import lgpio
+        except ImportError:
+            return False
+        try:
+            handle = lgpio.gpiochip_open(0)
+            lgpio.gpio_claim_output(handle, self.gpio, 0)
+        except Exception:  # no GPIO chip, or the pin belongs to another user
+            try:
+                lgpio.gpiochip_close(locals().get("handle"))
+            except Exception:
+                pass
+            return False
+        self.backend, self._mod, self._handle = "lgpio", lgpio, handle
+        return True
+
+    def _open_rpi(self):
+        try:
+            import RPi.GPIO as GPIO
+        except (ImportError, RuntimeError):
+            return False
+        try:
+            GPIO.setwarnings(False)
+            GPIO.setmode(GPIO.BCM)
+            GPIO.setup(self.gpio, GPIO.OUT, initial=GPIO.LOW)
+        except Exception:
+            return False
+        self.backend, self._mod = "rpi", GPIO
+        return True
+
+    def _open_sysfs(self):
+        base = Path("/sys/class/gpio")
+        if not base.exists():
+            return False
+        try:
+            pin = base / f"gpio{self.gpio}"
+            if not pin.exists():
+                (base / "export").write_text(str(self.gpio))
+            (pin / "direction").write_text("out")
+            (pin / "value").write_text("0")
+        except OSError:
+            return False
+        self.backend = "sysfs"
+        return True
+
+    def _write(self, high):
+        if self.backend == "lgpio":
+            self._mod.gpio_write(self._handle, self.gpio, 1 if high else 0)
+        elif self.backend == "rpi":
+            self._mod.output(
+                self.gpio, self._mod.HIGH if high else self._mod.LOW
+            )
+        else:
+            pin = Path("/sys/class/gpio") / f"gpio{self.gpio}" / "value"
+            pin.write_text("1" if high else "0")
+
+    # -- control -----------------------------------------------------------
+    @property
+    def is_on(self):
+        return self.since is not None
+
+    def on(self):
+        """Switch the beam on. Returns True only if the pin was driven."""
+        with self._lock:
+            if not self.ready and not self._connect():
+                return False
+            try:
+                self._write(True)
+            except (OSError, RuntimeError, ValueError):
+                self.ready, self.since = False, None
+                return False
+            self.since = time.monotonic()
+            return True
+
+    def off(self):
+        with self._lock:
+            was_on, self.since = self.since, None
+            if not self.ready:
+                return False
+            try:
+                self._write(False)
+            except (OSError, RuntimeError, ValueError):
+                self.ready = False
+                return False
+            return was_on is not None
+
+    def close(self):
+        self.off()
+        self._closed = True
+        self._stop.set()
+        if self.backend == "lgpio" and self._handle is not None:
+            try:
+                self._mod.gpio_free(self._handle, self.gpio)
+            except Exception:
+                pass
+            try:
+                self._mod.gpiochip_close(self._handle)
+            except Exception:
+                pass
+            self._handle = None
+        elif self.backend == "rpi" and self._mod is not None:
+            try:
+                self._mod.cleanup(self.gpio)
+            except Exception:
+                pass
+        self.ready = False
+
+    def _watch(self):
+        while not self._stop.is_set():
+            self._stop.wait(1.0)
+            if self.since is not None and time.monotonic() - self.since > self.max_on:
+                self.off()
+
+
+class Buzzer:
+    """The 5 V buzzer on GPIO17 through a BC547 low-side switch.
+
+    Patterns run in a short-lived thread so the screen never waits for a tone.
+    The switch is shared with `Aim`'s watchdog: a lost thread or a stuck tone
+    is cut after `MAX_ON`, and `close()` leaves the pin driven low.
+    """
+
+    MAX_ON = 5.0
+
+    def __init__(self, gpio=BUZZER_GPIO, switch=None):
+        self.switch = switch or Aim(gpio=gpio, max_on=self.MAX_ON)
+        self._stop = threading.Event()
+        self._thread = None
+        self._lock = threading.Lock()
+
+    @property
+    def ready(self):
+        return bool(self.switch.ready)
+
+    def beep(self, times=1, on=0.12, gap=0.09):
+        """Sound `times` short tones. Returns False when the pin is unavailable."""
+        if not self.ready:
+            return False
+        try:
+            times, on, gap = max(1, int(times)), max(0.02, float(on)), max(0.02, float(gap))
+        except (TypeError, ValueError):
+            return False
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return False
+            self._stop.clear()
+            self._thread = threading.Thread(
+                target=self._pattern, args=(times, on, gap), daemon=True
+            )
+            self._thread.start()
+        return True
+
+    def _pattern(self, times, on, gap):
+        try:
+            for index in range(times):
+                if self._stop.is_set() or not self.switch.on():
+                    break
+                if self._stop.wait(on):
+                    break
+                self.switch.off()
+                if index + 1 < times:
+                    self._stop.wait(gap)
+        finally:
+            self.switch.off()
+
+    def off(self):
+        self._stop.set()
+        return self.switch.off()
+
+    def close(self):
+        self._stop.set()
+        self.switch.off()
+        self.switch.close()
+
+
 class Hardware:
-    def __init__(self):
+    def __init__(self, camera_source="csi", camera_device="/dev/serial0"):
+        self.camera_source = str(camera_source or "csi").strip().lower()
+        self.camera_device = camera_device
+        self.aim = Aim()
+        self.buzzer = Buzzer()
         self.local, self.ir = {}, {}
         self.stop = threading.Event()
+
+    def camera_present(self):
+        """An ESP32-CAM is present when its configured serial link exists."""
+        if self.camera_source in ESP32_SOURCES:
+            return Path(self.camera_device).exists()
+        cameras = output(["rpicam-hello", "--list-cameras"])
+        return any(
+            x.strip()[:1].isdigit() and ":" in x for x in cameras.splitlines()
+        )
 
     def poll(self):
         cycle = 0
         while not self.stop.is_set():
             if cycle % 15 == 0:
                 audio = output(["arecord", "-l"])
-                cameras = output(["rpicam-hello", "--list-cameras"])
                 self.local = dict(
                     mic=any(x.startswith("card ") for x in audio.splitlines()),
-                    camera=any(
-                        x.strip()[:1].isdigit() and ":" in x
-                        for x in cameras.splitlines()
-                    ),
+                    camera=self.camera_present(),
                     storage=shutil.disk_usage(Path.home()).free,
                     timezone=time.strftime("%Z"),
                 )
@@ -164,11 +433,24 @@ class Guide:
         self.samples.clear()
         self.latest = None
 
+    def gate(self, key, live):
+        """Explain the blocked measurement, naming the station state to clear."""
+        if key not in ("weight", "height"):
+            return GATES[key]
+        station = live.get("station") or {}
+        if not station.get("online"):
+            return "Weight and height station offline · open Device & Settings"
+        measure = station.get(key) or {}
+        status = measure.get("device_status") or measure.get("status")
+        if status == "ready":
+            return GATES[key]
+        return STATION_STATES.get(status, "Weight station is not ready")
+
     def sample(self, session, live, connected, ir):
         key = self.key
         if key == "bp" or key in GATES and not self.approval.get(key):
             self.reset()
-            return GATES[key], None
+            return self.gate(key, live), None
         reading = live.get("reading") or {}
         group, wave = {}, None
         if key == "temp":

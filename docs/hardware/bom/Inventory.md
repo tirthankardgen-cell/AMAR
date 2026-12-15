@@ -1,7 +1,9 @@
 # AMAR hardware inventory
 
 Updated 10 December 2026 from the owner's stock count, the Module 3 build and the
-Rana Electronics register. The [editable inventory](Inventory.xlsx) has a
+Rana Electronics register. On 12 December 2026 the owner reallocated the single
+INA219 current monitor to the Module 1 main pack, so the tab no longer has one.
+The [editable inventory](Inventory.xlsx) has a
 `Module 3 qty` column. Filter it to quantities greater than zero to see the
 parts assigned to the weight and height station.
 
@@ -21,6 +23,7 @@ power hardware and connectors still to confirm. [Printable Module 2 guide](../MO
 | Main pack charging | An earlier guide mentions an external balance charger. Locate it and confirm chemistry, cell count, charge current and balance connector. Obtain a matched charger if it cannot be used. A battery run can start with an externally charged pack. The lid solar feature separately needs a compatible lithium solar charge controller. [Earlier charger reference](../../../archive/documentation/2026-12-09/Immortals_Wiring_Guide.md) |
 | Pi 5 and Zigbee | One blue buck is on hand. A regulated battery-to-USB-C source with the Pi 5's 5.1 V / 5 A-class delivery, suitable cable and thermal margin still needs qualification. Obtain a suitable source/cable if the existing hardware cannot meet it. The sender XBee uses the battery-powered Pi's USB data port. Check its existing CP2102 carrier, antenna and data connection. |
 | Tab and scale | Two complete two-pin mating pairs, two TP4056 chargers and two MBR4045PT packages cover the two docks and their detachable sides. Check contact ratings and polarity, charger protection and charge settings, and cell holders/leads. One 21700 is available to trial on the tab. The specified flat 1S 3,000 mAh tab pack is unlisted. |
+| Tab battery telemetry | The single INA219 is allocated to Module 1, so the tab cannot report its own pack voltage or current. Add a second monitor, or a divider into an ADC, only if the tab must report its own battery. |
 | Actuators | Check the owned drivers at 3.3 V and verify that the XL4015 holds 12 V at minimum loaded pack voltage. The main-unit circuit gives the clamp connections and ratings to check on the parts in stock. |
 
 The Pi 5 USB-C wall adapter and 24 V / 5 A mains supply are owned bench equipment. The battery acceptance test runs with both unplugged. The full [Module 1 parts list](../MODULE1_MAIN_WIRING.md) also covers ECG passives, buzzer parts and pressure fittings. The [Module 2 parts list](../MODULE2_TAB_WIRING.md) covers display/touch cables, the camera ribbon and optional control parts.
@@ -117,7 +120,7 @@ quantities. Photo counts and identification limits are noted where recorded.
 | 10 | Wired brass laser emitter module | 1 | 50 | Input voltage, wavelength and optical power pending. |
 | 11 | Hi-Link B0505S-1WR3 isolated DC-DC converter | 1 | 110 | Photo shows the part number. Likely 5 V input, 5 V output, 1 W. |
 | 12 | XL4015-style adjustable CC/CV buck converter | 1 | 140 | M1 12 V pump/valve rail. R050 shunt and two trimmers. Verify controller, dropout and combined actuator current. |
-| 13 | INA219 current/voltage sensor module | 1 | 120 | R100 shunt. Board label lists 0–26 V bus, 3.2 A maximum and 3–5 V logic supply. Electrical ratings pending verification. |
+| 13 | INA219 current/voltage sensor module | 1 | 120 | R100 shunt. Board label lists 0–26 V bus, 3.2 A maximum and 3–5 V logic supply. Allocated to the Module 1 main pack on 12 December 2026; the tab has no battery monitor. Electrical ratings and pack peak current still need verification. |
 | 14 | LM2596 DC-DC buck converters | 3 | 200 | Assign one 5 V buck per case dock. Third spare if all three qualify. Only one LM2596S board marking was photo-confirmed. |
 | 15 | DS18B20 stainless-steel three-wire temperature probe | 1 | 90 | Owner identified the bill entry “18B20”. Wire mapping pending. |
 | 16 | AMS1117-3.3 V linear regulator module | 1 | 50 | PCB marked YP-8. Exact IC suffix pending. |

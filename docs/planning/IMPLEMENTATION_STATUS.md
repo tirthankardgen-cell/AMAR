@@ -56,7 +56,9 @@ acceptance is established by this document adoption.
   checked. Synthetic captures exercised the v3 gateway contract, recovery
   and media integrity. The old desktop sender is disabled. The headless
   sender reads isolated Nano ECG over UART and reserves ADS1115 A0 for battery
-  telemetry. Original media above 4 KiB uses a queued SFTP path; gateway
+  telemetry. The single INA219 current monitor is allocated to the main pack as
+  of 12 December 2026; Sender v2 does not read 0x40 yet. Original media above
+  4 KiB uses a queued SFTP path; gateway
   key enrollment and live transfer are open. The new three-module wiring is
   **In progress** at design review and **Not started / planned** for the
   recorded integrated bench acceptance. See the
@@ -81,13 +83,27 @@ acceptance is established by this document adoption.
   and still tests. Direct raw capture of the sensor's internal color bars
   also returned zero bytes on both Pi 5 ports with the same ribbon.
   Camera capture, native-speaker review, clinical sensors, audio, battery and dock acceptance remain open.
+  Because that CSI socket is damaged, an ESP32-CAM now serves the tab's
+  camera over the header UART (GPIO14/15) and returns CRC32-checked JPEGs
+  with a flash-LED control on GPIO4. On 13 December 2026 the firmware
+  handshake, stills from 320 × 240 to 2048 × 1536, repeated resolution
+  switching and the LED were verified on the board over its USB programmer.
+  The Zero link, a full-resolution tab photo and the mounted panel remain
+  unverified. [Camera component](../../Module2_Camera/README.md)
+  The tab also drives a red aiming laser from GPIO23 while the infrared
+  surface-temperature test is open, through an NPN low-side switch with a
+  90-second safety release; the circuit is specified but not built, and the
+  behaviour is not verified on the Zero.
+  [Aiming circuit](../hardware/MODULE2_TAB_WIRING.md#aiming-laser--gpio23-with-an-npn-low-side-switch)
   On 12 December the AMAR release was synchronized to the tab and the
   physical AMAR home screen rendered with the Pi 5 link connected at
   1024 × 600; the [12 December capture](../../artifacts/screenshots/module2/2026-12-12/README.md)
   records it.
   The stock-based circuit assigns one
   TP4056 and one MBR4045PT to the tab. It needs one additional 1S booster.
-  Verify its actual screen/processor load and the shunt and regulator ratings.
+  The single INA219 is now allocated to the Module 1 pack, so the tab has no
+  battery monitor. Verify its actual screen/processor load and the regulator
+  ratings.
   [Tab wiring](../hardware/MODULE2_TAB_WIRING.md)
 
 - **Module 3 — ESP32 weight and height station.** Firmware is **Implemented

@@ -44,6 +44,7 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 | ECG lead wires | Count pending | 1 compatible three-lead set. Check the jack and RA/LA/RL markings. |
 | ECG electrode pad packs | 2 packs, pad count per pack unknown | Three compatible pads per set when approved for use. The bench uses a simulator. |
 | ADS1115 ADC module | 1 | 1. Reads ECG now, or battery voltage after the Nano change. |
+| INA219 current/voltage monitor | 1 | 1 for the main pack, with its shunt in the protected positive lead. Not fitted on the tab. |
 | MAX30102 optical module | 1 | 1 for optical pulse and estimated SpO2. |
 | u-blox NEO-6M V2 GPS | 1 | 1 for the proposed GPS input. Check the breakout supply and antenna. |
 
@@ -60,7 +61,7 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 | KING SHENG 12 V normally closed valves | 2 | 2 coils, each with its own driver. Both close on loss of power. |
 | IRF520N driver modules | 3 billed, one board marking confirmed | 3 switching channels, one per load. Qualify 3.3 V control or fit suitable drivers. |
 | MBR4045PT dual Schottky rectifiers | 3 packages | 1 available for actuator clamps after reserving 1 each for the tab and scale. Check onboard clamps on all three drivers. |
-| 5 V buzzer | 2 | 1 with an external transistor. Identify active/passive type and current. |
+| 5 V buzzer | 2 | 1 for Module 1 with an external transistor, 1 allocated to the Module 2 tab. Identify active/passive type and current. |
 
 ## Pick list — power and charging docks
 
@@ -76,7 +77,7 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 | Toggle switch | 1 | 1 on the protected battery output if its DC and inrush ratings suit the complete load. |
 | Blue DC-DC buck board | 1 | Candidate for the portable Pi supply only. Model, continuous rating and Pi 5 power delivery are unconfirmed. |
 
-The DS18B20 and XL6009E1 stay spare. The INA219, GY-906, camera, microphones, aiming emitter and display belong to the tab. The one owned MT3608 goes to the scale. The tab needs another suitably rated booster. Each detachable unit has one TP4056 and one dual Schottky on its side of the dock. [Tab wiring](MODULE2_TAB_WIRING.md) · [Scale wiring](MODULE3_SCALE_WIRING.md)
+The DS18B20 and XL6009E1 stay spare. The GY-906, camera, microphones, aiming emitter and display belong to the tab. The single INA219 is allocated to the main pack, so the tab has no battery monitor. The one owned MT3608 goes to the scale. The tab needs another suitably rated booster. Each detachable unit has one TP4056 and one dual Schottky on its side of the dock. [Tab wiring](MODULE2_TAB_WIRING.md) · [Scale wiring](MODULE3_SCALE_WIRING.md)
 
 ## Pick list — connections and workshop stock
 
@@ -84,7 +85,7 @@ The DS18B20 and XL6009E1 stay spare. The INA219, GY-906, camera, microphones, ai
 |---|---|
 | Pi, radio and wiring | Pick the USB data cable, hookup wire and rated supply leads from owner-confirmed stock. Match the terminals, headers and keyed connectors, then locate the CP2102/XBee carrier and antenna. |
 | Isolated ECG | 1 each of 470 Ω and 2.2 kΩ. The converter draft also specifies 1 each of 270 Ω, 4.7 µF, 10 µF and 0.1 µF. Confirm preload and capacitance against the fitted converter and regulator data. Allow a suitable EL817 adapter/footprint, any required regulator capacitors and access to an ECG simulator. |
-| Battery sense | 1 each of 68 kΩ, 15 kΩ and 0.1 µF, plus a means of disconnecting or protecting the ADC input when it loses power. |
+| Battery sense | 1 each of 68 kΩ, 15 kΩ and 0.1 µF, plus a means of disconnecting or protecting the ADC input when it loses power. The INA219 needs no passives beyond its own board and the I²C wiring. |
 | Pressure and buzzer drivers | 3 × 10 kΩ pull-downs, 1 × 1 kΩ base resistor and 1 rated small NPN (e.g. 2N2222). Confirm three qualified load switches and three clamp paths. Add a buzzer clamp if magnetic. |
 | Pneumatics | The owner confirms tubing, bladder and a pressure-release valve. Check bore, port fit, pressure rating and release action. Pick the two billed 12 V normally closed solenoids. Trace each to its driver and labelled manifold branch. |
 | Loose passives | The owner confirms resistors, capacitors and diodes. Select the values above from stock and verify the ratings for the fitted components. The three identified MBR4045PT packages retain their existing allocations. |
@@ -113,9 +114,9 @@ Find the pin 1 mark on the board. Each row below is one pair of pins across the 
 
 | Physical pair | Odd-numbered pin | Even-numbered pin |
 |---|---|---|
-| 1 / 2 | 3.3 V, host sensors and EL817 pull-up | 5 V, B0505S input and buzzer + |
-| 3 / 4 | GPIO2, shared I²C SDA | 5 V, spare |
-| 5 / 6 | GPIO3, shared I²C SCL | GND, sensor and primary-side return |
+| 1 / 2 | 3.3 V, host sensors, INA219 and EL817 pull-up | 5 V, B0505S input and buzzer + |
+| 3 / 4 | GPIO2, shared I²C SDA for ADS1115, MAX30102 and INA219 | 5 V, spare |
+| 5 / 6 | GPIO3, shared I²C SCL for the same three boards | GND, sensor and primary-side return |
 | 7 / 8 | GPIO4, DHT22 DATA if fitted | GPIO14, optional TX to GPS RX |
 | 9 / 10 | GND, EL817 emitter | GPIO15, RX from GPS TX |
 | 11 / 12 | GPIO17, open | GPIO18, open |
@@ -252,7 +253,7 @@ For portable use, disconnect the wall adapter, SMPS, external charger and other 
 | Source | Destination and return |
 |---|---|
 | Orange pack main leads and balance taps | Confirm chemistry, series count, connector and per-cell limits from the label. Follow the matching protection/BMS drawing, including any separate charge and load terminals. Conventional 3S and 4S LiPo reach 12.6 V and 16.8 V respectively. Provide verified cell-level low-voltage cutoff. |
-| Protected load positive and negative | Load + through a fuse/holder adjacent to the pack, then the DC-rated toggle to the positive distribution point. Protected load − to the return point. Size the leads, fuse, switch and connectors for simultaneous loads and start-up current. |
+| Protected load positive and negative | Load + through a fuse/holder adjacent to the pack, then the INA219 shunt if fitted, then the DC-rated toggle to the positive distribution point. Protected load − to the return point. Size the leads, fuse, switch and connectors for simultaneous loads and start-up current. |
 | Branch 1, Pi and XBee | Switched + and protected return to dedicated buck IN+ and IN−. Use a regulated 5.1 V / 5 A-class Pi-compatible USB-C source and a 5 A-rated cable for the full profile. Source electronics must support the Pi's 5 V / 5 A negotiation. A bare buck plus a passive USB-C socket does not provide this. Feed the Pi USB-C socket. The Pi USB host then powers the CP2102/XBee and carries its data. |
 | Branch 2, pump and valves | Same pack points to XL4015 IN+ and IN−. Set OUT+ / OUT− to 12.0 V for the three driver channels. A buck needs headroom above 12 V under load. At the lowest usable pack voltage, qualify regulation during pump start, or use a suitably rated buck-boost for the full range. |
 | Branch 3, tab dock | Same pack points to tab LM2596 IN+ and IN−. OUT+ through its own rated current limiter to case contact 1. OUT− to contact 2. Across the mating pair, 1 feeds both tab TP4056 IN+ and the dock diode anode. Contact 2 goes to TP4056 IN−. |
@@ -268,21 +269,35 @@ For the first battery demonstration, charge the pack externally with a matched b
 
 For lid charging, connect the panel to a compatible lithium solar controller's PV terminals and the controller's charge output to the pack's designated charge terminals. Check panel Voc/Vmp against the full pack charge voltage, and qualify boost or buck-boost operation if needed. Keep the panel, SMPS and raw buck/boost outputs off the pack charge leads. Record load and charge current separately before claiming runtime or solar autonomy.
 
-## Proposed battery monitor — only after the ECG change
+## Proposed main pack current monitor — INA219
+
+The single INA219 module belongs to the main pack. It reports pack voltage and current on the host I²C bus, so it does not need the ADS1115 or the isolated-ECG change. The sender software does not read 0x40 yet, so this is a wiring proposal, not a working telemetry channel.
+
+| From | To | What to verify |
+|---|---|---|
+| Protected pack positive, after the fuse and before the DC switch | INA219 VIN+ | The board's high-side shunt must carry the whole discharge current. Keep the existing fuse between the pack and this terminal. |
+| INA219 VIN− | DC switch input and the four converter branches | No parallel positive lead around the shunt, or the current reading is wrong. External balance charging is not measured. |
+| Pi pin 1 (3.3 V) / pin 6 (GND) | INA219 VCC / GND | Logic supply only. The shunt terminals carry pack current separately. |
+| Pi pin 3 (SDA) / pin 5 (SCL) | INA219 SDA / SCL | Shared bus 1. Address 0x40 with A0 and A1 strapped low. It does not clash with 0x48 or 0x57. |
+| INA219 bus-voltage measurement | Pack positive | Reads up to 26 V, which covers 4S at 16.8 V. Compare it with a meter before trusting the current value. |
+
+The board is marked R100 (0.1 Ω), 3.2 A maximum and 3–5 V logic. At 3.2 A that shunt drops about 0.32 V and dissipates about 1 W, and the four branches together may exceed 3.2 A: a 5 V / 5 A Pi branch, a 12 V pump and two 5 V / 2 A docks sum to roughly 4 A at 14.8 V before losses. Measure the real peak. If it approaches the limit, fit a lower-value shunt and recalculate, move the INA219 to one branch only, or use a higher-current INA226/INA228 module, and keep the divider below for pack voltage. Never measure charging current through the board's markings without checking it.
+
+## Alternative pack-voltage divider — only after the ECG change
 
 | From | To |
 |---|---|
 | Switched, fused pack positive | Through 68 kΩ to the sense junction. Connect 15 kΩ and 0.1 µF from the junction to host GND, referenced to protected pack return. |
 | Sense junction | ADS1115 A0 through the verified power-off protection/disconnect. Keep VDD, GND, ADDR, SDA and SCL on the host bus. A1, A2, A3 and ALERT stay open in this revision. |
 
-With all supplies off, remove the direct AD8232-to-host wiring and fit the isolated circuit. Keep the divider disconnected while proving the Nano reader with a simulator, including loss of UART or a lead clearing the ECG reading. Enable separate battery telemetry. The nominal junction is 3.04 V at 16.8 V. Check resistor tolerance and worst-case input against ADC supply limits, including pack on/ADC off, before connecting A0. Compare reported pack volts (junction volts × 83/15) with a meter. Never apply pack voltage directly to A0.
+The INA219 section above gives pack voltage without waiting for the ECG change. Keep this divider for the case where the INA219 is not fitted or is moved to a single branch. With all supplies off, remove the direct AD8232-to-host wiring and fit the isolated circuit. Keep the divider disconnected while proving the Nano reader with a simulator, including loss of UART or a lead clearing the ECG reading. Enable separate battery telemetry. The nominal junction is 3.04 V at 16.8 V. Check resistor tolerance and worst-case input against ADC supply limits, including pack on/ADC off, before connecting A0. Compare reported pack volts (junction volts × 83/15) with a meter. Never apply pack voltage directly to A0.
 
 ## Bench bring-up order
 
 | Step | Observation before advancing |
 |---|---|
 | 1. Power off | Identify each connector, polarity and board variant. Check rail-to-rail shorts and isolation. Leave pump, coils, battery and solar disconnected while setting and testing the converters. |
-| 2. Sender on USB-C | Verify host 5 V and 3.3 V. With the sensor bus idle, run `i2cdetect -y 1`. Expect 0x48 and 0x57, plus any fitted legacy sensors. Check the original ECG channels with a simulator, optical quality and USB radio acknowledgement. |
+| 2. Sender on USB-C | Verify host 5 V and 3.3 V. With the sensor bus idle, run `i2cdetect -y 1`. Expect 0x48 and 0x57, 0x40 when the INA219 is fitted, plus any fitted legacy sensors. Check the original ECG channels with a simulator, optical quality and USB radio acknowledgement. |
 | 3. Proposed UARTs | On the target Pi 5 image, verify `uart0-pi5` for GPS and `uart3-pi5` for ECG, pin mux and their distinct device nodes. Check GPS NMEA, ECG idle level and frame continuity. Run the battery-input change only after the ECG cutover checks above. |
 | 4. Loaded branches | Exercise driver default-off/reset and flyback on dummy loads first. Run the pressure circuit's normal and fault-state checks on the vessel. Load-test both docks, then the protected portable supply separately, including worst-case voltage, current and temperature. |
 | 5. Battery only, radio connected | Disconnect mains, charger, solar and external USB feeds. Cold-boot from the pack with the XBee plugged in. Confirm its CP2102 appears under `/dev/serial/by-id/`. Exercise processing, radio transmission and the pump on the vessel with both docks loaded. Record minimum rail voltages, currents and temperatures. Check `vcgencmd get_throttled` for current or past undervoltage (bits 0 and 16) and check for resets. |
