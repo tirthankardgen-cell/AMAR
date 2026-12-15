@@ -66,4 +66,14 @@ cd ~/Desktop/Immortals_Tab
 XDG_RUNTIME_DIR=/run/user/1000 WAYLAND_DISPLAY=wayland-0 GDK_BACKEND=wayland python3 -B tests/kiosk_flow.py --captures /tmp/immortals-tab-screens
 ```
 
+The peripherals are checked with the kiosk's own drivers, so the kiosk releases the GPIO pins first:
+
+```sh
+sudo systemctl stop lightdm
+python3 -B tests/bench_hardware.py
+sudo systemctl start lightdm
+```
+
+It prints PASS/FAIL for the aiming laser, the temperature taken with the beam on, the infrared sensor, the buzzer, both microphones and the ESP32 camera, and exits non-zero on a failure. The station side is checked by [`Module3_Scale/tests/check_station.py`](../Module3_Scale/tests/check_station.py).
+
 The [development log](../docs/development/development.md) records the physical panel, touch, Pi 5 link and camera checks. The bundled Manrope and Lucide licenses are included alongside their assets.
