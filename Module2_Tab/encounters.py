@@ -16,7 +16,7 @@ from widgets import (
     picture,
     diagram,
 )
-from instruments import TESTS, GATES, Guide, measurement_text
+from instruments import TESTS, GATES, STATION_STATES, Guide, display_unit, measurement_text, unrecorded_reading
 
 CATEGORIES = [
     "Prescription",
@@ -68,10 +68,22 @@ class EncounterScreens:
             elif key in GATES and (
                 key == "bp" or not self.config.get("approved", {}).get(key)
             ):
-                states[key] = dict(state="Unavailable", reason=GATES[key])
+                # Weight and height are also gated by the station's own state.
+                # Naming that state keeps an uncalibrated platform from looking
+                # like a broken link on the checklist.
+                reason = GATES[key]
+                if key in ("weight", "height"):
+                    station = self.worker.live.get("station") or {}
+                    if station.get("online"):
+                        measure = station.get(key) or {}
+                        status = measure.get("device_status") or measure.get("status")
+                        reason = STATION_STATES.get(status, reason)
+                    elif self.worker.connected:
+                        reason = "Weight and height station offline"
+                states[key] = dict(state="Unavailable", reason=reason)
             elif key == "temp" and not self.hw.ir:
                 states[key] = dict(
-                    state="Unavailable", reason="Surface sensor unavailable"
+                    state="Unavailable", reason="Body-temperature sensor unavailable"
                 )
             elif key != "temp" and (
                 not self.worker.connected
@@ -144,6 +156,7 @@ class EncounterScreens:
             def remove():
                 self.store.discard(sid)
                 self.worker.refresh()
+                self.tone("removed")
                 self.home()
 
             def finish():
@@ -185,7 +198,7 @@ class EncounterScreens:
         detail = box(True, 5)
         row.pack_start(detail, True, True, 0)
         detail.add(label(self.t(desc[3]), "subtitle"))
-        detail.add(label(desc[2] + "    ·    " + desc[1], "small"))
+        detail.add(label(desc[2] + "    ·    " + display_unit(key, desc[1]), "small"))
         state = label("", "muted")
         result = label("—", "value")
         detail.add(state)
@@ -233,17 +246,52 @@ class EncounterScreens:
                 detail.add(label(self.t("Aim light unavailable"), "small"))
 
         def save():
-            refresh()
-            if not guide.latest:
+            refresh(auto=False)
+            if not recorded["done"]:
+                if not guide.latest:
+                    raise ValueError("Wait for a fresh stable reading.")
+                record()
+            self.tone("saved")
+            self.show("encounter", sid)
+
+        recorded = {"at": None, "done": False, "text": ""}
+
+        def record():
+            latest = guide.latest
+            if not latest:
                 raise ValueError("Wait for a fresh stable reading.")
-            d = dict(guide.latest)
+            if recorded["done"] or not unrecorded_reading(latest, recorded["at"]):
+                raise ValueError("This reading is already recorded.")
+            d = dict(latest)
             d.update(text=desc[0], record_type="measurement")
             kind = "input"
             if key == "temp":
                 kind = "temperature"
                 d["object_c"] = d["value"]
             self.store.event(sid, kind, d, d["captured_at"])
-            self.show("encounter", sid)
+            recorded["at"] = latest["captured_at"]
+            recorded["done"] = True
+            recorded["text"] = measurement_text(key, latest["value"], desc[1])
+
+        def auto_record():
+            """Store the first stable reading once and keep the guide open.
+
+            `Guide.latest` changes on every refresh, so a latch records one
+            reading per page or retake instead of one per tick. The operator
+            can finish with Save Reading or arm another capture with Retake.
+            """
+            if recorded["done"]:
+                return False
+            if not unrecorded_reading(guide.latest, recorded["at"]):
+                return False
+            record()
+            self.tone("saved")
+            self.notice("Reading recorded automatically · Save Reading to finish")
+            return True
+
+        def retake():
+            guide.reset()
+            recorded["at"], recorded["done"], recorded["text"] = None, False, ""
 
         def skip():
             self.store.event(
@@ -260,10 +308,10 @@ class EncounterScreens:
             self.show("encounter", sid)
 
         save_button = self.action("Save Reading", save, True, False)
-        retake_button = self.action("Retake", guide.reset)
+        retake_button = self.action("Retake", retake)
         self.action("Skip measurement", skip)
 
-        def refresh():
+        def refresh(auto=True):
             status, data = guide.sample(
                 ctx,
                 self.worker.live,
@@ -274,12 +322,17 @@ class EncounterScreens:
             if aim is not None and not self.hw.ir:
                 aim.off()
             state.set_text(self.t(status))
-            result.set_text(measurement_text(key, data["value"], desc[1]) if data else "—")
-            save_button.set_sensitive(bool(guide.latest))
-            retake_button.set_sensitive(bool(data))
+            if data:
+                result.set_text(measurement_text(key, data["value"], desc[1]))
+            else:
+                result.set_text(recorded["text"] or "—")
+            save_button.set_sensitive(bool(guide.latest) or recorded["done"])
+            retake_button.set_sensitive(bool(data) or recorded["done"])
             graph[0] = (data or {}).get("waveform")
             wave.set_visible(bool(graph[0]))
             wave.queue_draw()
+            if auto:
+                auto_record()
 
         self.page_update = refresh
 
@@ -299,6 +352,7 @@ class EncounterScreens:
                 raise ValueError("Enter a note first.")
             self.store.event(sid, "note", dict(text=value, quality="Operator entered"))
             self.store.draft(sid, note="")
+            self.tone("saved")
             self.show("encounter", sid)
 
         self.action("Save note", save, True)
@@ -396,11 +450,13 @@ class EncounterScreens:
                             Path(result["path"]).unlink(missing_ok=True)
                     elif result:
                         self.photo = result
+                        self.tone("measure")
                         clear(image_box)
                         image_box.add(picture(result["path"], width=350, height=180))
                         image_box.show_all()
                     else:
                         self.camera.preview_error = "Camera unavailable. Check the connection and retry."
+                        self.tone("error")
                         self.notice(
                             "Camera unavailable. Check the connection and retry."
                         )
@@ -430,6 +486,7 @@ class EncounterScreens:
                 return False
 
             def failed():
+                self.tone("error")
                 self.notice("Flash unavailable. Check the connection and retry.")
                 flash.set_sensitive(True)
                 return False
@@ -456,6 +513,7 @@ class EncounterScreens:
                     owner, "image", data, photo["at"], photo["path"], photo["id"]
                 )
             self.photo = None
+            self.tone("saved")
             self.back()
 
         self.action("Skip Photo" if owner == "portrait" else "Cancel", self.back)
@@ -561,14 +619,30 @@ class EncounterScreens:
             lambda v: self.store.draft(sid, language=v),
         )
 
+        starting = [False]
+
         def record():
+            if starting[0]:
+                return
             current = self.session(sid)
             draft = json.loads(current["draft"])
-            self.audio.start(
-                current,
-                draft.get("language", self.pref.get("audio_language", "en")),
-                draft.get("consent"),
-            )
+            starting[0] = True
+            self.tone("record_start")
+
+            def begin():
+                starting[0] = False
+                self.act(
+                    lambda: self.audio.start(
+                        current,
+                        draft.get(
+                            "language", self.pref.get("audio_language", "en")
+                        ),
+                        draft.get("consent"),
+                    )
+                )
+                return False
+
+            GLib.timeout_add(250, begin)
 
         start = self.action("Start Recording", record, True, False)
         status = self.text("", "muted")
@@ -590,6 +664,7 @@ class EncounterScreens:
                 and consent.get_active()
                 and not self.audio.flushing
                 and self.audio.state == "off"
+                and not starting[0]
             )
             events = [e for e in self.store.events(sid) if e["kind"] == "audio"]
             status.set_text(
@@ -656,6 +731,7 @@ class EncounterScreens:
                 revises_event_id=e.get("id") or e.get("submission_id"),
             )
             self.store.event(sid, "transcript", data)
+            self.tone("saved")
             self.show("audio", sid)
 
         self.action("Save note", save, True)
@@ -712,6 +788,7 @@ class EncounterScreens:
                         ),
                     )
                     self.notice("Review saved on this device.")
+                    self.tone("saved")
 
                 self.content.add(self.button("Mark Reviewed", reviewed))
         self.action("Review Sources", lambda: self.go("history", sid))
@@ -764,14 +841,16 @@ class EncounterScreens:
             elif kind == "care":
                 self.text(stamp + "   " + d.get("text", ""))
             elif historical and d.get("test"):
+                if d.get("value") is None:
+                    shown = self.t("Skipped")
+                else:
+                    shown = measurement_text(d["test"], d.get("value"), d.get("unit"))
                 self.text(
                     stamp
                     + "    "
                     + self.t(TESTS[d["test"]][0])
                     + "    "
-                    + str(d.get("value", self.t("Skipped")))
-                    + " "
-                    + d.get("unit", ""),
+                    + shown,
                     "small",
                 )
         draft = json.loads(ctx["draft"])
@@ -786,6 +865,7 @@ class EncounterScreens:
         def save():
             self.audio.stop()
             if self.audio.flushing:
+                self.tone("warning")
                 self.notice(
                     "Finishing the audio file. Save again when recording stops."
                 )
@@ -799,6 +879,7 @@ class EncounterScreens:
                 )
                 self.store.draft(sid, note="")
             self.store.finalize(sid, self.measure_states(sid))
+            self.tone("complete")
             self.stack.clear()
             self.show("saved", sid)
 
@@ -823,6 +904,7 @@ class EncounterScreens:
         def release():
             self.store.release(sid)
             self.worker.refresh()
+            self.tone("sent")
 
         send = self.action("Send to Gateway", release, True)
         self.action("Done", lambda: self.finish(sid))
@@ -905,6 +987,7 @@ class EncounterScreens:
         def release_all():
             self.store.release()
             self.worker.refresh()
+            self.tone("sent")
             self.notice("Saved records released. Original captures stay on the tab.")
 
         self.action("Sync All Saved Data", release_all, True, bool(rows))

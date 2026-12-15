@@ -37,10 +37,10 @@ TESTS = {
         2,
     ),
     "temp": (
-        "Infrared surface temperature",
+        "Body temperature",
         "°C",
-        "MLX90614",
-        "Aim at the skin from the calibrated working distance. Keep the sensor steady.",
+        "MLX90614 thermometer",
+        "Hold the thermometer at the calibrated distance and keep the sensor steady.",
         0.5,
     ),
     "ecg": (
@@ -117,10 +117,38 @@ def finite(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
+def celsius_to_fahrenheit(value):
+    """Convert a stored Celsius reading for display only.
+
+    The wire protocol, the device database, the gateway and Firestore keep
+    ``object_c`` in Celsius; only the operator-facing text uses Fahrenheit.
+    """
+    return None if value is None else value * 9 / 5 + 32
+
+
+def display_unit(key, unit):
+    """Unit shown next to a reading; body temperature is shown in Fahrenheit."""
+    if key == "temp" and unit in ("°C", "degC", "C"):
+        return "°F"
+    return unit
+
+
+def unrecorded_reading(latest, recorded_at):
+    """Return the stable reading that has not been stored yet, if any.
+
+    Acquisition pages call this on every refresh so a reading is recorded once
+    as soon as it stabilises. The Save Reading button shares the same guard, so
+    a reading cannot be stored twice.
+    """
+    return latest if latest and latest.get("captured_at") != recorded_at else None
+
+
 def measurement_text(key, value, unit):
     """Format a reading for the operator. Heights also carry imperial units."""
     if not isinstance(value, (int, float)):
         return "—"
+    if key == "temp" and unit in ("°C", "degC", "C"):
+        return f"{celsius_to_fahrenheit(value):.1f} °F"
     if key == "height":
         if unit not in ("cm", "mm"):
             return f"{value:g} {unit}"
@@ -165,6 +193,8 @@ class Aim:
         self._closed = False
         self._lock = threading.Lock()
         self._stop = threading.Event()
+        self.pwm_active = False
+        self.pwm_ok = True
         self._openers = tuple(
             openers
             if openers is not None
@@ -266,6 +296,7 @@ class Aim:
     def off(self):
         with self._lock:
             was_on, self.since = self.since, None
+            self._pwm_off_locked()
             if not self.ready:
                 return False
             try:
@@ -274,6 +305,61 @@ class Aim:
                 self.ready = False
                 return False
             return was_on is not None
+
+    @property
+    def supports_pwm(self):
+        """PWM needs lgpio with a working tx_pwm on the claimed pin."""
+        return (
+            self.backend == "lgpio"
+            and self._handle is not None
+            and self.pwm_ok
+            and hasattr(self._mod, "tx_pwm")
+        )
+
+    def pwm(self, frequency, duty):
+        """Drive a duty cycle. Returns False when PWM is unavailable.
+
+        The same pin is used by the buzzer, so a tone sets the switch's
+        watchdog timestamp exactly as `on()` does. A backend that cannot run
+        PWM is remembered so later cues fall back to a steady tone instead of
+        retrying a failing call on every pulse.
+        """
+        with self._lock:
+            if not self.ready and not self._connect():
+                return False
+            if not self.supports_pwm:
+                return False
+            try:
+                self._mod.tx_pwm(
+                    self._handle,
+                    self.gpio,
+                    max(200, int(frequency)),
+                    max(0.0, min(100.0, float(duty))),
+                )
+            except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
+                self.pwm_ok, self.pwm_active = False, False
+                return False
+            self.pwm_active = True
+            self.since = time.monotonic()
+            return True
+
+    def pwm_off(self):
+        with self._lock:
+            return self._pwm_off_locked()
+
+    def _pwm_off_locked(self):
+        """Stop a running PWM without taking the lock again."""
+        if not self.pwm_active:
+            return True
+        self.pwm_active = False
+        if self.backend != "lgpio" or self._handle is None:
+            return True
+        try:
+            self._mod.tx_pwm(self._handle, self.gpio, 0, 0)
+        except (AttributeError, OSError, RuntimeError, TypeError, ValueError):
+            self.pwm_ok = False
+            return False
+        return True
 
     def close(self):
         self.off()
@@ -312,9 +398,11 @@ class Buzzer:
     """
 
     MAX_ON = 5.0
+    PWM_HZ = 3000
 
-    def __init__(self, gpio=BUZZER_GPIO, switch=None):
+    def __init__(self, gpio=BUZZER_GPIO, switch=None, passive=False):
         self.switch = switch or Aim(gpio=gpio, max_on=self.MAX_ON)
+        self.passive = bool(passive)
         self._stop = threading.Event()
         self._thread = None
         self._lock = threading.Lock()
@@ -322,6 +410,29 @@ class Buzzer:
     @property
     def ready(self):
         return bool(self.switch.ready)
+
+    @property
+    def volume_supported(self):
+        """True when the pin can be duty-driven instead of only on/off."""
+        return bool(getattr(self.switch, "supports_pwm", False))
+
+    def duty(self, essential, volume):
+        """Duty cycle for a cue.
+
+        Passive buzzers are loudest near a 50 percent square wave, so their
+        ceiling is 50. An active buzzer is loudest when held on, so essential
+        cues use a steady high and quieter cues are chopped above hearing.
+        """
+        volume = volume if volume in ("Low", "Normal", "High") else "Normal"
+        if self.passive:
+            quiet = {"Low": 20.0, "Normal": 30.0, "High": 40.0}[volume]
+            return 50.0 if essential else quiet
+        quiet = {"Low": 30.0, "Normal": 50.0, "High": 70.0}[volume]
+        return 100.0 if essential else quiet
+
+    def _pwm_off(self):
+        stop = getattr(self.switch, "pwm_off", None)
+        return stop() if stop else True
 
     def beep(self, times=1, on=0.12, gap=0.09):
         """Sound `times` short tones. Returns False when the pin is unavailable."""
@@ -334,42 +445,110 @@ class Buzzer:
         with self._lock:
             if self._thread and self._thread.is_alive():
                 return False
-            self._stop.clear()
+            stop = threading.Event()
+            self._stop = stop
             self._thread = threading.Thread(
-                target=self._pattern, args=(times, on, gap), daemon=True
+                target=self._pattern, args=(times, on, gap, stop), daemon=True
             )
             self._thread.start()
         return True
 
-    def _pattern(self, times, on, gap):
+    def _pattern(self, times, on, gap, stop):
         try:
             for index in range(times):
-                if self._stop.is_set() or not self.switch.on():
+                if stop.is_set() or not self.switch.on():
                     break
-                if self._stop.wait(on):
+                if stop.wait(on):
                     break
                 self.switch.off()
                 if index + 1 < times:
-                    self._stop.wait(gap)
+                    stop.wait(gap)
         finally:
+            self._pwm_off()
+            self.switch.off()
+
+    def play(self, segments, gap=0.09, duty=100.0):
+        """Play a named cue's pulses, interrupting a lower-priority tone.
+
+        `segments` is a sequence of `(on_ms, frequency_hz)`. The frequency is
+        used only by a passive buzzer with PWM; an active buzzer is chopped at
+        `PWM_HZ` when the requested duty is below full.
+        """
+        if not self.ready:
+            return False
+        try:
+            pulses = tuple(
+                (max(0.02, float(on) / 1000.0),
+                 None if frequency is None else max(200, int(frequency)))
+                for on, frequency in segments
+            )
+            gap = max(0.02, float(gap))
+            duty = max(1.0, min(100.0, float(duty)))
+        except (TypeError, ValueError):
+            return False
+        if not pulses:
+            return False
+        with self._lock:
+            previous, previous_stop = self._thread, self._stop
+            previous_stop.set()
+            stop = threading.Event()
+            self._stop = stop
+
+            def run():
+                if previous and previous.is_alive():
+                    previous.join(0.60)
+                if stop.is_set():
+                    return
+                self._play(pulses, gap, duty, stop)
+
+            self._thread = threading.Thread(target=run, daemon=True)
+            self._thread.start()
+        return True
+
+    def _play(self, pulses, gap, duty, stop):
+        pwm_supported = self.volume_supported
+        try:
+            for index, (on, frequency) in enumerate(pulses):
+                if stop.is_set():
+                    break
+                pwm = False
+                if pwm_supported and (self.passive or duty < 99.5):
+                    pwm = bool(self.switch.pwm(frequency or self.PWM_HZ, duty))
+                if not pwm and not self.switch.on():
+                    break
+                if stop.wait(on):
+                    break
+                if pwm:
+                    self._pwm_off()
+                else:
+                    self.switch.off()
+                if index + 1 < len(pulses):
+                    stop.wait(gap)
+        finally:
+            self._pwm_off()
             self.switch.off()
 
     def off(self):
         self._stop.set()
+        self._pwm_off()
         return self.switch.off()
 
     def close(self):
         self._stop.set()
+        self._pwm_off()
         self.switch.off()
+        thread = self._thread
+        if thread and thread.is_alive():
+            thread.join(1.0)
         self.switch.close()
 
 
 class Hardware:
-    def __init__(self, camera_source="csi", camera_device="/dev/serial0"):
+    def __init__(self, camera_source="csi", camera_device="/dev/serial0", buzzer_passive=False):
         self.camera_source = str(camera_source or "csi").strip().lower()
         self.camera_device = camera_device
         self.aim = Aim()
-        self.buzzer = Buzzer()
+        self.buzzer = Buzzer(passive=buzzer_passive)
         self.local, self.ir = {}, {}
         self.stop = threading.Event()
 
@@ -477,7 +656,7 @@ class Guide:
             )
             if val is None:
                 self.reset()
-                return "Surface sensor unavailable", None
+                return "Body-temperature sensor unavailable", None
         else:
             if (
                 not connected

@@ -53,19 +53,25 @@ def main():
         command('iw','dev','wlan0','interface','add',AP,'type','__ap')
     command('ip','address','replace','10.73.1.1/24','dev',AP)
     command('ip','link','set',AP,'up')
+    # The AP shares one radio with the development station. With interface
+    # power save left on, the radio sleeps between beacons and associated
+    # tabs/scale stations drop off at random after a few minutes.
+    command('iw','dev',AP,'set','power_save','off')
     Path('/proc/sys/net/ipv4/conf/'+AP+'/forwarding').write_text('0\n')
     freq = frequency(2412)
     while True:
         config = STATE/'wpa.conf'
         config.write_text('country=IN\np2p_disabled=1\nnetwork={\n  mode=2\n  ssid="Immortals-Module1"\n'
                           f'  frequency={freq}\n  proto=RSN\n  key_mgmt=WPA-PSK\n  pairwise=CCMP\n'
-                          f'  group=CCMP\n  psk="{psk}"\n}}\n')
+                          f'  group=CCMP\n  psk="{psk}"\n  ap_max_inactivity=3600\n}}\n')
         ap = subprocess.Popen(['wpa_supplicant','-D','nl80211','-i',AP,'-c',str(config)])
         dhcp = None
         try:
             dhcp = subprocess.Popen(['dnsmasq','--keep-in-foreground','--conf-file=','--port=0','--bind-interfaces',
                        '--interface='+AP,'--except-interface=lo','--dhcp-range=10.73.1.10,10.73.1.30,255.255.255.0,12h',
                        '--dhcp-option=3','--dhcp-option=6','--dhcp-lease-max=21',
+                       # Keep the tab's documented address stable across restarts.
+                       '--dhcp-host=88:a2:9e:d1:47:f8,10.73.1.25,module2',
                        '--dhcp-leasefile='+str(STATE/'leases'),'--pid-file='])
             while ap.poll() is None and dhcp.poll() is None:
                 time.sleep(6)

@@ -52,6 +52,43 @@ class AimControl(unittest.TestCase):
         self.assertFalse(device.ready)
         self.assertFalse(device.is_on)
 
+    def lgpio(self):
+        device, writes = self.aim()
+        calls = []
+
+        class Mod:
+            @staticmethod
+            def tx_pwm(handle, gpio, frequency, duty):
+                calls.append((handle, gpio, frequency, duty))
+
+        device.backend = "lgpio"
+        device._handle = 7
+        device._mod = Mod
+        return device, writes, calls
+
+    def test_pwm_drives_a_duty_and_stops_on_off(self):
+        device, writes, calls = self.lgpio()
+        self.assertTrue(device.supports_pwm)
+        self.assertTrue(device.pwm(1000, 30))
+        self.assertEqual(calls, [(7, AIM_GPIO, 1000, 30.0)])
+        self.assertTrue(device.is_on)
+        device.off()
+        self.assertEqual(calls[-1], (7, AIM_GPIO, 0, 0))
+        self.assertEqual(writes, [False])
+
+    def test_a_failed_pwm_keeps_the_pin_usable_for_steady_tones(self):
+        device, _, _ = self.lgpio()
+
+        def broken(*_args):
+            raise AttributeError("tx_pwm")
+
+        device._mod = type("Mod", (), {"tx_pwm": staticmethod(broken)})
+        self.assertFalse(device.pwm(1000, 30))
+        self.assertFalse(device.supports_pwm)
+        self.assertTrue(device.ready)
+        self.assertTrue(device.on())
+        self.assertTrue(device.is_on)
+
     def test_the_watchdog_releases_the_beam(self):
         device, writes = self.aim(max_on=0.01)
         self.assertTrue(device.on())

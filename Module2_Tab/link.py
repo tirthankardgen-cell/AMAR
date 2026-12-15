@@ -104,6 +104,7 @@ class Workers:
         self.history_session, self.history_offset = None, 0
         self.profile_patient, self.remote_at = None, 0
         self.seen = None
+        self.sweep = set()
         self.threads = []
 
     @property
@@ -170,7 +171,14 @@ class Workers:
             try:
                 patients = self.client.call({"op": "patients", "offset": self.page})
                 self.store.cache(patients)
-                self.page = self.page + len(patients) if len(patients) == 10 else 0
+                self.sweep.update(p["patient_id"] for p in patients)
+                if len(patients) == 10:
+                    self.page = self.page + len(patients)
+                else:
+                    # A short page ends a full pass over the main unit directory,
+                    # so cached patients absent from it were removed there.
+                    self.store.prune(self.sweep)
+                    self.page, self.sweep = 0, set()
                 if self.profile_patient and time.monotonic() >= self.remote_at:
                     self.remote_at = time.monotonic() + 5
                     items = self.client.call(

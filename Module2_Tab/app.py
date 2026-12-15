@@ -7,6 +7,7 @@ import json
 import logging
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import threading
 import time
@@ -29,12 +30,13 @@ from widgets import (
     register_font,
 )
 from encounters import EncounterScreens
-from instruments import Hardware, measurement_text
+from instruments import Hardware, celsius_to_fahrenheit, measurement_text
 from link import MainUnit, Workers
 from locale_ui import translate
 from languages import LANGUAGES
 from media import Audio, make_camera
 from store import Store, SEXES, validate_profile
+import tones
 
 VERSION = "1.0"
 LANGS = {"en": "English", "bn": "বাংলা", "hi": "हिन्दी"}
@@ -71,11 +73,28 @@ class App(EncounterScreens):
         self.scale_info_error = False
         self.scale_busy = False
         self.pref = store.get("preferences", {})
+        for key, value in tones.defaults().items():
+            self.pref.setdefault(key, value)
+        if not isinstance(self.pref.get("sound_functions"), dict):
+            self.pref["sound_functions"] = dict(tones.FUNCTION_DEFAULTS)
+        else:
+            for key, value in tones.FUNCTION_DEFAULTS.items():
+                self.pref["sound_functions"].setdefault(key, value)
         self.audio = Audio(store, self.config.get("alsa_device", "default"))
         self.camera = make_camera(store, self.config)
         self.audio.recover()
+        self.tones = tones.Player(
+            hw.buzzer,
+            self.pref,
+            audio_state=lambda: (self.audio.state, self.audio.flushing),
+        )
         self.screen, self.arg, self.stack, self.page_update = "", None, [], None
         self.photo, self.camera_owner = None, None
+        self._link_ready, self._link_state = False, None
+        self._link_candidate, self._link_sticks = None, 0
+        self._station_state, self._station_candidate, self._station_sticks = None, None, 0
+        self._audio_was, self._audio_stop_pending = "off", False
+        self._storage_checked, self._storage_warned = 0.0, False
         register_font()
         self.set_direction()
         self.window = Gtk.Window(title="AMAR — Automated Medical Assessment & Recording")
@@ -172,15 +191,26 @@ class App(EncounterScreens):
         )
         self.style.load_from_data(palette(dark, self.pref.get("size") == "Larger"))
 
+    def tone(self, name, preview=False):
+        """Play one named cue. Sound failures never reach the operator."""
+        try:
+            return self.tones.play(name, preview=preview)
+        except Exception:
+            logging.exception("Sound feedback failed")
+            return False
+
     def act(self, fn):
         try:
             fn()
         except (ValueError, KeyError) as exc:
+            self.tone("error")
             self.notice(str(exc))
         except OSError:
+            self.tone("error")
             logging.exception("Local input or storage unavailable")
             self.notice("Device unavailable. Check the connection and try again.")
         except Exception:
+            self.tone("error")
             logging.exception("Operator action failed")
             self.notice(
                 "Action could not finish. Your saved data is retained. Retry or open Device Status."
@@ -223,7 +253,7 @@ class App(EncounterScreens):
         w.get_accessible().set_name(caption)
         if primary:
             css_class(w, "primary")
-        w.connect("clicked", lambda *_: self.act(fn))
+        w.connect("clicked", lambda *_: (self.tone("tap"), self.act(fn))[1])
         return w
 
     def action(self, text, fn, primary=False, enabled=True):
@@ -303,6 +333,7 @@ class App(EncounterScreens):
         response = dlg.run()
         dlg.destroy()
         if 0 < response <= len(choices):
+            self.tone("tap")
             self.act(choices[response - 1][1])
 
     def go(self, screen, arg=None):
@@ -421,6 +452,8 @@ class App(EncounterScreens):
                 self.t("Pause" if self.audio.state == "recording" else "Resume")
             )
         if self.audio.error:
+            if self._link_ready:
+                self.tone("error")
             self.notice(self.audio.error)
             self.audio.error = ""
         if time.monotonic() > self.message_until:
@@ -432,7 +465,66 @@ class App(EncounterScreens):
                 logging.exception("Screen update failed")
                 self.page_update = None
                 self.notice("Display update unavailable. Reopen this screen to retry.")
+        self.feedback_tick()
         return True
+
+    def feedback_tick(self):
+        """Edge-triggered cues: recording stop, links and storage."""
+        state = self.audio.state
+        if self._audio_was in ("recording", "paused") and state == "off":
+            self._audio_stop_pending = True
+        if self._audio_stop_pending and not self.audio.flushing:
+            self._audio_stop_pending = False
+            self.tone("record_stop")
+        self._audio_was = state
+
+        if self._link_ready:
+            link = bool(self.worker.connected)
+            if self._link_state is None:
+                self._link_state = link
+            elif link == self._link_state:
+                self._link_candidate, self._link_sticks = None, 0
+            else:
+                if self._link_candidate == link:
+                    self._link_sticks += 1
+                else:
+                    self._link_candidate, self._link_sticks = link, 1
+                if self._link_sticks >= 2:
+                    self._link_state = link
+                    self._link_candidate, self._link_sticks = None, 0
+                    self.tone("link_up" if link else "link_lost")
+
+        if self.screen != "scale" or not self.worker.connected:
+            self._station_state, self._station_candidate, self._station_sticks = None, None, 0
+        else:
+            station = bool((self.worker.live.get("station") or {}).get("online"))
+            if self._station_state is None:
+                self._station_state = station
+            elif station == self._station_state:
+                self._station_candidate, self._station_sticks = None, 0
+            else:
+                if self._station_candidate == station:
+                    self._station_sticks += 1
+                else:
+                    self._station_candidate, self._station_sticks = station, 1
+                if self._station_sticks >= 2:
+                    self._station_state = station
+                    self._station_candidate, self._station_sticks = None, 0
+                    self.tone("link_up" if station else "link_lost")
+
+        now = time.monotonic()
+        if not self._link_ready or now - self._storage_checked < 30:
+            return
+        self._storage_checked = now
+        try:
+            free = shutil.disk_usage(self.store.root).free
+        except OSError:
+            return
+        if free < 128 * 1024 * 1024 and not self._storage_warned:
+            self._storage_warned = True
+            self.tone("warning")
+        elif free >= 160 * 1024 * 1024:
+            self._storage_warned = False
 
     def identity(self, p):
         return (
@@ -490,6 +582,10 @@ class App(EncounterScreens):
     def after_start(self):
         if self.screen == "startup":
             self.show("recover" if self.store.current() else "home")
+        self._link_ready = True
+        self._link_state = bool(self.worker.connected)
+        if self._link_state:
+            self.tone("link_up")
         return False
 
     def page_recover(self, _):
@@ -545,7 +641,7 @@ class App(EncounterScreens):
             inner.add(label(self.t(caption)))
             tile.add(inner)
             tile.set_size_request(-1, 150)
-            tile.connect("clicked", lambda _, call=fn: self.act(call))
+            tile.connect("clicked", lambda _, call=fn: (self.tone("tap"), self.act(call))[1])
             row.pack_start(tile, True, True, 0)
         bottom = box()
         self.content.add(bottom)
@@ -680,6 +776,7 @@ class App(EncounterScreens):
             if patient:
                 self.store.edit_patient(patient["patient_id"], form["name"], form["age"], form["sex"], form["mobile"])
                 self.worker.refresh()
+                self.tone("saved")
                 self.back()
                 return
             profile = validate_profile(
@@ -690,6 +787,7 @@ class App(EncounterScreens):
             )
             key = self.store.register(profile, form.get("portrait"))
             self.worker.refresh()
+            self.tone("saved")
             self.show("confirm", key)
 
         self.action("Save changes" if patient else "Save patient", save, True)
@@ -776,13 +874,18 @@ class App(EncounterScreens):
         """One line for the newest cloud entry; the device never lists a whole history."""
         data = item.get("data") or {}
         detail = str(data.get("text") or data.get("caption") or "").strip()
+        if not detail and data.get("object_c") is not None:
+            detail = f"{celsius_to_fahrenheit(data['object_c']):.1f} °F"
         if not detail and data.get("test"):
             detail = (
                 f"{data['test']}: {data.get('value', '')} {data.get('unit', '')}".strip()
             )
-        if not detail and data.get("object_c") is not None:
-            detail = f"{data['object_c']} °C"
-        line = item["kind"].capitalize() + "   ·   " + date_text(item["captured_at"])
+        label = (
+            self.t("Body temperature")
+            if item["kind"] == "temperature"
+            else item["kind"].capitalize()
+        )
+        line = label + "   ·   " + date_text(item["captured_at"])
         if detail:
             line += "   ·   " + (detail[:110] + "…" if len(detail) > 110 else detail)
         return line
@@ -966,8 +1069,10 @@ class App(EncounterScreens):
                 changed = True
             if changed:
                 self.save_config()
+                self.tone("saved")
                 self.notice("Existing station calibration approved.")
             else:
+                self.tone("warning")
                 self.notice("The station has no saved calibration to approve.")
             refresh()
 
@@ -980,10 +1085,17 @@ class App(EncounterScreens):
         extra.add(approve_button)
         extra.add(self.button("Reset Calibration", reset))
 
+        warned = [False]
+
         def refresh():
             live = self.worker.live if self.worker.connected else {}
             station = live.get("station") or {}
             online = bool(station.get("online"))
+            if online:
+                warned[0] = False
+            elif self.worker.connected and not warned[0]:
+                warned[0] = True
+                self.tone("warning")
             w = station.get("weight") or {}
             h = station.get("height") or {}
             reading.set_text(
@@ -1076,6 +1188,7 @@ class App(EncounterScreens):
     def scale_command(self, command, success, approve=None):
         def done(result, error):
             if error:
+                self.tone("error")
                 self.notice(str(error))
                 return
             reply = (result or {}).get("scale") or {}
@@ -1083,9 +1196,11 @@ class App(EncounterScreens):
                 self.scale_info = reply["info"]
             if reply.get("ok"):
                 self.notice(success)
+                self.tone("saved")
                 if approve:
                     approve()
             else:
+                self.tone("error")
                 self.notice(reply.get("detail") or "The station declined the command.")
             if self.page_update:
                 self.page_update()
@@ -1112,6 +1227,7 @@ class App(EncounterScreens):
             os.replace(staging, path)
         except OSError:
             logging.exception("Could not save the device configuration")
+            self.tone("error")
             self.notice("Could not save the station approval.")
 
     def page_hardware(self, _):
@@ -1130,14 +1246,40 @@ class App(EncounterScreens):
         mic_result = label("Speak near the tab, then run the test.", "muted")
         mic_panel.add(mic_result)
         temp_panel = self.panel()
-        self.text("Surface temperature test", "subtitle", temp_panel)
+        self.text("Body temperature test", "subtitle", temp_panel)
         temp_result = label(
             "The aim light stays on while a temperature is taken.", "muted"
         )
         temp_panel.add(temp_result)
+        tone_panel = self.panel()
+        self.text("Feedback tones", "subtitle", tone_panel)
+        self.text(
+            "Each cue has a different rhythm. Saves, completed encounters, "
+            "sync actions and errors play at full output; the rest stay minimal. "
+            "Volume: " + self.t(self.pref.get("sound_volume", "Normal")) + ".",
+            "small",
+            tone_panel,
+        )
+        tone_grid = Gtk.Grid(column_spacing=8, row_spacing=5, column_homogeneous=True)
+        tone_panel.add(tone_grid)
+        for index, (name, spec) in enumerate(tones.TONES.items()):
+            tone_grid.attach(
+                self.button(
+                    spec.mnemonic,
+                    lambda n=name: self.tone(n, preview=True),
+                    literal=True,
+                ),
+                index % 3,
+                index // 3,
+                1,
+                1,
+            )
+        if not self.hw.buzzer.volume_supported:
+            self.text("Volume is fixed on this buzzer output.", "small", tone_panel)
 
         def beep(times):
             if not self.hw.buzzer.ready:
+                self.tone("warning")
                 self.notice("Buzzer unavailable. Check GPIO17 and the lgpio package.")
                 return
             self.hw.buzzer.beep(times)
@@ -1149,6 +1291,7 @@ class App(EncounterScreens):
 
         def aim():
             if not self.hw.aim.on():
+                self.tone("warning")
                 self.notice("Aim light unavailable. Check GPIO23 and the lgpio package.")
                 return
             self.notice("Aim light on for 3 seconds.")
@@ -1171,9 +1314,10 @@ class App(EncounterScreens):
             )
 
         def measure_temp():
-            """Take a surface temperature with the aim light marking the spot."""
+            """Take a body temperature with the aim light marking the spot."""
             if not self.hw.ir:
-                self.notice("Surface sensor unavailable. Check the MLX90614 on I2C.")
+                self.tone("warning")
+                self.notice("Body-temperature sensor unavailable. Check the MLX90614 on I2C.")
                 return
             lit = self.hw.aim.on()
             self.notice(
@@ -1187,11 +1331,14 @@ class App(EncounterScreens):
                 ir = self.hw.ir
                 self.hw.aim.off()
                 if ir:
+                    self.tone("measure")
                     temp_result.set_text(
-                        f"{ir['value']:.2f} °C    ·    "
+                        measurement_text("temp", ir["value"], "°C")
+                        + "    ·    "
                         + self.t("Aim light switched off after the reading.")
                     )
                 else:
+                    self.tone("warning")
                     temp_result.set_text(self.t("The sensor returned no reading."))
                 return False
 
@@ -1202,8 +1349,10 @@ class App(EncounterScreens):
 
             def done(result, error):
                 if error:
+                    self.tone("error")
                     mic_result.set_text(str(error))
                     return
+                self.tone("saved")
                 left, right = result["levels"][:2]
                 mic_result.set_text(
                     self.t("Left")
@@ -1229,6 +1378,12 @@ class App(EncounterScreens):
 
         def test_camera():
             def done(text, error):
+                if error:
+                    self.tone("error")
+                elif "No camera detected" in str(text):
+                    self.tone("warning")
+                else:
+                    self.tone("saved")
                 self.notice(str(error) if error else text)
 
             def work():
@@ -1275,7 +1430,11 @@ class App(EncounterScreens):
             )
             source = self.hw.camera_source
             ir = (self.hw.ir or {}).get("value")
-            surface = f"{ir:.2f} °C" if ir is not None else self.t("Unavailable")
+            body = (
+                measurement_text("temp", ir, "°C")
+                if ir is not None
+                else self.t("Unavailable")
+            )
             status.set_text(
                 self.t("Camera")
                 + f":  {camera}  ({source})\n"
@@ -1285,8 +1444,8 @@ class App(EncounterScreens):
                 + f":  {self.t('Ready' if self.hw.buzzer.ready else 'Unavailable')}\n"
                 + self.t("Aim light")
                 + f":  {self.t('On' if self.hw.aim.is_on else ('Ready' if self.hw.aim.ready else 'Unavailable'))}\n"
-                + self.t("Surface temperature")
-                + f":  {surface}"
+                + self.t("Body temperature")
+                + f":  {body}"
             )
 
         self.page_update = refresh
@@ -1299,6 +1458,8 @@ class App(EncounterScreens):
             self.pref[k] = v
             self.store.put("preferences", self.pref)
             self.apply_theme()
+            if k == "sound_volume":
+                self.tone("saved")
             if k == "language":
                 self.set_direction()
                 self.resume_button.set_label(self.t("Return to Encounter"))
@@ -1325,6 +1486,56 @@ class App(EncounterScreens):
             self.pref.get("size", "Standard"),
             lambda v: change("size", v),
         )
+        sound = Gtk.CheckButton(label=self.t("Sound feedback"))
+        sound.set_active(bool(self.pref.get("sound", True)))
+        self.content.add(sound)
+        volume = self.select(
+            "Volume",
+            list(tones.VOLUMES),
+            self.pref.get("sound_volume", "Normal"),
+            lambda v: change("sound_volume", v),
+        )
+        self.text("Saves and errors always use full output.", "small")
+        groups = Gtk.Grid(column_spacing=9, row_spacing=4, column_homogeneous=True)
+        self.content.add(groups)
+        toggles = {}
+
+        def set_function(key, active):
+            selected = dict(self.pref.get("sound_functions") or {})
+            selected[key] = active
+            change("sound_functions", selected)
+
+        for index, (key, text) in enumerate(tones.FUNCTIONS):
+            w = Gtk.CheckButton(label=self.t(text))
+            w.set_active(
+                bool((self.pref.get("sound_functions") or {}).get(key, True))
+            )
+            w.connect(
+                "toggled",
+                lambda widget, k=key: self.act(
+                    lambda: set_function(k, widget.get_active())
+                ),
+            )
+            groups.attach(w, index % 2, index // 2, 1, 1)
+            toggles[key] = w
+
+        def sound_sensitive(*_):
+            on = sound.get_active()
+            works = bool(self.hw.buzzer.volume_supported)
+            volume.set_sensitive(on and works)
+            for widget in toggles.values():
+                widget.set_sensitive(on)
+
+        def sound_changed(widget):
+            change("sound", widget.get_active())
+            sound_sensitive()
+            if widget.get_active():
+                self.tone("saved")
+
+        sound.connect("toggled", sound_changed)
+        sound_sensitive()
+        if not self.hw.buzzer.volume_supported:
+            self.text("This buzzer output has no volume control.", "small")
         self.select(
             "Camera quality",
             ["Standard", "High"],
@@ -1372,10 +1583,10 @@ class App(EncounterScreens):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--data", type=Path, default=Path.home() / ".local/share/immortals-tab"
+        "--data", type=Path, default=Path.home() / ".local/share/amar-tab"
     )
     parser.add_argument(
-        "--config", type=Path, default=Path.home() / ".config/immortals-tab"
+        "--config", type=Path, default=Path.home() / ".config/amar-tab"
     )
     args = parser.parse_args()
     os.umask(0o077)
@@ -1385,6 +1596,7 @@ def main():
     hw = Hardware(
         config.get("camera_source", "csi"),
         config.get("camera_device", "/dev/serial0"),
+        str(config.get("buzzer_type", "active")).strip().lower() == "passive",
     )
     workers = Workers(store, MainUnit(args.config))
     app = App(store, workers, hw, config, args.config)

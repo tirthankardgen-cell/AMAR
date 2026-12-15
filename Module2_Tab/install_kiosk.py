@@ -11,10 +11,10 @@ import tempfile
 
 BOOT = Path("/boot/firmware")
 LIGHTDM = Path("/etc/lightdm/lightdm.conf")
-SESSION = Path("/usr/share/wayland-sessions/immortals-tab.desktop")
+SESSION = Path("/usr/share/wayland-sessions/amar-tab.desktop")
 BASE = Path(__file__).resolve().parent
 TAB_USER = "pi"
-DEVICE_CONFIG = Path("/home") / TAB_USER / ".config/immortals-tab/device.json"
+DEVICE_CONFIG = Path("/home") / TAB_USER / ".config/amar-tab/device.json"
 DEVICE_DEFAULTS = {
     "camera_source": "esp32",
     "camera_device": "/dev/serial0",
@@ -31,7 +31,7 @@ def seat_config(text):
             )
             sections[i] = (
                 part.rstrip()
-                + "\nuser-session=immortals-tab\nautologin-session=immortals-tab\nautologin-user=pi\n\n"
+                + "\nuser-session=amar-tab\nautologin-session=amar-tab\nautologin-user=pi\n\n"
             )
             return "".join(sections)
     raise ValueError("LightDM seat configuration missing")
@@ -126,7 +126,7 @@ def main():
     if not changes:
         print("Kiosk configuration already installed.")
         return
-    backup = Path("/var/backups/immortals-tab") / datetime.now().astimezone().strftime(
+    backup = Path("/var/backups/amar-tab") / datetime.now().astimezone().strftime(
         "%Y%m%dT%H%M%S%z"
     )
     backup.mkdir(parents=True, mode=0o700)

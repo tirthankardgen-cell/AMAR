@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from instruments import Guide, measurement_text
+from instruments import Guide, measurement_text, unrecorded_reading
 from media import Audio
 from store import Store, uid, validate_profile
 
@@ -253,6 +253,44 @@ os._exit(19)
         self.assertEqual(self.store.remote_history(pid)["submission_id"], newer["submission_id"])
         self.store.cache_remote_history(pid, [])
         self.assertEqual(self.store.remote_history(pid)["submission_id"], newer["submission_id"])
+
+    def test_each_stable_reading_is_recorded_once(self):
+        reading = dict(captured_at="2026-12-15T06:00:00+00:00", value=36.4)
+        self.assertIs(unrecorded_reading(reading, None), reading)
+        self.assertIsNone(unrecorded_reading(reading, reading["captured_at"]))
+        later = dict(reading, captured_at="2026-12-15T06:00:05+00:00", value=36.5)
+        self.assertIs(unrecorded_reading(later, reading["captured_at"]), later)
+        self.assertIsNone(unrecorded_reading(None, None))
+
+    def test_directory_sweep_drops_patients_removed_on_the_main_unit(self):
+        draft = self.reg()
+        kept = dict(self.patient, patient_id="IMM-20261215-00001", profile_revision=0)
+        gone = dict(
+            self.patient,
+            patient_id="IMM-20261215-00002",
+            name="Removed patient",
+            profile_revision=0,
+        )
+        self.store.cache([kept, gone])
+        self.store.cache_remote_history(
+            gone["patient_id"],
+            [
+                dict(
+                    submission_id=uid(),
+                    session_id=uid(),
+                    kind="note",
+                    captured_at="2026-12-15T06:00:00+00:00",
+                    data=dict(text="Example"),
+                )
+            ],
+        )
+        self.store.open(kept["patient_id"], False)
+        self.store.prune({kept["patient_id"]})
+        self.assertIsNotNone(self.store.patient(kept["patient_id"]))
+        self.assertIsNone(self.store.patient(gone["patient_id"]))
+        self.assertIsNone(self.store.remote_history(gone["patient_id"]))
+        # A registration still waiting for its identifier must survive a sweep.
+        self.assertIsNotNone(self.store.patient(draft))
 
     def test_local_discard_and_already_released_history(self):
         local = self.reg()

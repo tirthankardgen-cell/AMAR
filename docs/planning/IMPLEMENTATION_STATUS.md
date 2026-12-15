@@ -21,7 +21,7 @@ earlier cursor regression had missed were re-delivered and now show on Module 1.
 the service-account file installed, a probe registration reached Firestore, a
 Firestore staff edit reached the gateway and Module 1, and deleting the document in
 Firestore removed the patient from both; a gateway deletion removed its Firestore
-document. Module 1 keeps one latest cloud history entry per patient on request. The
+document. Module 1 keeps one latest cloud history entry per patient on request. On 15 December a live probe registration sent to Module 1 reached the gateway at `dir_seq` 25 and Firestore (12 documents including the probe), and the Module 1 directory reached the tab; those runs verify the Module 1 → gateway and Module 1 → tab legs only. The
 patient-original SFTP
 link is provisioned on Module 0 and a 20 kB upload plus fetch matched by SHA-256.
 No camera original has been produced, so the camera-to-cloud image chain
@@ -109,11 +109,42 @@ acceptance is established by this document adoption.
   switching and the LED were verified on the board over its USB programmer.
   The Zero link, a full-resolution tab photo and the mounted panel remain
   unverified. [Camera component](../../Module2_Camera/README.md)
-  The tab also drives a red aiming laser from GPIO23 while the infrared
-  surface-temperature test is open, through an NPN low-side switch with a
+  The tab also drives a red aiming laser from GPIO23 while the body-temperature
+  test is open, through an NPN low-side switch with a
   90-second safety release; the circuit is specified but not built, and the
   behaviour is not verified on the Zero.
   [Aiming circuit](../hardware/MODULE2_TAB_WIRING.md#aiming-laser--gpio23-with-an-npn-low-side-switch)
+  Audible feedback is **Implemented but not fully verified** in the laptop
+  source since 15 December 2026: named buzzer cues for taps, saves, completed
+  encounters, errors, warnings, links, measurements, recording and sync;
+  per-function switches and volume in App Settings; and a recording guard that
+  silences routine cues while the microphones are open. The cue engine has
+  local tests only; the one-beep GPIO17 check passed on the tab on 15 December,
+  but the fitted buzzer type, PWM volume, acoustic distinctness and microphone
+  bleed have not been checked.
+  [Sound feedback plan](../planning/MODULE2_TAB_AUDIBLE_FEEDBACK_PLAN.md)
+  Body temperature, automatic capture, directory pruning and the 15 December tab
+  release are **Implemented but not fully verified**. The tab, the Module 0
+  dashboard and AMAR Connect display the MLX90614 reading as **Body temperature**
+  in Fahrenheit while `object_c` stays in Celsius on the wire, in SQLite and in
+  Firestore. Each guided measurement now records the first stable reading
+  automatically and keeps the guide open; **Save Reading** finishes the
+  measurement, **Retake** re-arms capture, and one latch prevents a duplicate.
+  After a complete page pass over Module 1's directory, the tab prunes cached
+  patients that Module 1 no longer lists, keeping drafts and patients still
+  referenced by a session. The tab was switched to release
+  `16722a4bd4ff6f8aea21` through Module 1 (76 files, `sha256sum -c` clean) and
+  rendered the AMAR UI at 1024 × 600 with the Pi 5 link connected; a root-owned
+  release directory that blocked the first cut-over was corrected to `pi:pi`.
+  Module 1's access point now disables radio power save, holds associated
+  clients for an hour of inactivity and reserves `10.73.1.25` for the tab, after
+  the tab repeatedly dropped and rebooted during the cut-over. Local tab and
+  AMAR Connect tests pass. The release already carries the label, Fahrenheit
+  conversion and pruning; automatic capture was added afterwards. No device
+  screenshot or bench run confirms the Fahrenheit screen or the pruning, the
+  automatic capture is not on the tab, the website and the Module 0 dashboard
+  are not redeployed, and no clinical validation supports a core-temperature
+  claim.
   On 12 December the AMAR release was synchronized to the tab and the
   physical AMAR home screen rendered with the Pi 5 link connected at
   1024 × 600; the [12 December capture](../../artifacts/screenshots/module2/2026-12-12/README.md)

@@ -147,6 +147,28 @@ class Store:
             for patient in patients:
                 self._cache(patient)
 
+    def prune(self, keep):
+        """Drop cached patients the main unit no longer lists.
+
+        The directory is read a page at a time, so a complete sweep is the only
+        reliable statement that a registration is gone. Local drafts and
+        patients still referenced by a visit are kept.
+        """
+        keep = set(keep)
+        with self.transaction():
+            for row in self.rows("SELECT id FROM patients"):
+                key = row["id"]
+                if (
+                    key in keep
+                    or key.startswith("draft-")
+                    or self.db.execute(
+                        "SELECT 1 FROM sessions WHERE patient=?", (key,)
+                    ).fetchone()
+                ):
+                    continue
+                self.db.execute("DELETE FROM remote_history WHERE patient=?", (key,))
+                self.db.execute("DELETE FROM patients WHERE id=?", (key,))
+
     def patients(self, search="", offset=0):
         rows = self.rows(
             "SELECT data FROM patients WHERE instr(search,?)>0 ORDER BY search LIMIT 12 OFFSET ?",

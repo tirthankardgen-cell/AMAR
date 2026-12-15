@@ -4,7 +4,7 @@
 Run on the tab with the kiosk stopped so the kiosk's GPIO claims are released:
 
     sudo systemctl stop lightdm
-    python3 /home/pi/Desktop/Immortals_Tab/tests/bench_hardware.py
+    python3 /home/pi/Desktop/AMAR_Tab/tests/bench_hardware.py
     sudo systemctl start lightdm
 
 Each check uses the same driver the kiosk uses. The script prints PASS/FAIL

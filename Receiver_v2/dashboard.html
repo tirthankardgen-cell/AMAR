@@ -16,7 +16,7 @@
 <section class="cards" aria-label="Received sensor measurements">
 <article class="card"><div class="label">Heart rate · MAX30102</div><div id="pulse" class="value green">--</div><div class="unit">beats / minute</div><div id="pulseNote" class="note">Waiting for sender</div></article>
 <article class="card"><div class="label">Blood oxygen · SpO2</div><div id="spo2" class="value blue">--</div><div class="unit">% saturation estimate</div><div id="spo2Note" class="note">Waiting for sender</div></article>
-<article class="card"><div class="label">Surface temperature</div><div id="surface" class="value gold">--</div><div class="unit">°C · infrared</div><div id="surfaceNote" class="note">MLX90614</div></article>
+<article class="card"><div class="label">Body temperature</div><div id="surface" class="value gold">--</div><div class="unit">°F · MLX90614</div><div id="surfaceNote" class="note">Aim at the skin</div></article>
 <article class="card"><div class="label">Room temperature</div><div id="room" class="value green">--</div><div class="unit">°C · DHT22</div><div id="roomNote" class="note">Waiting for sender</div></article>
 <article class="card"><div class="label">Relative humidity</div><div id="humidity" class="value blue">--</div><div class="unit">% RH · DHT22</div><div id="humidityNote" class="note">Waiting for sender</div></article>
 <article class="card"><div class="label">Air pressure</div><div id="pressure" class="value gold">--</div><div class="unit">hPa · local station pressure</div><div id="pressureNote" class="note">BMP180</div></article>
@@ -38,6 +38,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const number=(v,d=1)=>typeof v==='number'&&Number.isFinite(v)?v.toFixed(d):'--';
+const fahrenheit=c=>typeof c==='number'&&Number.isFinite(c)?c*9/5+32:null;
 let lastData=null;
 function text(id,value){$(id).textContent=value;}
 function graph(id,wave,color){
@@ -62,11 +63,11 @@ function render(data){
  text('recordedContext','These values were recorded when Submit was pressed. Current live cards clear as the capture ages.');
  const recorded=$('recordedValues');recorded.replaceChildren();
  for(const [sensor,item] of Object.entries(data.recorded_snapshot?.sensors||{}))for(const [field,value] of Object.entries(item.values)){
-  const tr=document.createElement('tr');for(const cell of [`${sensor} / ${field}`,value===null?'unavailable':String(value),data.recorded_snapshot.units[field]||'']){const td=document.createElement('td');td.textContent=cell;tr.append(td);}recorded.append(tr);
+  const tr=document.createElement('tr');for(const cell of [`${sensor} / ${field}`,value===null?'unavailable':field==='object_c'?number(fahrenheit(value),1):String(value),field==='object_c'?'°F':data.recorded_snapshot.units[field]||'']){const td=document.createElement('td');td.textContent=cell;tr.append(td);}recorded.append(tr);
  }
  const state=n=>s[n]||{values:{},status:'Waiting for sender',age_seconds:null};
  const p=state('pulse'),e=state('ecg'),b=state('bmp'),m=state('mlx'),d=state('dht');
- const values={pulse:[p.values.heart_rate_bpm,0],spo2:[p.values.spo2_percent,1],surface:[m.values.object_c,1],room:[d.values.temperature_c,1],humidity:[d.values.humidity_percent,1],pressure:[b.values.pressure_hpa,1],board:[b.values.temperature_c,1],ambient:[m.values.ambient_c,1]};
+ const values={pulse:[p.values.heart_rate_bpm,0],spo2:[p.values.spo2_percent,1],surface:[fahrenheit(m.values.object_c),1],room:[d.values.temperature_c,1],humidity:[d.values.humidity_percent,1],pressure:[b.values.pressure_hpa,1],board:[b.values.temperature_c,1],ambient:[m.values.ambient_c,1]};
  for(const [id,[value,digits]] of Object.entries(values))text(id,number(value,digits));
  text('pulseNote',p.status);text('spo2Note',p.values.spo2_status||p.status);
  for(const [id,item] of [['surface',m],['room',d],['humidity',d],['pressure',b],['board',b],['ambient',m]])text(id+'Note',item.status+(item.age_seconds!=null?` · ${number(item.age_seconds,0)} s old`:''));
@@ -85,7 +86,7 @@ function render(data){
  text('meta',`Sender ${r.sender_address||'--'} → receiver ${r.receiver_address||'--'} | ${r.radio_status||'--'} | Session ${packet?.session_id||'--'} / sequence ${packet?.sequence??'--'} | Capture ${packet?.timestamp||'--'} | Invalid frames ${r.invalid_frames||0} | Expired assemblies ${r.expired_assemblies||0} | Rejected snapshots ${r.rejected_snapshots||0}`);
  const body=$('measurements');body.replaceChildren();
  for(const [sensor,item] of Object.entries(s))for(const [field,value] of Object.entries(item.values)){
-  const tr=document.createElement('tr');for(const cell of [`${sensor} / ${field}`,value===null?'--':String(value),packet.units[field]||'']){const td=document.createElement('td');td.textContent=cell;tr.append(td);}body.append(tr);
+  const tr=document.createElement('tr');for(const cell of [`${sensor} / ${field}`,value===null?'--':field==='object_c'?number(fahrenheit(value),1):String(value),field==='object_c'?'°F':packet.units[field]||'']){const td=document.createElement('td');td.textContent=cell;tr.append(td);}body.append(tr);
  }
 }
 async function refresh(){

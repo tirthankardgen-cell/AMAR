@@ -6,6 +6,6 @@ export PYTHONDONTWRITEBYTECODE=1
 /usr/bin/wlr-randr --output HDMI-A-1 --on --mode 1024x600 --transform 180 || :
 while true
 do
-    /usr/bin/python3 /home/pi/Desktop/Immortals_Tab/app.py
+    /usr/bin/python3 /home/pi/Desktop/AMAR_Tab/app.py
     sleep 2
 done

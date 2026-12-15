@@ -330,6 +330,10 @@ def main():
         settle()
         click("App Settings")
         snap("settings")
+        assert any(
+            isinstance(w, Gtk.CheckButton) and w.get_label() == "Sound feedback"
+            for w in children(app.content)
+        ), "Sound feedback setting missing"
         app.go("languages")
         settle()
         snap("language-picker")

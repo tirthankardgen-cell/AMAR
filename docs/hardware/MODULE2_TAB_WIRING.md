@@ -1,6 +1,6 @@
 # Module 2 — Raspberry Pi Zero 2 W touchscreen tab
 
-One detachable tab provides the operator display, document camera, stereo microphones and infrared surface-temperature reading. Module 1 owns the patient record and the sender Zigbee radio. The tab runs on one cell away from the case. The parts below reflect the owner's 10 December 2026 stock update. On 12 December 2026 the owner reallocated the single INA219 current monitor to the Module 1 main pack, so the tab no longer carries a current or pack-voltage sensor. **Hardware design is in progress.** Battery operation, docking and the integrated tab application await bench verification. [Stock ledger](bom/Inventory.md) · [Editable inventory](bom/Inventory.xlsx) · [Master plan, sections 3.4–3.5](../planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
+One detachable tab provides the operator display, document camera, stereo microphones and infrared surface-temperature reading. Module 1 owns the patient record and the sender Zigbee radio. The tab runs on one cell away from the case. The parts below reflect the owner's 10 December 2026 stock update. On 12 December 2026 the owner reallocated the single INA219 current monitor to the Module 1 main pack, so the tab no longer carries a current or pack-voltage sensor. **Hardware design is in progress.** Battery operation, docking and the integrated tab application await bench verification. [Stock ledger](bom/Inventory.md) · [Editable inventory](bom/Inventory.xlsx) · [Master plan, sections 3.4–3.5](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md)
 
 ```text
 Dock pin 1 (+5 V) -> TP4056 IN+ and MBR anode 1
@@ -98,7 +98,7 @@ sudo systemctl disable --now serial-getty@ttyAMA0.service
 ```
 
 `Module2_Tab/install_kiosk.py` applies the configuration changes. Select the
-camera in `~/.config/immortals-tab/device.json`:
+camera in `~/.config/amar-tab/device.json`:
 
 ```json
 {"camera_source": "esp32", "camera_device": "/dev/serial0", "camera_baud": 921600}
@@ -171,7 +171,7 @@ The owner plans a CDIL BC547 in a TO-92 package instead of the TIP41C. With the 
 | Buzzer + | 5 V rail (pin 2) | Buzzer supply. |
 | Buzzer terminals, only if magnetic | 1N5819 across the buzzer, striped end to +5 V | Clamp. Not needed for a piezo type. |
 
-The BC547 is rated at 100 mA collector current, so keep the buzzer at about 50 mA or less; a 5 V active buzzer typically draws 20–30 mA. The 1 kΩ base resistor passes about 2.6 mA from a 3.3 V GPIO, which is ample at that load, and the 10 kΩ keeps it off at boot. For a larger buzzer use the TIP41C with the 470 Ω base resistor instead. Never connect a buzzer directly to a GPIO or to the 12 V rail. A passive buzzer needs a PWM tone on GPIO17 instead of a steady high. The tab application does not drive GPIO17 yet; test the driver with a manual GPIO toggle before integrating it.
+The BC547 is rated at 100 mA collector current, so keep the buzzer at about 50 mA or less; a 5 V active buzzer typically draws 20–30 mA. The 1 kΩ base resistor passes about 2.6 mA from a 3.3 V GPIO, which is ample at that load, and the 10 kΩ keeps it off at boot. For a larger buzzer use the TIP41C with the 470 Ω base resistor instead. Never connect a buzzer directly to a GPIO or to the 12 V rail. A passive buzzer needs a PWM tone on GPIO17 instead of a steady high. The tab application now plays named cues on GPIO17, and uses PWM for pitch and volume when the lgpio backend supports it. A steady beep passed the bench check on the tab on 15 December 2026, so the pin, switch and buzzer are known to sound; the part type, polarity, current, the new cue rhythms and PWM volume still need the checks below before the tones are accepted.
 
 ## Battery, dock and 5 V distribution
 
@@ -196,7 +196,7 @@ Measure the cell voltage and charge termination with a meter. During docking, th
 
 The IR thermometer reads whatever is in front of it, so a red aiming dot shows
 the operator which surface is being measured. The tab switches it on only while
-the **Infrared surface temperature** test is open and releases it on every
+the **Body temperature** test is open and releases it on every
 other screen, on skip/save, at shutdown, and after 90 seconds in case the
 screen stops updating. **Implemented in `Module2_Tab/instruments.py`
 (`Aim`); not yet built or verified on the Zero.**
@@ -270,7 +270,7 @@ regulated tab output also stays live on battery.
 | With power off, check pin 1, continuity, connector polarity and shorts. Power the Pi and panel first. | Stable 5 V at the loads, HDMI image at working brightness, touch coordinates follow a finger. Keep battery, dock sense and the laser disconnected for this check. |
 | Enable I²C and run `i2cdetect -y 1`. | Only 0x5A responds, from the GY-906. Compare its surface reading with a known reference. No 0x40 device is fitted. |
 | Open the temperature test with the aiming circuit fitted. | The laser lights only on that screen, the dot marks the measured spot, and the beam goes out on **Back**, **Skip measurement**, **Save Reading** or after 90 seconds. |
-| Toggle GPIO17 with the buzzer driver on 5 V, then boot and shut down. | The buzzer sounds only while GPIO17 is high and stays silent during boot and shutdown. Check the BC547 temperature. |
+| Toggle GPIO17 with the buzzer driver on 5 V, then boot and shut down. | The buzzer sounds only while GPIO17 is high and stays silent during boot and shutdown. Check the BC547 temperature. A steady beep passed this check on 15 December 2026; named cues and PWM volume remain to be auditioned. |
 | Enable the image's stereo I²S input overlay. Run `arecord -l` and record two channels. | With the card and device numbers substituted for N and D, run `arecord -D plughw:N,D -c 2 -r 48000 -f S32_LE -d 5 tab.wav`. Speak near each mic in turn and check left and right separately. |
 | Run `rpicam-hello -t 5000`, then capture a document image. | The Zero detects the camera and the saved image is legible at the working distance. With the damaged CSI socket, run the ESP32-CAM checks above instead. |
 | Test both power states on a dummy load, then boot the complete tab on its cell with external USB power removed. | At low cell, test full brightness, camera and audio together. Record current, minimum 5 V rail, temperature and runtime. Dock and undock under load. Check reset/undervoltage, reverse feed to the case, actual cell charge termination and low-cell cutoff. |

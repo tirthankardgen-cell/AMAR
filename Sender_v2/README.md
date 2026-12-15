@@ -51,8 +51,9 @@ backdrop, verified on the actual display. Headings are slightly bolder.
 
 Missing or poor-quality readings remain unavailable, with their original labels.
 Check finger/electrode contact before recording. The software does not manufacture
-values for missing sensors. Infrared temperature is a surface measurement; SpO2
-is an uncalibrated estimate; qualified and provisional ECG rates remain separate.
+values for missing sensors. The MLX90614 reading is a surface measurement that
+the tab displays as body temperature in Fahrenheit; SpO2 is an uncalibrated
+estimate; qualified and provisional ECG rates remain separate.
 
 ## Patient ID nomenclature
 

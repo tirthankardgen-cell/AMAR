@@ -13,8 +13,8 @@ import uuid
 import paramiko
 
 BASE = Path(__file__).resolve().parent
-RELEASES = "/home/pi/.local/share/immortals-tab-releases"
-TARGET = "/home/pi/Desktop/Immortals_Tab"
+RELEASES = "/home/pi/.local/share/amar-tab-releases"
+TARGET = "/home/pi/Desktop/AMAR_Tab"
 
 
 def sources():

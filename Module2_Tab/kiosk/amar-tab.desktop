@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=AMAR Touchscreen
 Comment=Automated Medical Assessment & Recording · Module 2
-Icon=/home/pi/Desktop/Immortals_Tab/icons/amar-icon.png
-Exec=/home/pi/Desktop/Immortals_Tab/kiosk/session.sh
+Icon=/home/pi/Desktop/AMAR_Tab/icons/amar-icon.png
+Exec=/home/pi/Desktop/AMAR_Tab/kiosk/session.sh
 Type=Application
-DesktopNames=Immortals;wlroots
+DesktopNames=AMAR;wlroots

@@ -282,6 +282,8 @@ The initial logical measurement list should support these modules, but only enab
 
 The operator can select only the tests needed for the patient. Provide **Select All Available** only as a convenience, not as a requirement.
 
+**Dated owner decision (15 December 2026):** the temperature card and guided screen are labelled **Body temperature** and the value is shown in Fahrenheit (stored captures keep Celsius in `object_c`). The MLX90614 sensor name and the infrared surface-measurement qualifier stay in the field detail, and the warning against presenting it as a validated core body temperature still applies.
+
 ### Checklist behavior
 
 - A successfully saved measurement gets a visible check mark and timestamp.
