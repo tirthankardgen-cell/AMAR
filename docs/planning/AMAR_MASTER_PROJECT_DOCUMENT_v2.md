@@ -15,11 +15,13 @@
 
 > **15 December milestone clarification — owner update, 16 November 2026:** The required deliverable is a working hardware/software proof of concept by **15 December 2026**. Assemble the electronics on green double-sided prototyping/VeroBoard and use a cardboard/rough mock-up to show the eventual suitcase arrangement if useful. A fabricated enclosure, finished case and field-ready product are not required for this milestone. Section 3.5 governs the demonstration and low-cost purchase list. Final product requirements remain the later target.
 
-> **Offline multilingual AI scope clarification — owner update, 19 November 2026:** AMAR is an offline multilingual AI health-screening system. The intended integrated workflow transcribes medical conversations in Bengali, Hindi and English, reads captured medical reports locally, collects and checks measured vital signs, and uses an on-device large language model (LLM) to combine those patient-linked sources into an encounter summary and AI suggestions for clinician review. Capture, transcription, report analysis, vital-sign checking and LLM generation must work without internet or cloud inference. Pi 5 hosts the main AI processing; the separate receiver gateway handles later cloud synchronization. Section 14 specifies the processing, review and acceptance requirements. This clarification does not establish implementation or clinical acceptance: the standalone speech tester covers Hindi/Bengali, while English and the integrated patient-linked AI workflow remain open. The 16 November hardware arrangement and 15 December proof-of-concept milestone continue to apply.
+> **Offline multilingual AI scope clarification — owner update, 19 November 2026:** AMAR is an offline multilingual AI health-screening system. The intended integrated workflow transcribes medical conversations in Bengali, Hindi and English, reads captured medical reports locally, collects and checks measured vital signs, and uses an on-device large language model (LLM) to combine those patient-linked sources into an encounter summary and AI suggestions for clinician review. Capture, transcription, report analysis, vital-sign checking and LLM generation must work without internet or cloud inference. Pi 5 hosts the main AI processing; the separate Module 0 gateway handles later cloud synchronization. Section 14 specifies the processing, review and acceptance requirements. This clarification does not establish implementation or clinical acceptance: the standalone speech tester covers Hindi/Bengali, while English and the integrated patient-linked AI workflow remain open. The 16 November hardware arrangement and 15 December proof-of-concept milestone continue to apply.
 
 > **Legacy-report adoption and language roadmap — owner update, 20 November 2026:** Consented patient/doctor access remains a planned addition. The application and transcription roadmap extends across Indian languages, local languages/dialects and accents; present Hindi/Bengali standalone testing does not establish integrated or nationwide support. Thermal respiratory-rate sensing near the nose/mouth is optional research for the current product and will be included only if feasibility and validation succeed. Blood glucose is reserved for the next product, **B Immortals 2.0**. Sections 7.5, 14.8 and 16 govern these decisions. The 2025 report is historical evidence, not proof of completed functions, patent novelty or current equipment identity. The 16 November architecture and 15 December proof-of-concept milestone remain in force.
 
 > **Module numbering and first bench build — owner update, 8 December 2026.** Module 1 is the Raspberry Pi 5 main unit, Module 2 is the Raspberry Pi Zero 2 W touchscreen tab, and Module 3 is the ESP32 weight and height station. Build Module 3 first. Its two pogo contacts carry 5 V and return. Continuous operation through docking is a design requirement. The [current hardware guides](../hardware/README.md) govern the three circuits.
+
+> **Module naming — owner update, 16 December 2026.** Module 0 is the gateway. Modules 1, 2 and 3 together make one **AMAR Field Unit**: Module 1 is the Raspberry Pi 5 main unit, Module 2 is the Raspberry Pi Zero 2 W touchscreen tab, and Module 3 is the ESP32 weight and height station. Use these module names throughout the project. Existing folder, service, protocol-key and historical identifiers remain only where compatibility or historical identity requires them.
 
 ## 0. Executive status snapshot — 12 November 2026
 
@@ -31,12 +33,12 @@ This section records the current implementation status as described by the proje
 |---|---|---|
 | Raspberry Pi 5 sensor acquisition and local display | **Implemented baseline; individual sensor quality and full acceptance still require verification** | The supplied wiring guide documents the currently connected sensor set and pin mapping. The project requirements describe a running sensor dashboard and real waveform display. |
 | Currently documented sensor modules | **Connected/documented legacy set; sensor-retention review in progress** | AD8232 ECG module through ADS1115 ADC; MH-ET LIVE MAX30102 for optical pulse/estimated SpO₂; BMP180 for ambient pressure/temperature; DHT22 for room temperature/humidity; HW-691 / MLX90614 infrared surface temperature. The wiring guide records what has been connected, not the final production sensor list. DHT22 and BMP180 are candidates for removal because general environmental readings are not central to the health-screening goal. See Section 4 and Appendix C for historical wiring details. |
-| Local patient measurement recording | **Reported working** | Sensor measurements can be recorded on the sender device. The patient-recording v2 workflow adds fixed patient-associated snapshots and persistent pending records; full v2 acceptance should be tracked separately from the earlier sensor-only baseline. |
-| Zigbee sender-to-gateway link | **Implemented/reported working** | Sender can transmit recorded sensor data over Zigbee to the separate gateway. The existing codebase includes Zigbee communication and status controls. RF reception, latency, reconnection, queue recovery and all v2 message types must still be acceptance-tested as a complete release. |
-| Receiver/gateway Raspberry Pi | **Implemented/reported working** | The gateway receives sender data and is the designated device that connects to Firebase. Sender remains offline-first and must not hold Firebase credentials. |
+| Local patient measurement recording | **Reported working** | Sensor measurements can be recorded on the Module 1 device. The patient-recording v2 workflow adds fixed patient-associated snapshots and persistent pending records; full v2 acceptance should be tracked separately from the earlier sensor-only baseline. |
+| Zigbee Module 1-to-gateway link | **Implemented/reported working** | Module 1 can transmit recorded sensor data over Zigbee to the separate gateway. The existing codebase includes Zigbee communication and status controls. RF reception, latency, reconnection, queue recovery and all v2 message types must still be acceptance-tested as a complete release. |
+| Module 0 gateway Raspberry Pi | **Implemented/reported working** | The gateway receives Module 1 data and is the designated device that connects to Firebase. Module 1 remains offline-first and must not hold Firebase credentials. |
 | Firebase database integration | **Implemented/reported working** | The gateway saves received patient-associated data to Firebase. Current documented database is Cloud Firestore in Firebase project `immortals-3`; private gateway credentials remain on the gateway. |
 | Website/dashboard | **Deployed and reported working** | The website fetches patient information from Firebase and provides patient directory/details, readings and available waveform/status views. The supplied upgrade plan records a Vercel production deployment at `https://immortals-dashboard.vercel.app`. |
-| Sender → Zigbee → gateway → Firebase → website data path | **Core path reported working** | The project owner confirms that sensor records can be recorded locally, sent to the gateway over Zigbee, stored in the database, and displayed by the website. Formal end-to-end tests must continue to cover patient association, retries, stale data and outage recovery. |
+| Module 1 → Zigbee → gateway → Firebase → website data path | **Core path reported working** | The project owner confirms that sensor records can be recorded locally, sent to the gateway over Zigbee, stored in the database, and displayed by the website. Formal end-to-end tests must continue to cover patient association, retries, stale data and outage recovery. |
 | Patient IDs, local cache, recording popup and v2 workflow | **Specified; full acceptance status not established by the supplied summary** | The v2 documents define `IMM-YYYYMMDD-DEVICE8-COUNTER`, patient selection/registration, fixed recordings, explicit Send to Gateway, Record Again, Sync All Saved Data and gateway/cloud acknowledgements. Do not mark every item complete until verified on the actual devices. |
 | Local-language conversation transcripts | **Not yet integrated into the complete data path** | Offline transcription in Bengali, Hindi and English is a target. Transcript delivery over Zigbee/internet-to-gateway, storage in Firebase and display on the website remain work to complete and verify. |
 | Camera-based medical document capture and VLM analysis | **Planned / not yet demonstrated as an integrated feature** | Capture prior reports/prescriptions, preserve originals, describe/extract visible information locally and flag uncertainty. |
@@ -47,10 +49,10 @@ This section records the current implementation status as described by the proje
 
 ```mermaid
 flowchart LR
-    Sensors[Currently connected sensors] --> Sender[Sender Raspberry Pi 5]
-    Sender --> Local[Local readings / recording]
+    Sensors[Currently connected sensors] --> Module 1[Module 1 Raspberry Pi 5]
+    Module 1 --> Local[Local readings / recording]
     Local --> Zigbee[Zigbee link]
-    Zigbee --> Gateway[Receiver Raspberry Pi gateway]
+    Zigbee --> Gateway[Module 0 Raspberry Pi gateway]
     Gateway --> Firebase[Firebase / Cloud Firestore]
     Firebase --> Website[AMAR Connect dashboard]
 ```
@@ -60,13 +62,13 @@ The project owner reports that this core sensor-data path is already operational
 ### 0.3 Work remaining to reach the December 2026 target
 
 1. **Stabilize the existing core:** verify all currently connected sensor readings, quality labels, ECG waveform/rate separation, local persistence, Zigbee delivery, gateway durability, Firebase writes and dashboard freshness under real device conditions.
-2. **Finish patient-based v2 acceptance:** verify Choose/Add Patient, persistent IDs, patient/session binding, fixed recordings, acknowledgement states, retries, duplicate prevention and restart recovery on sender and gateway.
+2. **Finish patient-based v2 acceptance:** verify Choose/Add Patient, persistent IDs, patient/session binding, fixed recordings, acknowledgement states, retries, duplicate prevention and restart recovery on Module 1 and gateway.
 3. **Complete multilingual offline transcription:** benchmark real Bengali, Hindi and English speech on the Raspberry Pi 5; choose and package the model; preserve timestamps and conservative speaker labels; test noisy and mixed-language conversations.
 4. **Implement transcript synchronization:** persist transcripts locally, transfer them to the gateway with acknowledgements/retry/deduplication, store them in Firebase, and expose them in the correct patient's website view.
 5. **Implement camera/document workflow:** capture prior reports and prescriptions, retain original images, associate them with the patient/session, and handle poor-quality or unreadable images safely.
 6. **Integrate an offline VLM:** extract or describe visible document content with uncertainty markers; measure RAM, latency, thermal behavior and reliability on the target hardware.
 7. **Integrate offline Qwen:** combine source-linked transcripts, VLM output, vitals and known patient context into a concise summary and general next-step suggestions. Test factual grounding, uncertainty and non-fabrication.
-8. **Resolve image and transcript transport:** Zigbee is suitable for constrained text/control/sensor messages, but full-resolution images may exceed practical bandwidth. Decide and test chunking, compression, deferred upload or a separately authenticated network path to the gateway without granting the sender direct Firebase access.
+8. **Resolve image and transcript transport:** Zigbee is suitable for constrained text/control/sensor messages, but full-resolution images may exceed practical bandwidth. Decide and test chunking, compression, deferred upload or a separately authenticated network path to the gateway without granting Module 1 direct Firebase access.
 9. **Integrate remaining peripherals and enclosure:** Bluetooth weighing scale, LiDAR-based height method, BP device, GPS, camera/microphone, power/battery, thermal management and IP-rated enclosure as feasible within the deadline.
 10. **Complete end-to-end field simulation:** test no-internet operation, gateway loss, radio loss, power/restart recovery, stale-data labeling, patient isolation, privacy/consent, clinical review and operator usability.
 
@@ -88,23 +90,23 @@ The device is an aid for collecting and presenting measurements. It must not be 
 - **Offline-first:** patient registration/cache, measurement acquisition, local recording, and the operator interface work without internet access. The expanded transcription, medical-report analysis, vital-sign review and LLM summary/suggestion path must also run locally without cloud inference.
 - **Simple operation:** touch-first UI, patient name/ID search, virtual keyboard, clear measurement states, and explicit recording/synchronization feedback.
 - **Patient-linked data:** each measurement belongs to a stable patient ID and a distinct monitoring session.
-- **Store-and-forward connectivity:** Zigbee transfers records to a nearby gateway; if it is out of range, records remain queued locally and can be sent when the link returns. The field team may also carry the sender back into a place with internet/gateway access, depending on the deployed topology.
-- **Gateway-mediated cloud access:** the sender has no Firebase credentials or direct Firebase connection. Only the receiver/gateway connects to Firebase when it has internet.
+- **Store-and-forward connectivity:** Zigbee transfers records to a nearby gateway; if it is out of range, records remain queued locally and can be sent when the link returns. The field team may also carry Module 1 back into a place with internet/gateway access, depending on the deployed topology.
+- **Gateway-mediated cloud access:** Module 1 has no Firebase credentials or direct Firebase connection. Only the Module 0 gateway connects to Firebase when it has internet.
 - **Reliable recovery:** retries, durable outboxes, application acknowledgements, duplicate prevention, and preservation of original capture times.
 - **Multilingual AI assistance:** offline Bengali/Hindi/English medical-conversation transcripts, local medical-report/image understanding and quality-checked vitals feed an on-device LLM. It produces a source-linked summary and AI suggestions for clinician review; the intended outputs support the selected target language and retain original source evidence. The patient website/dashboard presents records after gateway synchronization.
 
 ## 2. Field-use scenario and operator workflow
 
-1. Carry the sender device to a health camp or field location. The sender can operate without internet.
+1. Carry the Module 1 device to a health camp or field location. The Module 1 can operate without internet.
 2. Power on the system and open the patient workflow on the touchscreen.
 3. **Choose Patient** to search/select an existing patient by name or ID, or **Add Patient** to register a new patient. Similar names must be distinguishable by ID.
 4. Confirm the patient's displayed identity and start a monitoring session. No patient-specific recording may start before a valid patient/session context exists.
 5. Collect the available measurements. The system continues sensor acquisition and shows signal/quality states while readings stabilize.
 6. The v2 target flow waits for all required readings to be stable for three seconds, then creates a fixed local recording. Missing or poor-quality signals remain marked as unavailable/poor; they must not be filled with invented values.
 7. Show a **Data recorded successfully** popup with the saved record and its transfer status. The operator can choose **Send to Gateway**, **Record Again** (discarding the unsent draft and restarting for the same patient), or use **Sync All Saved Data** to release earlier unsent records.
-8. If the gateway is reachable, the sender transmits the patient record and available waveform snapshots over Zigbee. Gateway acceptance means the record is durably stored at the gateway; it is distinct from Firebase upload completion.
-9. The gateway independently uploads validated records to Firebase when internet is available. Acknowledgements/status return to the sender over Zigbee where applicable.
-10. If the gateway is unavailable, the sender confirms that the record is saved locally and will synchronize when the gateway returns. The operator can return to the main screen and continue other checks; radio/cloud retries must not block acquisition or the display.
+8. If the gateway is reachable, Module 1 transmits the patient record and available waveform snapshots over Zigbee. Gateway acceptance means the record is durably stored at the gateway; it is distinct from Firebase upload completion.
+9. The gateway independently uploads validated records to Firebase when internet is available. Acknowledgements/status return to Module 1 over Zigbee where applicable.
+10. If the gateway is unavailable, Module 1 confirms that the record is saved locally and will synchronize when the gateway returns. The operator can return to the main screen and continue other checks; radio/cloud retries must not block acquisition or the display.
 11. The website reads synchronized patient records and displays patient profiles, measurements, waveforms, history, monitoring status, and—when implemented—conversation transcripts, document/image summaries and AI suggestions with their source references and review state.
 
 **Expanded offline AI workflow (target):** during the same confirmed patient session, the operator records an appropriately consented medical conversation and captures relevant previous reports/prescriptions. Offline ASR produces a timestamped transcript; local OCR/VLM extracts readable report evidence; sensor processing supplies measured vitals and their quality states. The Pi 5 LLM combines the available sources into an encounter summary and cautious AI suggestions in the selected supported language. The operator can inspect the original sources, correct capture/transcription errors and record review status. Missing sources remain explicitly unavailable. This work proceeds independently of acquisition and radio delivery; AI completion is not a prerequisite for saving or sending vitals. Section 14 defines the integrated requirements and acceptance gates.
@@ -115,12 +117,12 @@ The device is an aid for collecting and presenting measurements. It must not be 
 
 ```mermaid
 flowchart LR
-    Operator[Trained health worker] --> UI[Sender patient UI; detachable touchscreen target]
+    Operator[Trained health worker] --> UI[Module 1 patient UI; detachable touchscreen target]
     UI --> Patient[Patient selection / registration]
     Patient --> Sensors[Sensor acquisition and quality checks]
     Sensors --> Local[Local fixed record + persistent outbox]
-    Local --> SenderPi[Sender Raspberry Pi 5]
-    SenderPi <-->|Bidirectional Zigbee: records, patient lists, controls, acknowledgements| Gateway[Receiver Raspberry Pi / gateway]
+    Local --> Module1[Module 1 Raspberry Pi 5]
+    Module1 <-->|Bidirectional Zigbee: records, patient lists, controls, acknowledgements| Gateway[Module 0 Raspberry Pi / gateway]
     Gateway --> Durable[Gateway local storage / upload outbox]
     Durable -->|Internet when available| Firebase[Firebase Cloud Firestore]
     Firebase --> Website[AMAR Connect patient dashboard]
@@ -131,43 +133,43 @@ flowchart LR
 
 | Component | Primary responsibility | Connectivity expectation |
 |---|---|---|
-| Sender device / Raspberry Pi 5 | Touchscreen workflow, patient cache, sensor acquisition, local display, fixed patient-associated recordings, persistent pending queue, Zigbee sender | Must work offline; no Firebase credentials/direct Firebase access |
+| Module 1 device / Raspberry Pi 5 | Touchscreen workflow, patient cache, sensor acquisition, local display, fixed patient-associated recordings, persistent pending queue, Zigbee radio | Must work offline; no Firebase credentials/direct Firebase access |
 | Sensors and peripheral devices | Capture the specific measurement assigned to each sensor/device | Local wired bus or supported short-range wireless link |
-| Zigbee link | Transfer records and control messages between sender and gateway, with application-level acknowledgement and retry | Local radio range; must not block sensing/display |
-| Receiver/gateway Raspberry Pi | Receive/reassemble/validate messages, maintain durable local queue, manage cloud uploads, report status | Zigbee to sender; internet for Firebase when available |
+| Zigbee link | Transfer records and control messages between Module 1 and gateway, with application-level acknowledgement and retry | Local radio range; must not block sensing/display |
+| Module 0 gateway Raspberry Pi | Receive/reassemble/validate messages, maintain durable local queue, manage cloud uploads, report status | Zigbee to Module 1; internet for Firebase when available |
 | Firebase Cloud Firestore | Store patient profiles, latest submitted snapshot, reading history, sessions, and future transcripts | Reached by gateway; website uses configured web application access |
 | Website/dashboard | Patient directory, patient details, measurements, graphs/waveforms, history, status, future transcript view | Internet connection required for current cloud-backed data |
-| Optional Phase 2 speech pipeline | Capture external microphone audio, perform offline transcription and speaker diarization, queue transcript events | Local inference on sender; no cloud speech API required |
+| Optional Phase 2 speech pipeline | Capture external microphone audio, perform offline transcription and speaker diarization, queue transcript events | Local inference on Module 1; no cloud speech API required |
 
-The sender's physical UI allocation is superseded by the 16 November 2026 module design in Section 3.4. The sender Pi 5 retains patient/session authority, local persistence, radio scheduling and inference. The receiver gateway remains a separate role.
+Module 1's physical UI allocation is superseded by the 16 November 2026 module design in Section 3.4. Module 1 retains patient/session authority, local persistence, radio scheduling and inference. The Module 0 gateway remains a separate role.
 
 ### 3.3 Connectivity and synchronization behavior
 
-- **Sender offline, gateway reachable by Zigbee:** record is sent to the gateway without internet at the sender.
-- **Sender and gateway temporarily separated:** record stays in the sender's persistent outbox. It is retried when the gateway becomes reachable.
+- **Module 1 offline, gateway reachable by Zigbee:** record is sent to the gateway without internet on Module 1.
+- **Module 1 and gateway temporarily separated:** record stays in Module 1's persistent outbox. It is retried when the gateway becomes reachable.
 - **Gateway has Zigbee but no internet:** gateway durably queues records locally and uploads them later.
 - **Internet returns:** gateway uploads pending records with bounded timeouts and backoff; retries use stable IDs to avoid duplicate history.
-- **Patient-list synchronization:** gateway-mediated, bidirectional Zigbee exchanges provide the sender with available patient profiles and return registration/control acknowledgements. A patient not in the local cache must be resolved or explicitly registered before a session starts.
+- **Patient-list synchronization:** gateway-mediated, bidirectional Zigbee exchanges provide Module 1 with available patient profiles and return registration/control acknowledgements. A patient not in the local cache must be resolved or explicitly registered before a session starts.
 - **Stale-data handling:** original capture time is authoritative. Upload time must never make an old record appear live or allow delayed data to overwrite a newer latest reading.
 - **Transport vs application success:** radio delivery alone is not proof that the gateway accepted a complete record. Use versioned messages, validation, and application acknowledgements.
 
 ### 3.4 Suitcase and detachable modules — owner update, 16 November 2026
 
-The owner has specified a toolbox/suitcase enclosure with two closing clips, fitted storage slots and a detachable lower module. The solar panel mounts on the inside of the lid and must face daylight when deployed. The main case contains the Pi 5, main battery and power distribution, charging inlet/external AC inlet arrangement, GPS, Zigbee and remaining directly connected sensors. Provide dedicated storage and strain relief for the BP cuff, tubing/pipe connector and retractable sensor leads.
+Modules 1, 2 and 3 together make one **AMAR Field Unit**. The separate **Module 0** is the gateway. The owner has specified a toolbox/suitcase enclosure with two closing clips, fitted storage slots and a detachable lower module. The solar panel mounts on the inside of the lid and must face daylight when deployed. The main case contains the Pi 5, main battery and power distribution, charging inlet/external AC inlet arrangement, GPS, Zigbee and remaining directly connected sensors. Provide dedicated storage and strain relief for the BP cuff, tubing/pipe connector and retractable sensor leads.
 
 | Physical module | Hardware and responsibility | Local connection |
 |---|---|---|
-| Module 1 — Raspberry Pi 5 main unit | Existing Raspberry Pi 5. Owns the patient/session records, sensor aggregation, offline speech/VLM/LLM processing and persistent sender outboxes. GPS, Zigbee and other retained wired sensors connect here. Main battery and charging/power distribution remain in the case. | Hosts the local link to the control unit and the scale. Zigbee still links to the separate receiver gateway. |
+| Module 1 — Raspberry Pi 5 main unit | Existing Raspberry Pi 5. Owns the patient/session records, sensor aggregation, offline speech/VLM/LLM processing and persistent Module 1 outboxes. GPS, Zigbee and other retained wired sensors connect here. Main battery and charging/power distribution remain in the case. | Hosts the local link to the control unit and the scale. Zigbee still links to the separate Module 0 gateway. |
 | Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Raspberry Pi Zero 2 W accessory, its own flat 3000 mAh battery, touchscreen, autofocus camera, two INMP441 microphones, selected infrared temperature sensor and red aiming laser. Captures images/audio/temperature, displays the patient app and accepts notes/operator input. Does not host the main AI models. | Bluetooth carries lightweight readings, notes, control and status. Local Wi-Fi carries images and microphone audio to Pi 5 and large responses. Both links may be used as needed. Reconnect without changing the captured patient's identity. |
 | Module 3 — ESP32 weight and height station | Four load cells with an appropriate bridge/ADC, ESP32, its own battery, Bluetooth weight delivery and a telescopic height-measuring stand with the selected ToF LiDAR and a repeatable fixture. Stored in the detachable lower section, then placed on the ground for measurement. | ESP32 transmits weight, height, quality/status and capture timestamps to the Pi 5 over Bluetooth or BLE. The control display shows the result. |
 
 The requested **weight scale** and **Bluetooth-enabled weight scale** are one integrated station, not two separate scales. The owner specifies **eight hours** between charges for this station and **two magnetic pogo-pin connector sets** for detachable charging docks. Purchase quantities must distinguish a complete mating set from a single connector half. Dock connectors must be keyed for polarity and rated for the actual charging current. Do not assume the pogo pins carry HDMI, camera CSI or the main Pi 5 power rail.
 
-**Portable power and Zigbee — owner update, 10 December 2026.** Demonstrate all three sender modules on battery with external supplies unplugged. The main pack powers the Pi 5, its connected USB XBee, the actuator rail and both dock feeds. The separate receiver gateway has its own power. The tab and scale each run on one cell when detached. Two complete two-pin magnetic mating pairs and the Pi 5 USB-C wall adapter are owned. The adapter is for testing only. Module 2 will trial the Module 3 charger/diode/booster circuit with one additional booster sized for the tab. Confirm battery ratings and complete a battery-only send and gateway acknowledgement under load. [Current hardware guides](../hardware/README.md) · [Stock and open purchases](../hardware/bom/Inventory.md)
+**Portable power and Zigbee — owner update, 10 December 2026.** Demonstrate all three AMAR Field Unit modules on battery with external supplies unplugged. The main pack powers the Pi 5, its connected USB XBee, the actuator rail and both dock feeds. The separate Module 0 gateway has its own power. The tab and scale each run on one cell when detached. Two complete two-pin magnetic mating pairs and the Pi 5 USB-C wall adapter are owned. The adapter is for testing only. Module 2 will trial the Module 3 charger/diode/booster circuit with one additional booster sized for the tab. Confirm battery ratings and complete a battery-only send and gateway acknowledgement under load. [Current hardware guides](../hardware/README.md) · [Stock and open purchases](../hardware/bom/Inventory.md)
 
-Keep touchscreen interaction, acquisition, audio/image transfer, inference and Zigbee transport independent and bounded. A slow local Wi-Fi link or inference job must not stop the main sender's acquisition or the ESP32 measurement loop. The Pi Zero retains unsent captures/notes with patient ID, session ID, event identity, original capture times and quality/gap information. Reconnection uses idempotent requests and acknowledgements. The Pi 5 owns patient registration and reconciles detached/offline drafts before they are finalized. Direct sender or Pi Zero Firebase access remains prohibited. Define authenticated local pairing and patient/session transfer before field use.
+Keep touchscreen interaction, acquisition, audio/image transfer, inference and Zigbee transport independent and bounded. A slow local Wi-Fi link or inference job must not stop the main Module 1's acquisition or the ESP32 measurement loop. The Pi Zero retains unsent captures/notes with patient ID, session ID, event identity, original capture times and quality/gap information. Reconnection uses idempotent requests and acknowledgements. The Pi 5 owns patient registration and reconciles detached/offline drafts before they are finalized. Direct Module 1 or Pi Zero Firebase access remains prohibited. Define authenticated local pairing and patient/session transfer before field use.
 
-The repository retains the Sender v2 touchscreen implementation and its deployment paths. As of 9 December, Module 3 firmware is **Implemented but not fully verified**. USB sensor reads, BLE reconnect and empty tare have bench evidence. The four-cell mounting and calibration are **In progress**. The detachable tab application and its patient-linked audio/image transport are **Not started / planned**. Docking, geometry, runtime and combined physical acceptance remain open. [Implementation status](IMPLEMENTATION_STATUS.md)
+The repository retains the Module 1 v2 touchscreen implementation and its deployment paths. As of 9 December, Module 3 firmware is **Implemented but not fully verified**. USB sensor reads, BLE reconnect and empty tare have bench evidence. The four-cell mounting and calibration are **In progress**. The detachable tab application and its patient-linked audio/image transport are **Not started / planned**. Docking, geometry, runtime and combined physical acceptance remain open. [Implementation status](IMPLEMENTATION_STATUS.md)
 
 Power planning must separate three battery domains. The owner already has the Pi 5, Zigbee module, nominal 12 V solar panel, main drone battery and Waveshare 7-inch touchscreen. Reuse these and exclude them from new-purchase totals. The touchscreen belongs in the detachable Pi Zero 2 W control unit. Confirm its exact HDMI/USB-touch connections and current draw during integration. Add one green double-sided prototyping/VeroBoard to the purchase list. “Two-layer” describes copper on both sides, not two boards.
 
@@ -201,10 +203,10 @@ Cardboard illustrates layout and use only. It is not a load-bearing patient scal
 
 ### 4.1 Main device
 
-- **Compute:** Raspberry Pi 5 inside the sender suitcase for main processing and all local AI models. Pi Zero 2 W is a detachable capture/UI accessory, not a replacement for Pi 5.
+- **Compute:** Raspberry Pi 5 inside the Module 1 suitcase for main processing and all local AI models. Pi Zero 2 W is a detachable capture/UI accessory, not a replacement for Pi 5.
 - **Operator display:** reuse the owner's Waveshare 7-inch touchscreen in the detachable Pi Zero 2 W control unit. Verify its exact model, resolution, HDMI/USB-touch connections and measured battery load. Reusing the display does not establish compatibility or runtime of the new tablet arrangement.
 - **Field enclosure:** toolbox/suitcase with two clips, inside-lid solar panel, fitted sensor/cuff/tubing storage and detachable lower weight/height station. Ruggedness/IP rating, structural loads, cable routing and thermal behavior require assembled-device testing.
-- **Wireless data link:** Zigbee between sender and receiver/gateway.
+- **Wireless data link:** Zigbee between Module 1 and Module 0 gateway.
 - **Patient scale:** one custom Bluetooth-enabled station with four load cells and an ESP32, stored in the detachable lower section and placed on the ground. Bridge/ADC, platform capacity, calibration, units and reconnection require selection/verification.
 - **Height:** telescopic stand integrated with the weight station and a ToF LiDAR fixture. Choose and document the geometry, reference plane, stand locking, orientation and patient positioning. The earlier handheld ground-ranging arrangement is a historical candidate. A distance value alone is not a validated height result.
 - **Peripheral allocation:** autofocus camera, two INMP441 microphones, selected infrared temperature sensor, red laser and touchscreen reside in the Pi Zero control unit. GPS, Zigbee and remaining retained sensors connect to Pi 5 in the main case. BP needs a dedicated cuff/pump/measurement device and a supported data interface. Model selection, electrical interfaces and clinical acceptance remain open.
@@ -256,7 +258,7 @@ Typical I²C addresses: ADS1115 `0x48` (ADDR tied to GND), MAX30102 `0x57`, BMP1
 
 Detailed module-to-module wiring is transcribed in Appendix C.
 
-## 5. Sender software and user interface
+## 5. Module 1 software and user interface
 
 ### 5.1 Main screen
 
@@ -264,7 +266,7 @@ Detailed module-to-module wiring is transcribed in Appendix C.
 - Main and largest area for Patient Vitals, including optical heart rate, estimated SpO₂, infrared surface temperature, ECG waveform, and separately labelled ECG-derived rate.
 - Historical prototype UI: compact environmental cards displayed room temperature, humidity, ambient pressure, and board temperature where available. **Final UI direction:** remove cards and polling for environmental sensors that are dropped from the final bill of materials; reserve the display area for clinically relevant measurements, patient context, signal quality, and AI workflow status. Keep only explicitly approved environmental/device-health indicators.
 - Live numeric values, units, signal-quality labels, null/unavailable state, and live graphs/waveforms.
-- A native rounded/capsule Zigbee ON/OFF push-toggle at the far right. ON controls forwarding only; OFF stops forwarding but must not stop local acquisition or display. Radio backend behavior is part of the sender/gateway integration stage; UI-only and integrated versions must be distinguished.
+- A native rounded/capsule Zigbee ON/OFF push-toggle at the far right. ON controls forwarding only; OFF stops forwarding but must not stop local acquisition or display. Radio backend behavior is part of the Module 1/Module 0 integration stage; UI-only and integrated versions must be distinguished.
 - Full-screen operation and controls must be tested on the real touchscreen/display, including touch and mouse input where supported.
 
 ### 5.2 Patient workflow
@@ -273,7 +275,7 @@ Detailed module-to-module wiring is transcribed in Appendix C.
 
 **New patient:** Add Patient → enter name, age and sex → validate → create and persist unique ID → show confirmation → begin a monitoring session.
 
-The current v2 naming convention is `IMM-YYYYMMDD-DEVICE8-COUNTER`, with India-local date, configured sender radio suffix, and a persistent daily counter. Example: `IMM-20261112-408DF0F0-00001`. The exact same `patient_id` is shown in the UI, attached to readings, used as the Firestore patient document key, and shown on the website. A separate UUID may be retained internally as `patient_uuid`; session and submission IDs are distinct UUIDs. Website-created IDs use registrar `57454201` with the same date/counter shape. Counter allocation must be atomic and IDs must not be reused after patient deletion.
+The current v2 naming convention is `IMM-YYYYMMDD-DEVICE8-COUNTER`, with India-local date, configured Module 1 radio suffix, and a persistent daily counter. Example: `IMM-20261112-408DF0F0-00001`. The exact same `patient_id` is shown in the UI, attached to readings, used as the Firestore patient document key, and shown on the website. A separate UUID may be retained internally as `patient_uuid`; session and submission IDs are distinct UUIDs. Website-created IDs use registrar `57454201` with the same date/counter shape. Counter allocation must be atomic and IDs must not be reused after patient deletion.
 
 Patient name is not a unique key. Patients with identical names remain distinct. Patient ID, monitoring session ID, device ID, capture timestamp, and submission/event ID must travel with each record. When the operator changes patient, end the old session and create a new one; queued readings keep the patient/session association stamped at capture time.
 
@@ -300,18 +302,18 @@ Patient name is not a unique key. Patients with identical names remain distinct.
 
 ## 6. Zigbee transport and gateway
 
-### 6.1 Sender
+### 6.1 Module 1
 
 - Keep the sensor-only legacy source, latest verified Zigbee release, and independent upgrade-ready version; do not overwrite the only known-good version.
-- Sender acquisition/display must remain independent of radio and receiver failure.
+- Module 1 acquisition/display must remain independent of radio and Module 0 failure.
 - Transmit patient-associated sensor measurements and waveform snapshots when forwarding is enabled and the record has been released for sending under the v2 workflow.
 - Support patient registration, patient-list requests/responses, session events, record submission, and application acknowledgements with versioned message types.
 - Maintain persistent pending records and retry state. Keep source copies synchronized between laptop and Pi; verify hashes. Virtual environments are platform-specific and should not be copied as if portable.
 - The reported previous live path had 20–50 second delays; a millisecond-scale path is a target to measure, not an assumed result. Record actual baud rates, measured latency, packet-size limits, and acquisition limits after testing.
 
-### 6.2 Receiver/gateway
+### 6.2 Module 0 gateway
 
-- Runs on a separate Raspberry Pi, not on the sender.
+- Runs on a separate Raspberry Pi, not on Module 1.
 - Receives/reassembles and validates Zigbee packets, checks patient/session context, deduplicates retries, and stores complete records durably before acknowledging gateway acceptance.
 - Maintains a persistent bounded upload queue. The documented current defaults are a 10-second request timeout, 500 pending records, and 32 MiB outbox limit; confirm these against the deployed version before relying on them.
 - Firebase upload is an independent worker with bounded timeouts and exponential/backoff-style retries. Cloud failure must not block Zigbee reception or the local gateway dashboard.
@@ -335,7 +337,7 @@ Stable submission IDs and idempotent handling are required so retries do not dup
 - Database: Cloud Firestore Native, `asia-south1`.
 - Website: AMAR Connect on Next.js, deployed on Vercel at <https://amar-connect.vercel.app/>.
 - Repository: <https://github.com/tirthankardgen-cell/AMAR-Connect>, branch `main`.
-- Gateway Admin SDK credentials remain on the gateway Pi, outside source-control folders and sender folders.
+- Gateway Admin SDK credentials remain on the gateway Pi, outside source-control folders and Module 1 folders.
 - Website Firebase web configuration is deployed through environment variables. Do not place private service-account JSON, private keys, or CLI OAuth tokens in source control.
 
 ### 7.2 Collections and records
@@ -366,7 +368,7 @@ registration_counters/{IMM-YYYYMMDD-57454201}
     value, patient_id
 ```
 
-Store the same v2 `patient_id` consistently across sender, gateway, Firestore, and website. Use separate monitoring-session IDs and submission IDs. Store original measurement time and gateway receipt/upload times independently. Missing sensor measurements stay `null` with status/quality metadata rather than being replaced by zero or a plausible-looking estimate.
+Store the same v2 `patient_id` consistently across Module 1, gateway, Firestore, and website. Use separate monitoring-session IDs and submission IDs. Store original measurement time and gateway receipt/upload times independently. Missing sensor measurements stay `null` with status/quality metadata rather than being replaced by zero or a plausible-looking estimate.
 
 ### 7.3 Website features
 
@@ -384,7 +386,7 @@ The full patient directory scrolls continuously and retains search and filters. 
 
 Show the patient profile, mobile number and available portrait, session-linked checkups, each captured reading with its unit and quality, ECG rhythm strip with real gaps, optical waveform, original speaker-labelled transcription and available prescription/injury images. Show clinician recommendations, explicit decisions against a recommendation, AI suggestions and review state, treatment performed and explicitly deferred or unperformed treatment. Keep each decision's original timestamp, provenance and event ID. Missing information remains unknown.
 
-A visit can contain one sensor, a transcript alone, a care note alone, a session alone, or a combination. The history and full downloadable PDF must work for all these cases. Store clinical records in Firestore and patient portraits, prescriptions and injury images in Firebase Storage. The receiver owns device uploads. The dashboard can correct profile details and attach images. Record the creator on the patient and the actual operator on each measurement, clinical entry, profile edit and image when supplied. A later operator may differ from the creator or an earlier operator. Each vitals capture shows its own recorded GPS location, time and fix availability. Carry this provenance into the PDF. The owner has deferred login and patient/doctor authentication. The standalone checkout is `AMAR-Connect/`. Its [record and PDF contract](../../AMAR-Connect/docs/PATIENT_HISTORY.md) defines the fields and display behavior. Track target verification in the [implementation status](IMPLEMENTATION_STATUS.md).
+A visit can contain one sensor, a transcript alone, a care note alone, a session alone, or a combination. The history and full downloadable PDF must work for all these cases. Store clinical records in Firestore and patient portraits, prescriptions and injury images in Firebase Storage. Module 0 owns device uploads. The dashboard can correct profile details and attach images. Record the creator on the patient and the actual operator on each measurement, clinical entry, profile edit and image when supplied. A later operator may differ from the creator or an earlier operator. Each vitals capture shows its own recorded GPS location, time and fix availability. Carry this provenance into the PDF. The owner has deferred login and patient/doctor authentication. The standalone checkout is `AMAR-Connect/`. Its [record and PDF contract](../../AMAR-Connect/docs/PATIENT_HISTORY.md) defines the fields and display behavior. Track target verification in the [implementation status](IMPLEMENTATION_STATUS.md).
 
 #### 7.3.2 Website staff pilot — 11 December 2026
 
@@ -400,7 +402,7 @@ The 10 December 2026 update in Section 7.3.1 adds profile corrections and Storag
 
 As of 12 November 2026, the supplied upgrade plan says patient documents and subcollections are publicly readable without sign-in, website registration is public subject to validation and an atomic counter, and confirmed deletion is public. This is a temporary posture explicitly recorded in the supplied source. Patient health data is sensitive: before real-world deployment, review the access model, obtain appropriate authorization/consent, restrict access to authenticated authorized users, audit deletion, and test security rules. Do not treat public access as a production-healthcare security recommendation. The owner should explicitly approve any change to this posture.
 
-The public website can create a patient using registrar `57454201`; sender-created IDs use the sender's eight-hex radio suffix. A deleted ID is not reused. The directory opens the patient views defined in Section 7.3.1, including supplied transcripts. The supplied plan reports that no patient profiles were present at the time of its update; use preview/fictitious records only when clearly labelled as such.
+The public website can create a patient using registrar `57454201`; Module 1-created IDs use Module 1's eight-hex radio suffix. A deleted ID is not reused. The directory opens the patient views defined in Section 7.3.1, including supplied transcripts. The supplied plan reports that no patient profiles were present at the time of its update; use preview/fictitious records only when clearly labelled as such.
 
 ### 7.5 Planned consented patient/doctor access — 20 November 2026
 
@@ -414,7 +416,7 @@ Patient and doctor access must be authenticated, limited to the authorized patie
 
 Phase 2 extends the same patient/session architecture to audio. It is planned, not yet fully accepted as complete. The dated Whisper-specific items below are earlier candidates; the current standalone tester uses IndicConformer for Hindi/Bengali. Sections 14.1 and 14.8 govern model selection, integrated acceptance and the expanded language roadmap.
 
-- Capture audio from an external microphone on the sender Pi during an active patient session.
+- Capture audio from an external microphone on the Module 1 Pi during an active patient session.
 - Buffer audio locally with timestamps; run voice activity detection (VAD) and speaker processing on-device.
 - **Transcription runtime/model:** `whisper.cpp` with the Whisper **base** model in a compatible local format.
 - **VAD / speaker embeddings / diarization candidate:** Sherpa-ONNX with compatible local models.
@@ -429,7 +431,7 @@ Phase 2 extends the same patient/session architecture to audio. It is planned, n
 
 ### Phase 2 acceptance checks
 
-- Microphone captures usable audio on the sender.
+- Microphone captures usable audio on Module 1.
 - Whisper base transcribes locally with internet disabled.
 - Sherpa-ONNX VAD/speaker models run locally and differentiate at least two speakers with aligned timestamps.
 - Silence, noise, overlap, and uncertain identity do not create invented text or unsupported speaker names.
@@ -444,7 +446,7 @@ Phase 2 extends the same patient/session architecture to audio. It is planned, n
 - **ECG electrical safety:** do not attach electrodes to a person while the setup has an unsafe electrical path through mains-powered instruments, USB-connected equipment, or other connected hardware. The wiring guide calls for a battery-powered, appropriately isolated arrangement. The current project notes say a clean body-connected ECG result remains unverified because an appropriate battery/isolated arrangement was unavailable; software/setup work may continue, but live human ECG validation must wait for safe isolation.
 - **Never fake readings:** disconnected inputs, absent peaks, poor optical contact, sensor errors and stale data must be shown as unavailable/unreliable, not as invented values.
 - **Signal interpretation:** MAX30102 SpO₂ is an estimate. MLX90614 reports infrared surface temperature. ECG-derived rate is separate from optical heart rate and can be tentative. BMP180 measures ambient pressure, not blood pressure.
-- **Owner display decision (15 December 2026):** the tab and receiver dashboard now call the MLX90614 reading **Body temperature** and show it in Fahrenheit, at the owner's request. The stored field stays `object_c` in Celsius, the sensor remains an infrared surface measurement and no validated core-temperature claim is made; the interpretation requirement above is unchanged.
+- **Owner display decision (15 December 2026):** the tab and Module 0 dashboard now call the MLX90614 reading **Body temperature** and show it in Fahrenheit, at the owner's request. The stored field stays `object_c` in Celsius, the sensor remains an infrared surface measurement and no validated core-temperature claim is made; the interpretation requirement above is unchanged.
 - **Electrical:** use 3.3 V logic on Pi SDA/SCL; do not allow 5 V I²C pull-ups. Check the exact breakout's supply range and board revision. Raspberry Pi 5 has no built-in analog input; AD8232 OUTPUT must enter ADS1115 A0.
 - **Mechanical/IP:** an IP rating cannot be claimed from design intent alone. Validate the assembled enclosure, seams, buttons, ports, cable entries, thermal behavior and cleaning procedure against the target ingress rating.
 - **Patient privacy:** camera/audio/location collection must have a defined purpose, consent/notice, retention policy and access control before field deployment.
@@ -456,8 +458,8 @@ Phase 2 extends the same patient/session architecture to audio. It is planned, n
 ### Reported as implemented/deployed in supplied documents (verify against live hardware before sign-off)
 
 - Sensor dashboard baseline on Raspberry Pi 5 with MAX30102, ECG/ADS1115, MLX90614, DHT22 and BMP180.
-- Separate sender and receiver/gateway architecture with Zigbee protocol and browser dashboard.
-- Sender UI layout with patient header, main vitals area/waveforms, environmental cards, and Zigbee capsule control.
+- Separate Module 1 and Module 0 gateway architecture with Zigbee protocol and browser dashboard.
+- Module 1 UI layout with patient header, main vitals area/waveforms, environmental cards, and Zigbee capsule control.
 - Website deployed to Vercel with patient list/detail pages, filters, registration, deletion, status/freshness display and reserved transcript view.
 - Firestore rules and website build/test checks described in the supplied upgrade plan.
 - Patient ID format, patient/session association model, persistent queues, acknowledgements, and v2 recording flow are specified.
@@ -476,17 +478,17 @@ The current wiring guide includes DHT22 and BMP180, but these are prototype/envi
 - Validated LiDAR height-measurement geometry and repeatability.
 - GPS, camera and microphone hardware selection/integration beyond the specified future speech path.
 - Rugged enclosure design and verified IP rating.
-- Phase 2 offline transcription and speaker differentiation on the actual sender Pi.
+- Phase 2 offline transcription and speaker differentiation on the actual Module 1 Pi.
 - Review and hardening of the currently temporary public patient-data access model before use with real patient information.
 
 ## 11. Source organization and deployment references
 
-The supplied goal file specifies preserving prior versions and keeping the runnable sender project on the sender Pi under `/home/pi/Desktop/Immortals_Monitor` for the earlier sensor-monitor stage. Later v2 notes specify separate v2 deployment folders:
+The supplied goal file specifies preserving prior versions and keeping the runnable Module 1 project on the Module 1 Pi under `/home/pi/Desktop/Immortals_Monitor` for the earlier sensor-monitor stage. Later v2 notes specify separate v2 deployment folders:
 
 - Laptop: `Sender_v2` and `Receiver_v2` inside the existing project parent folder.
-- Sender Pi v2: `/home/pi/Desktop/Immortals_Monitor_v2`.
+- Module 1 Pi v2: `/home/pi/Desktop/Immortals_Monitor_v2`.
 - Module 2 kiosk, owner update 10 December 2026. The laptop sources are in [Module2_Tab](../../Module2_Tab/README.md) and the Zero 2 W launches the matching release at `/home/pi/Desktop/Immortals_Tab`. The operator UI follows the dashboard theme and supports English plus all 22 scheduled Indian languages. The current release scope is the tab UI and offline workflow. The display uses mini-HDMI with touch on a separate USB data connection. [Workflow brief](AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md) · [Pi screen gallery](../../artifacts/screenshots/module2/2026-12-10/README.md)
-- Receiver Pi v2: `/home/pi/Desktop/Immortals_Receiver_v2`.
+- Module 0 Pi v2: `/home/pi/Desktop/Immortals_Receiver_v2`.
 - Gateway Firebase configuration: `/home/pi/.config/immortals/firebase.json` (private runtime configuration; not a source file).
 - Laptop-only access notes were requested under `.work/PI_ACCESS.md`; keep credentials out of public project documentation and source control.
 - Keep original versions and backups. Retain the legacy sensor-only source, the latest verified Zigbee release, and an independent next-upgrade copy.
@@ -503,7 +505,7 @@ The supplied goal file specifies preserving prior versions and keeping the runna
 - Deliver a self-contained `main.py` entry point and autostart in the Pi desktop session.
 - Preserve original source and Zigbee code, keep the project in its agreed folder, and synchronize/hash-check laptop and Pi copies.
 
-### Stage B — patient-based sender v2
+### Stage B — patient-based Module 1 v2
 
 - Add touch-first Choose Patient/Add Patient and patient cache.
 - Implement stable patient ID allocation and monitoring-session context.
@@ -538,13 +540,13 @@ The supplied goal file specifies preserving prior versions and keeping the runna
 - Combine the transcript, VLM output, recorded vitals, available patient context, and provenance metadata as inputs to an offline Qwen model selected and benchmarked for Raspberry Pi 5 resource limits.
 - Produce a concise, clearly labelled case summary: what was reported, what the supplied images/documents appear to contain, what measurements were captured, what information is missing/uncertain, and general next-step suggestions for review by a qualified health professional.
 - Treat all model output as decision-support information, not a diagnosis, prescription, or replacement for a clinician. Include uncertainty and escalation language for concerning findings; do not invent facts or infer unreadable report values.
-- Persist transcripts, image references, VLM descriptions, generated summaries, model/version metadata and capture timestamps locally. Synchronize patient-linked records through the gateway over Zigbee; a separately designed network route to the gateway may be used where available. The sender must not gain direct Firebase credentials. Large original images may require a separately tested transfer path, compression, chunking, or deferred upload because Zigbee bandwidth is limited.
+- Persist transcripts, image references, VLM descriptions, generated summaries, model/version metadata and capture timestamps locally. Synchronize patient-linked records through the gateway over Zigbee; a separately designed network route to the gateway may be used where available. The Module 1 must not gain direct Firebase credentials. Large original images may require a separately tested transfer path, compression, chunking, or deferred upload because Zigbee bandwidth is limited.
 - Display the summary and its source evidence to the operator, with a way to review the original transcript/image and correct obvious capture or transcription errors before finalizing where feasible.
 
 ## 13. Acceptance checklist
 
 ### Field workflow and patient records
-- [ ] Device boots and operates without internet at the sender.
+- [ ] Device boots and operates without internet on Module 1.
 - [ ] Touch-only patient selection, ID search and virtual keyboard work on the actual display.
 - [ ] New patient requires validated name, age and sex; ID persists across restart and is never reused.
 - [ ] Duplicate names remain distinct; every recording is bound to the correct patient and monitoring session.
@@ -563,8 +565,8 @@ The supplied goal file specifies preserving prior versions and keeping the runna
 
 ### Wireless, gateway and cloud
 - [ ] Zigbee ON forwards permitted records; OFF stops forwarding but does not stop acquisition/display.
-- [ ] Sender radio loss does not block sensing or UI; unsent records persist.
-- [ ] Receiver validates and durably stores complete records before gateway acknowledgement.
+- [ ] Module 1 radio loss does not block sensing or UI; unsent records persist.
+- [ ] Module 0 validates and durably stores complete records before gateway acknowledgement.
 - [ ] Gateway internet loss does not block Zigbee reception; upload recovers automatically.
 - [ ] Retries do not duplicate history or overwrite newer latest values.
 - [ ] Patient list and application acknowledgements synchronize bidirectionally.
@@ -616,14 +618,14 @@ flowchart TD
 
 ### 14.3 Processing responsibilities
 
-1. **Audio capture and transcription:** capture audio only for the active patient session and transcribe it on the sender using an offline model. Select a model based on measured Bengali, Hindi and English accuracy, memory use, latency, licensing and sustained operation on Raspberry Pi 5. Existing project notes mention whisper.cpp with Whisper base and Sherpa-ONNX for voice activity detection/speaker embeddings as candidates; these are not proof that the selected stack meets multilingual requirements. Benchmark with natural speech, local accents, background noise, code-switching and multiple speakers.
+1. **Audio capture and transcription:** capture audio only for the active patient session and transcribe it on Module 1 using an offline model. Select a model based on measured Bengali, Hindi and English accuracy, memory use, latency, licensing and sustained operation on Raspberry Pi 5. Existing project notes mention whisper.cpp with Whisper base and Sherpa-ONNX for voice activity detection/speaker embeddings as candidates; these are not proof that the selected stack meets multilingual requirements. Benchmark with natural speech, local accents, background noise, code-switching and multiple speakers.
 2. **Speaker differentiation:** use session-scoped labels such as `Speaker 1` and `Speaker 2` unless identity has been confirmed. Do not automatically infer that a speaker is the patient or a doctor. Mark overlapping, unclear or low-confidence speech as uncertain.
 3. **Camera and prior records:** capture a document image only with the operator's action and appropriate permission. Keep original images, capture time, patient ID and session ID. A VLM may describe the page and extract visible text, but must distinguish visible evidence from interpretation and flag blur, glare, cropping, low confidence or unreadable text.
 4. **Vision-language model (VLM):** process captured medical-report images locally on Pi 5, using local OCR where appropriate. Its output should describe what is visibly present and provide extracted text/fields with confidence or uncertainty markers when supported. Unreadable or unsupported content remains explicitly unavailable; a cloud service must not become a dependency of this offline workflow. The model must not convert a visual impression into a confirmed diagnosis.
 5. **Vital-sign checking:** acquire measurements through the sensor-processing path and check units, original capture times, freshness, missing inputs and signal-quality states before presenting them to the LLM. Keep optical heart rate separate from ECG-derived/candidate rate and retain the master measurement labels. Any automated range/escalation rules require defined, clinically reviewed thresholds and validation; the LLM must not invent, replace or silently repair sensor values. Its contextual review may identify missing or contradictory evidence for human review without declaring a diagnosis.
 6. **Offline LLM and Qwen model:** pass the available medical-conversation transcript, medical-report extraction/VLM description, measured vitals and relevant patient context to a locally runnable large language model. Qwen remains the planned model family. No cloud LLM is required for summary or AI-suggestion generation. The exact Qwen model/quantization is an open engineering choice until tested for RAM, CPU, thermal performance, response time and output quality on the actual Pi 5.
 7. **Generated summary and AI suggestions:** produce a short structured result with (a) reported concerns and history, (b) what the captured medical reports visibly state, (c) the current measured vitals and their quality, (d) missing/contradictory/uncertain information, and (e) cautious general AI suggestions for follow-up or clinician review. Every statement should be traceable to a transcript segment, image/document extraction or measured value where possible. Target Bengali, Hindi and English for the operator-selected output language; validate wording and preservation of medical meaning for each language. Retain the original transcript/report text alongside any translated presentation and clearly label generated or translated content.
-8. **Local persistence and sync:** save the transcript, image reference/original image, VLM output, summary, AI suggestions, source references, output language, review state, model identifiers, capture timestamps, patient ID and monitoring-session ID. Maintain a durable outbox and retry/acknowledgement handling. The receiver/gateway remains the only Firebase client under the current architecture.
+8. **Local persistence and sync:** save the transcript, image reference/original image, VLM output, summary, AI suggestions, source references, output language, review state, model identifiers, capture timestamps, patient ID and monitoring-session ID. Maintain a durable outbox and retry/acknowledgement handling. Module 0 gateway remains the only Firebase client under the current architecture.
 
 ### 14.4 Safety, privacy and reliability requirements
 
@@ -634,7 +636,7 @@ flowchart TD
 - Include model name/version, prompt/schema version where appropriate, and source references in stored outputs so results can be audited and reproduced.
 - Validate that speech/VLM/Qwen processing cannot freeze sensor acquisition, touchscreen response, local recording or Zigbee delivery. Use bounded queues, independent workers, explicit backlog/error states and thermal/resource monitoring.
 - Avoid sending raw audio by Zigbee unless separately justified and tested; the initial design sends transcript text and metadata. Image transfer is a separate bandwidth/size decision: Zigbee payload limits must be measured before attempting full-resolution image transfer. Where needed, queue images for a suitable gateway route while still syncing text/metadata over Zigbee.
-- A network connection from the sender, if added later, must still route records to the gateway under a defined authenticated protocol; it does not grant the sender direct Firebase access under the current architecture.
+- A network connection from Module 1, if added later, must still route records to the gateway under a defined authenticated protocol; it does not grant Module 1 direct Firebase access under the current architecture.
 
 ### 14.5 Data and website additions
 
@@ -653,7 +655,7 @@ These are proposed logical records, not a claim that the current Firestore schem
 Suggested milestone sequence:
 
 1. **Milestone 1 — freeze scope and interfaces:** confirm supported languages, sensor list, image/document workflow, patient/session schema, transfer rules, and model evaluation criteria.
-2. **Milestone 2 — reliable core device:** complete patient selection/registration, sensor readings, local records, Zigbee sender/gateway acknowledgements, offline outboxes and recovery.
+2. **Milestone 2 — reliable core device:** complete patient selection/registration, sensor readings, local records, Zigbee Module 1/Module 0 acknowledgements, offline outboxes and recovery.
 3. **Milestone 3 — multilingual speech:** benchmark and select the local transcription model; verify Bengali, Hindi and English with representative speakers/noise and store patient-linked transcripts.
 4. **Milestone 4 — camera and VLM:** capture reports locally, preserve originals, and verify readable-text extraction and uncertainty handling on representative document images.
 5. **Milestone 5 — Qwen summary:** run the chosen quantized offline Qwen model on the Pi 5; produce evidence-linked summaries and general suggestions, with clear uncertainty and no fabricated facts.
@@ -770,7 +772,7 @@ User requirements, including follow-up instructions:
 
 - Preserve existing versions. Create `Sender_v2` and `Receiver_v2` inside the
   current laptop parent folder and separate v2 folders on the correct Pis.
-- Design for health checkups in remote places: sender has no internet/Firebase
+- Design for health checkups in remote places: Module 1 has no internet/Firebase
   connection; only the gateway has Firebase access. Bidirectional Zigbee carries
   patient lists, recordings and application acknowledgements.
 - Touch-only Choose/Add Patient flow with proper name/ID search and a virtual
@@ -787,7 +789,7 @@ User requirements, including follow-up instructions:
 - Latest flow: auto-record stable complete readings; Record Again discards the
   unsent draft and restarts that patient; Sync All Saved Data releases earlier
   recordings. Rounded popup corners/shadows/blur and bolder headings are required.
-- Sender shows gateway status; only the gateway has a Firebase connection.
+- Module 1 shows gateway status; only the gateway has a Firebase connection.
 
 - Read the local old code and wiring guide and the updated `/home/pi/Downloads/pi5_sensor_monitor.py`.
 - Repair DHT22 and compute meaningful heart rate (bpm) and estimated blood oxygen saturation (SpO2 percent) from MAX30102 samples.
@@ -799,7 +801,7 @@ User requirements, including follow-up instructions:
 - Preserve `pi5_sensor_monitor.py` and remove unneeded old project files after a verified backup.
 - Ask the user for a finger placement test when ready.
 - Latest update: the user has now connected the body pads and ECG module. Enable and verify the live ECG waveform after confirming Pi connectivity; the earlier deferral for missing pads is superseded. Do not manufacture a heartbeat from disconnected input.
-- Include one `project.md` with components, pin mapping, environment setup, current architecture, and the planned sender Pi / Zigbee / receiver Pi / laptop architecture.
+- Include one `project.md` with components, pin mapping, environment setup, current architecture, and the planned Module 1 Pi / Zigbee / Module 0 Pi / laptop architecture.
 - Keep matching project source copies on the laptop and Pi and verify their hashes. Virtual environments remain platform-specific.
 - Keep top-left heart rate exclusively from MAX30102; show ECG-derived bpm separately in the lower ECG panel.
 - Latest scope limit: the user has no battery/isolated power arrangement and asks to finish everything possible with the current adapter-powered setup. A clean body-connected ECG result remains unverified and is deferred; do not require an unavailable battery to finish the authorized software/setup work.
@@ -810,37 +812,37 @@ User requirements, including follow-up instructions:
 
 The active goal includes these additions. The goal-status API supports status changes only; this file records the expanded acceptance criteria.
 
-## Zigbee sender stage - 11 November 2026 (supersedes UI-only restriction above)
+## Zigbee Module 1 stage - 11 November 2026 (supersedes UI-only restriction above)
 
-- Connect to the current sender Pi over SSH, inspect deployed project and old working senders.
+- Connect to the current Module 1 Pi over SSH, inspect the deployed project and earlier Module 1 working copies.
 - Integrate Zigbee into the self-contained sensor monitor and send all displayed sensor measurements and waveform snapshots.
 - Wire the existing ON/OFF capsule to the backend; preserve independent sensor acquisition and local display during radio delays or failures.
-- Keep the old sender sources and synchronize the delivered project source with the laptop.
+- Keep the old Module 1 sources and synchronize the delivered project source with the laptop.
 - Document SSH credentials in a laptop-local access note as explicitly requested by the owner (`.work/PI_ACCESS.md`).
-- The owner confirmed the receiver is off/unavailable and requested completion of sender testing only.
-- Prepare the new receiver on the laptop only after the owner provides the old receiver code. It belongs on another Pi, not this sender Pi; it is outside this stage.
+- The owner confirmed Module 0 is off/unavailable and requested completion of Module 1 testing only.
+- Prepare the new Module 0 on the laptop only after the owner provides the old Module 0 code. It belongs on another Pi, not this Module 1 Pi; it is outside this stage.
 
-## Receiver integration stage - supersedes the earlier receiver deferral
+## Module 0 integration stage - supersedes the earlier Module 0 deferral
 
-- Owner supplied SSH `pi@immortals-recv.local` and authorized updating its receiver code and end-to-end testing.
-- Record receiver SSH credentials and connection information in the laptop access document.
-- Inspect and preserve original receiver code, deploy the compatible receiver to that Pi, and keep its source on the laptop.
-- Verify actual RF reception of all sensor values and waveforms, browser display, finger placement/removal, sender OFF/ON, freshness, recovery and startup.
-- Receiver runs on the separate Pi only. Sender acquisition and display must remain independent of radio and receiver failures.
+- Owner supplied SSH `pi@immortals-recv.local` and authorized updating its Module 0 code and end-to-end testing.
+- Record Module 0 SSH credentials and connection information in the laptop access document.
+- Inspect and preserve original Module 0 code, deploy the compatible Module 0 to that Pi, and keep its source on the laptop.
+- Verify actual RF reception of all sensor values and waveforms, browser display, finger placement/removal, Module 1 OFF/ON, freshness, recovery and startup.
+- Module 0 runs on the separate Pi only. Module 1 acquisition and display must remain independent of radio and Module 0 failures.
 
 ## Live transport and source organization stage - 11 November 2026
 
-- Keep laptop source in Sender and Receiver, synchronized/hash-verified to the respective Pi 5 projects.
+- Keep laptop source in Module 1 and Module 0, synchronized/hash-verified to the respective Pi 5 projects.
 - Reduce the reported 20-50 second delay to a measured millisecond-scale live path, preserving acquisition/display independence.
-- Retain three sender versions: actual old sensor-only source, latest verified Zigbee release, and an independent runnable copy ready for the next UI/features upgrade.
+- Retain three Module 1 versions: actual old sensor-only source, latest verified Zigbee release, and an independent runnable copy ready for the next UI/features upgrade.
 - Document version purpose, active startup, synchronization, baud settings, timing changes, actual hardware measurements and sensor acquisition limits.
 - Inspect/change and verify radio baud settings through the Pis; the owner should not need XCTU or a firmware change.
 - Verify real finger data and both waveforms, ON/OFF, stale clearing, recovery and browser display. The owner placed a finger and authorized removal after the completed capture.
 - UI/features redesign is the next stage. Only refresh/freshness behavior is part of this stage.
 
-## Sender screen UI stage — 11 November 2026
+## Module 1 screen UI stage — 11 November 2026
 
-- Update laptop Sender source and deploy the matching code to the sender Pi.
+- Update laptop Module 1 source and deploy the matching code to the Module 1 Pi.
 - Show Patient Information, Patient Vitals, and Environmental Data on its screen.
 - Latest layout direction: patient information is a top header; vitals use the
   main and largest area; environmental data uses small cards along the right edge.
@@ -861,7 +863,7 @@ The active goal includes these additions. The goal-status API supports status ch
 
 **Temporary access update — 12 November 2026:** Patient documents and their
 subcollections are publicly readable without sign-in at the owner's request.
-New patient registration is also available without sign-in, using the sender v2
+New patient registration is also available without sign-in, using Module 1 v2
 ID format with website registrar `57454201` and an atomic daily counter. Existing
 profiles cannot be edited by browser clients; sensor creation/edits and access-list
 reads remain blocked. A confirmed Delete patient action removes the profile and
@@ -875,19 +877,19 @@ support WhatsApp and other Open Graph/Twitter previews.
 
 **Date:** 12 November 2026  
 **Status:** Website deployed to Vercel. Patient viewing, registration, and confirmed
-deletion are temporarily public without sign-in. Sender/gateway v2 implementation
+deletion are temporarily public without sign-in. Module 1/Module 0 gateway v2 implementation
 is documented below; complete hardware acceptance checks and Phase 2 speech
 processing remain outstanding.
 
 ## Project objective
 
-### Sender/gateway v2 update — 12 November 2026
+### Module 1/Module 0 gateway v2 update — 12 November 2026
 
-The device is intended for health checkups in remote places. The sender works
+The device is intended for health checkups in remote places. Module 1 works
 without internet and has no Firebase access. It sends patient records over
 Zigbee to a separate gateway; only the gateway connects to Firebase using its
 internet link. Patient-list synchronization and upload acknowledgements return
-to the sender over Zigbee. The website reads the resulting Firebase records.
+to Module 1 over Zigbee. The website reads the resulting Firebase records.
 
 The confirmed v2 flow replaces automatic live forwarding for this release:
 **Choose/Add Patient → confirm → check vitals → automatically record stable complete
@@ -906,9 +908,9 @@ recordings. The final main screen has organized controls/status, bolder headings
 soft shadows and rounded popups over a blurred background.
 
 The exact same **IMM-YYYYMMDD-DEVICE8-COUNTER** `patient_id` is displayed on the
-sender, carried in readings, used as the Firestore patient document key and
+Module 1, carried in readings, used as the Firestore patient document key and
 shown on the website; for example `IMM-20261112-408DF0F0-00001`. The date is India
-time; DEVICE8 is the configured sender's radio suffix; the daily counter survives
+time; DEVICE8 is the configured Module 1's radio suffix; the daily counter survives
 restart. A separate `patient_uuid` remains available internally. This supersedes
 the earlier proposal to use UUIDs as the primary/displayed patient ID. Duplicate
 names remain distinct. Submission and monitoring-session IDs are separate UUIDs.
@@ -916,7 +918,7 @@ names remain distinct. Submission and monitoring-session IDs are separate UUIDs.
 The laptop parent folder is unchanged. New releases are in `Sender_v2` and
 `Receiver_v2`; deployed folders are `/home/pi/Desktop/Immortals_Monitor_v2` and
 `/home/pi/Desktop/Immortals_Receiver_v2`. Original versions are preserved. See
-[sender v2](Sender_v2/README.md), [gateway v2](Receiver_v2/README.md), and
+[Module 1 v2](Sender_v2/README.md), [Module 0 gateway v2](Receiver_v2/README.md), and
 [patient protocol](Sender_v2/ZIGBEE_PROTOCOL.md).
 
 Persistent outboxes retain patient association and original capture times.
@@ -927,16 +929,16 @@ replace newer latest readings. Saved values remain labelled as recordings;
 upload time does not make an old reading live. Phase 2 speech remains future work.
 
 Upgrade Immortals into a patient-based vitals and speech monitoring platform.
-The first Raspberry Pi is the sender and sensor device. The second Raspberry Pi
-is the receiving gateway. Both phases use the path **sender Pi → Zigbee → receiver
-Pi/gateway → Firebase → website/dashboard**.
+The first Raspberry Pi is Module 1, the sensor device. The second Raspberry Pi
+is Module 0, the gateway. Both phases use the path **Module 1 Pi → Zigbee → Module 0
+gateway → Firebase → website/dashboard**.
 
-**Phase 1** adds the sender UI flow for choosing an existing patient or creating
+**Phase 1** adds the Module 1 UI flow for choosing an existing patient or creating
 a new patient with name, age, and sex before scanning vitals. Patient-associated
 readings are saved in Firebase. The website lists patients, and clicking a name
 opens that patient's profile, details, vitals, and monitoring status.
 
-**Phase 2** adds an external microphone to the sender Pi, offline transcription
+**Phase 2** adds an external microphone to the Module 1 Pi, offline transcription
 using **whisper.cpp with the Whisper base model**, and local speaker differentiation
 using **Sherpa-ONNX**. Speaker-labelled transcripts follow the same Zigbee and
 Firebase path and appear as a selectable option on the patient's website page.
@@ -945,20 +947,20 @@ Firebase path and appear as a selectable option on the patient's website page.
 
 | Phase | Target | Scope status | Completion condition |
 |---|---|---|---|
-| **Phase 1 — Patient UI, Firebase gateway, and website** | Select/create a patient on the sender, scan vitals, deliver patient-associated readings through Zigbee to Firebase, and display patient lists and details on the website. | Defined; all patient-selection and creation UI changes belong to Phase 1. | The patient-to-vitals-to-website flow passes the Phase 1 acceptance checks. |
-| **Phase 2 — Offline speech and speaker differentiation** | Capture external-microphone audio on the sender, transcribe with whisper.cpp base, differentiate speakers with Sherpa-ONNX, and deliver labelled transcripts through Zigbee and Firebase to the website. | Defined; model packaging and performance need hardware validation. | The offline speech-to-patient-transcript flow passes the Phase 2 acceptance checks. |
+| **Phase 1 — Patient UI, Firebase gateway, and website** | Select/create a patient on Module 1, scan vitals, deliver patient-associated readings through Zigbee to Firebase, and display patient lists and details on the website. | Defined; all patient-selection and creation UI changes belong to Phase 1. | The patient-to-vitals-to-website flow passes the Phase 1 acceptance checks. |
+| **Phase 2 — Offline speech and speaker differentiation** | Capture external-microphone audio on Module 1, transcribe with whisper.cpp base, differentiate speakers with Sherpa-ONNX, and deliver labelled transcripts through Zigbee and Firebase to the website. | Defined; model packaging and performance need hardware validation. | The offline speech-to-patient-transcript flow passes the Phase 2 acceptance checks. |
 
 The phases in this document define the full upgrade scope. The website portion
 has been delivered; the existing sensor and live Zigbee releases remain the
-starting point for the remaining sender and gateway work.
+starting point for the remaining Module 1 and gateway work.
 
 ## Existing project baseline
 
 The current source and release notes describe:
 
-- **Sender Pi:** sensor acquisition, local touchscreen dashboard, and Zigbee
+- **Module 1 Pi:** sensor acquisition, local touchscreen dashboard, and Zigbee
   transmission controlled by the existing ON/OFF button.
-- **Receiver Pi:** Zigbee reception, packet validation, live readings, and a
+- **Module 0 Pi:** Zigbee reception, packet validation, live readings, and a
   local browser dashboard.
 - **Current measurements:** MAX30102 optical heart rate and estimated SpO2;
   ECG waveform and separately labelled ECG rates; MLX90614 surface and ambient
@@ -966,7 +968,7 @@ The current source and release notes describe:
 - **Current transport:** a live Zigbee protocol with independent acquisition,
   radio, and display workers, plus explicit freshness and signal-quality handling.
 
-See [Sender project](Sender/project.md), [Receiver project](Receiver/project.md),
+See [Module 1 project](Sender/project.md), [Module 0 project](Receiver/project.md),
 [current release notes](Receiver/UPGRADE_NOTES.md), and
 [current Zigbee protocol](Receiver/ZIGBEE_PROTOCOL.md) for the existing implementation.
 
@@ -981,28 +983,28 @@ Firestore reads are configured; all browser writes are denied. The final build,
 seven measurement-model tests, six rule tests, and authorized production reads
 passed. The database currently has no patient profiles. Fictional records are
 available only in the explicitly labelled `?view=preview` workspace. This does
-not complete sender patient registration or the receiving gateway's uploads.
+not complete Module 1 patient registration or the receiving gateway's uploads.
 
-**Current UI increment — 11 November 2026:** The sender screen now has a patient
+**Current UI increment — 11 November 2026:** The Module 1 screen now has a patient
 information header, a large vitals area with both waveforms, and compact
 environmental cards along the right edge. It uses Demo Patient / DEMO-001
 placeholders. The MLX90614 surface measurement appears under patient vitals as
 body temperature, explicitly labelled infrared surface. This deployed layout
 increment precedes the patient-selection/registration and Firebase work below.
-See [sender UI release notes](Sender/UI_UPDATE_NOTES.md) for verification.
+See [Module 1 UI release notes](Sender/UI_UPDATE_NOTES.md) for verification.
 
 ### 1. Target architecture
 
 ```mermaid
 flowchart TD
-    Start[Sender Pi: first screen] --> Choice{Choose patient or add patient}
+    Start[Module 1 Pi: first screen] --> Choice{Choose patient or add patient}
     Choice -->|Existing patient| Existing[Select patient and verify patient ID]
     Choice -->|New patient| Form[Add patient: name, age, sex]
     Form --> Create[Create and persist unique patient ID]
     Existing --> Session[Confirm patient and start monitoring session]
     Create --> Session
-    Session --> Vitals[Scan vitals on sender Pi]
-    Vitals --> Local[Sender local dashboard]
+    Session --> Vitals[Scan vitals on Module 1 Pi]
+    Vitals --> Local[Module 1 local dashboard]
     Vitals -->|Readings with patient and session IDs| Zigbee[Zigbee wireless link]
     Create -->|Patient registration event| Zigbee
     Session -->|Patient session event| Zigbee
@@ -1015,16 +1017,16 @@ flowchart TD
 
 The second Pi needs an internet connection to reach Firebase. Sensor data still
 travels between the Pis over Zigbee. The website reads the cloud database, so a
-remote viewer does not need a direct connection to the receiver's local network.
+remote viewer does not need a direct connection to Module 0's local network.
 
 **Selected services:** Cloud Firestore for patient profiles and readings,
 Firebase Authentication for website access, and Vercel for the Next.js website.
 The Firebase web configuration is set in Vercel's production, preview, and
 development environments. Gateway Admin SDK credentials stay on the second Pi.
 
-### 2. Sender patient UI flow
+### 2. Module 1 patient UI flow
 
-The first screen on the sender must offer **Choose Patient** and **Add Patient**.
+The first screen on Module 1 must offer **Choose Patient** and **Add Patient**.
 A patient monitoring session and its vitals recording/transmission start only
 after a valid patient has been selected or created and confirmed. Phase 2 audio
 capture follows the same gate. Patient-list and other control exchanges can run
@@ -1041,7 +1043,7 @@ before selection.
 
 1. Open **Add Patient** when the patient is not already registered.
 2. Enter the required fields: **name, age, and sex**. Validate the form before saving.
-3. Create a stable, unique patient ID and persist the patient record on the sender.
+3. Create a stable, unique patient ID and persist the patient record on Module 1.
 4. Display the created patient and ID, then continue to the vitals dashboard.
 5. Send the patient registration, session context, and vitals over Zigbee to the
    gateway. The gateway saves them under that patient ID in Firebase.
@@ -1051,22 +1053,22 @@ The monitoring screen must always show the active patient's name and ID. A
 to the patient selector. Background sensor workers can continue operating, but
 unassigned samples must not be saved as another patient's measurements.
 
-The sender keeps a persistent local patient cache. Synchronize the available
+Module 1 keeps a persistent local patient cache. Synchronize the available
 patient list and registration results through a bidirectional Zigbee control
 exchange with the gateway, which accesses Firebase. This avoids requiring a
-direct Firebase connection on the sender. An uncached patient ID must be resolved
+direct Firebase connection on Module 1. An uncached patient ID must be resolved
 or the patient explicitly registered before starting that patient's session.
 During a gateway/cloud outage, known cached patients and locally created patients
 can be used with a clearly displayed pending-sync state.
 
 ### 3. Receiving gateway responsibilities
 
-The receiver will extend its existing application to:
+Module 0 will extend its existing application to:
 
 1. Receive and reconstruct Zigbee packets, extending the current validated
    protocol for patient registration, patient-list requests, and session events.
 2. Validate the explicit patient and monitoring-session context carried by the
-   sender, and reconcile patient registrations before publishing their readings.
+   Module 1, and reconcile patient registrations before publishing their readings.
 3. Preserve measurement values, units, capture times, source identity, null values,
    signal-quality labels, and available pulse/ECG waveform data.
 4. Save the patient-associated readings to Firebase through a separate worker.
@@ -1092,7 +1094,7 @@ newer latest reading or make old data appear live.
   ID that can be generated offline; a shorter display code can be added separately.
 - Patient names are display fields; the database uses the ID as the record key.
   Two patients with the same name must remain separate.
-- The sender's Phase 1 UI creates/selects the patient and binds the active sender
+- Module 1's Phase 1 UI creates/selects the patient and binds the active Module 1
   device to a separate `monitoring_session_id` before scanning begins.
 - Every reading carries `patient_id`, `monitoring_session_id`, device ID, and
   capture time. The Zigbee radio address and transport session identify hardware
@@ -1103,9 +1105,9 @@ newer latest reading or make old data appear live.
 - Ambiguous or unassigned data must be held separately until its association is
   resolved; a patient name alone is never sufficient for assignment.
 
-The current receiver accepts one configured sender. Phase 1 can list multiple
+The current Module 0 accepts one configured Module 1. Phase 1 can list multiple
 registered patients and show their stored details, while live monitoring follows
-the active device assignment. Simultaneous reception from multiple sender Pis
+the active device assignment. Simultaneous reception from multiple Module 1 Pis
 requires additional requirements and implementation.
 
 ### 5. Proposed Firebase data structure
@@ -1177,9 +1179,9 @@ implementation; cloud writes should not run synchronously for every RF fragment.
 | Page or workflow | Required behavior |
 |---|---|
 | Sign-in | Optional during temporary public access; retain authentication for future private access. |
-| Patient registration visibility | Display patients created on the sender once the gateway synchronizes their profiles into Firebase. |
+| Patient registration visibility | Display patients created on the Module 1 once the gateway synchronizes their profiles into Firebase. |
 | Patient list | Show all registered patients without sign-in, including patient name, unique ID, monitoring status, and last measurement time. |
-| New patient | Save a validated name/age/sex profile with the sender v2 ID format and an atomic website registration counter. |
+| New patient | Save a validated name/age/sex profile with the Module 1 v2 ID format and an atomic website registration counter. |
 | Delete patient | Confirm the selected patient's name/ID, then delete its profile and cloud monitoring, reading, session, and transcript documents. |
 | Patient detail | Open when a patient name is clicked; show that patient's name, ID, entered profile details, vitals, and available waveforms. |
 | Live updates | Refresh the selected patient's readings as new data reaches Firebase. |
@@ -1192,16 +1194,16 @@ and available pulse/ECG graphs. Qualified ECG heart rate and provisional ECG
 candidate rate must remain separate; unreliable estimates retain their label.
 
 Freshness must be recalculated as time passes, even when Firebase sends no new
-update. A stopped sender or disconnected gateway must cause the website to mark
+update. A stopped Module 1 or disconnected gateway must cause the website to mark
 the last reading stale. Upload time is not measurement time, and an internet
 connection must not hide the age of the original sensor data.
 
 ### 7. Access and configuration
 
-Keep Firebase gateway credentials on the receiver Pi, outside website assets and
+Keep Firebase gateway credentials on the Module 0 Pi, outside website assets and
 source-control files. Current rules allow public patient reads, validated website
 registration, and patient deletion. Authentication is optional for now; restore
-authorized patient access when private mode is requested. The gateway writes validated sender
+authorized patient access when private mode is requested. The gateway writes validated Module 1
 registrations, session records, and measurements. Any additional website profile
 editing must follow the same patient-ID and session rules.
 
@@ -1209,11 +1211,11 @@ editing must follow the same patient-ID and session rules.
 
 1. Select the Firebase project, database, access roles, upload frequency, and
    retention policies.
-2. Build the sender's Choose Patient / Add Patient first screen, name-age-sex form,
+2. Build Module 1's Choose Patient / Add Patient first screen, name-age-sex form,
    unique-ID creation, patient cache, and monitoring-session flow.
-3. Extend sender and receiver together for patient-context messages, registration,
+3. Extend Module 1 and Module 0 together for patient-context messages, registration,
    list synchronization, and application acknowledgements while preserving vitals.
-4. Add the independent Firebase upload worker to the receiver.
+4. Add the independent Firebase upload worker to Module 0.
 5. Build the website patient list, detail page, and reserved transcripts option.
 6. Verify patient-specific storage, duplicate prevention, buffering, patient
    changes, and recovery with real Zigbee data.
@@ -1222,14 +1224,14 @@ editing must follow the same patient-ID and session rules.
 
 ### 9. Phase 1 acceptance criteria
 
-- [ ] The sender starts with Choose Patient / Add Patient before patient scanning.
+- [ ] Module 1 starts with Choose Patient / Add Patient before patient scanning.
 - [ ] Selecting an existing patient by its specific ID opens monitoring for that
       patient after confirmation.
 - [ ] Add Patient requires name, age, and sex; successful creation persists a
       unique ID and allows that patient's vitals session to start.
 - [ ] The monitoring screen shows the active patient; ending/changing patient
       creates a new session without misassigning pending or late readings.
-- [ ] Sender patient-list/cache synchronization, pending registrations, and
+- [ ] Module 1 patient-list/cache synchronization, pending registrations, and
       control acknowledgements work through the gateway.
 - [ ] The second Pi receives real sensor data over the existing Zigbee link.
 - [ ] Each registered patient has a unique ID and a separately stored profile.
@@ -1241,42 +1243,42 @@ editing must follow the same patient-ID and session rules.
 - [ ] The detail page shows entered patient details, vitals, units, timestamps,
       signal-quality labels, and available pulse/ECG graphs.
 - [ ] New readings update the website; missing and stale readings are displayed
-      correctly, including when the sender is OFF or the gateway loses internet.
-- [ ] Internet loss does not block reception, sender acquisition, or local display;
+      correctly, including when Module 1 is OFF or the gateway loses internet.
+- [ ] Internet loss does not block reception, Module 1 acquisition, or local display;
       buffered uploads recover within the defined storage policy.
 - [ ] Upload retries do not duplicate records or overwrite newer latest data.
-- [ ] Receiver restart restores the cloud worker and pending uploads without
+- [ ] Module 0 restart restores the cloud worker and pending uploads without
       presenting saved old readings as live.
 - [ ] Temporary public reads, validated registration, and deletion work without
       sign-in; browser measurement/profile edits and access-list operations are denied.
 
-**Phase 1 deliverable:** A sender UI that selects or creates a patient before
-scanning vitals, plus delivery through Zigbee to the receiver gateway and Firebase,
+**Phase 1 deliverable:** A Module 1 UI that selects or creates a patient before
+scanning vitals, plus delivery through Zigbee to the Module 0 gateway and Firebase,
 and a website with patient lists, individual profiles, and patient-specific vitals.
 
 ## Phase 2 — Offline speech and speaker differentiation
 
 ### 1. Target and selected software
 
-Connect an external microphone to the **sender Pi**, capture speech during an
+Connect an external microphone to the **Module 1 Pi**, capture speech during an
 active patient monitoring session, transcribe it locally, and differentiate the
-speakers. Deliver the resulting speaker-labelled text to the receiver gateway over
+speakers. Deliver the resulting speaker-labelled text to the Module 0 gateway over
 Zigbee, save it in Firebase under the same patient ID and monitoring-session ID,
 and make it available through the website's **Transcripts** option.
 
 | Component | Planned choice | Responsibility |
 |---|---|---|
-| External microphone | Pi-compatible external microphone; exact device to be selected/tested. | Capture speech on the sender Pi. |
-| Offline transcription runtime | **whisper.cpp** on sender ARM64 Linux. | Run transcription locally without a cloud speech API. |
+| External microphone | Pi-compatible external microphone; exact device to be selected/tested. | Capture speech on the Module 1 Pi. |
+| Offline transcription runtime | **whisper.cpp** on Module 1 ARM64 Linux. | Run transcription locally without a cloud speech API. |
 | Transcription model | **Whisper base** model in whisper.cpp-compatible format. | Convert captured speech to text. |
 | Local speech/speaker toolkit | **Sherpa-ONNX** with compatible VAD and speaker models. | Detect voice activity, produce speaker embeddings, and support offline diarization. |
-| Speaker association | Diarization/clustering and timestamp alignment on the sender. | Attach speaker labels to transcript segments. |
+| Speaker association | Diarization/clustering and timestamp alignment on the Module 1. | Attach speaker labels to transcript segments. |
 | Delivery | Existing Zigbee link, extended for transcript events. | Carry patient-associated transcript text and metadata to the gateway. |
 | Storage and viewing | Firebase and the patient's website Transcripts option. | Save and fetch speaker-labelled transcript records. |
 
 Sherpa-ONNX is the selected candidate for local VAD, speaker embeddings, and
 diarization on ARM64/Raspberry Pi. Select and verify the actual models, runtime
-build, dependencies, and performance on the deployed sender before release.
+build, dependencies, and performance on the deployed Module 1 before release.
 The requested transcription choice is whisper.cpp **base**; model quantization,
 language settings, and worker sizing are implementation choices to benchmark.
 
@@ -1284,7 +1286,7 @@ language settings, and worker sizing are implementation choices to benchmark.
 
 ```mermaid
 flowchart TD
-    Patient[Active patient and monitoring session on sender] --> Mic[External microphone capture]
+    Patient[Active patient and monitoring session on Module 1] --> Mic[External microphone capture]
     Mic --> Buffer[Timestamped local audio buffer]
     Buffer --> VAD[Sherpa-ONNX voice activity detection]
     VAD --> Speech[Detected speech segments]
@@ -1294,7 +1296,7 @@ flowchart TD
     Speakers --> Align
     Align --> Events[Transcript events with patient and session IDs]
     Events --> Zigbee[Zigbee transfer alongside vitals]
-    Zigbee --> Gateway[Receiver Pi: validate and reconstruct]
+    Zigbee --> Gateway[Module 0 Pi: validate and reconstruct]
     Gateway --> Upload[Independent Firebase upload worker]
     Upload --> Firebase[Patient transcript records in Firebase]
     Firebase --> Web[Website: patient Transcripts option]
@@ -1308,7 +1310,7 @@ and speaker segments can be aligned and attributed to the original session.
 VAD, transcription, and speaker processing run locally; Firebase connectivity
 is needed for eventual cloud upload, not for recognition. Use separate bounded
 workers/processes and queues so model inference does not block sensor acquisition,
-the sender UI, or Zigbee delivery. Benchmark sustained capture, CPU, RAM, storage,
+the Module 1 UI, or Zigbee delivery. Benchmark sustained capture, CPU, RAM, storage,
 and thermal behavior with sensors active; do not assume real-time inference on
 the Pi. Make processing backlog, microphone failures, and any dropped audio visible.
 
@@ -1334,7 +1336,7 @@ inference finishes after another patient's session begins.
 ### 4. Zigbee delivery and Firebase transcript records
 
 Extend the wire contract with a versioned transcript message type, coordinated
-across sender and receiver. The current compact sensor-only envelope cannot be
+across Module 1 and Module 0. The current compact sensor-only envelope cannot be
 treated as though it already carries patient metadata or transcript text.
 
 Each finalized transcript event must include:
@@ -1385,36 +1387,36 @@ and sensor readings.
 
 ### 6. Implementation and deployment sequence
 
-1. Start from the verified Phase 1 sender/gateway/data contract. Use the independent
-   `Sender/versions/03_next_upgrade` workspace for sender upgrade development and
+1. Start from the verified Phase 1 Module 1/Module 0 data contract. Use the independent
+   `Sender/versions/03_next_upgrade` workspace for Module 1 upgrade development and
    refresh its baseline to Phase 1 before adding speech features. The patient UI
    changes themselves are delivered in Phase 1.
-2. Connect and verify the external microphone on the sender Pi.
+2. Connect and verify the external microphone on the Module 1 Pi.
 3. Build/install whisper.cpp and download/install the Whisper base model locally;
    verify transcription with internet access disabled.
 4. Install the selected Sherpa-ONNX ARM64 runtime and compatible VAD/speaker models;
    verify speaker differentiation and timestamp alignment offline.
 5. Integrate patient-session audio capture, independent workers, bounded buffers,
    and finalized transcript events.
-6. Extend sender/receiver Zigbee handling together, then add Firebase transcript
+6. Extend Module 1/Module 0 Zigbee handling together, then add Firebase transcript
    storage and the website Transcripts view.
 7. Run the Phase 2 acceptance checks with real speech and active sensors. Record
    model versions, latency, resource use, gaps, and recovery evidence.
-8. Push/deploy the verified Phase 2 sender, gateway, and website changes to their
+8. Push/deploy the verified Phase 2 Module 1, gateway, and website changes to their
    respective targets, retaining backups and the verified Phase 1 release.
 
 ### 7. Phase 2 acceptance criteria
 
-- [ ] The sender Pi captures usable audio from the external microphone.
+- [ ] Module 1 captures usable audio from the external microphone.
 - [ ] whisper.cpp runs the installed **Whisper base** model locally and transcribes
       speech while internet access is disabled.
-- [ ] Sherpa-ONNX runs the selected VAD/speaker models locally on sender ARM64 and
+- [ ] Sherpa-ONNX runs the selected VAD/speaker models locally on Module 1 ARM64 and
       differentiates at least two speakers with aligned transcript labels.
 - [ ] Silence, noise, overlap, and uncertain identity are handled without invented
       speech or unsupported named-speaker claims; observed limitations are recorded.
 - [ ] Captured audio and resulting text retain the correct patient/session across
       patient changes, delayed inference, link outages, and queued uploads.
-- [ ] Real speaker-labelled transcripts traverse Zigbee to the receiver gateway,
+- [ ] Real speaker-labelled transcripts traverse Zigbee to the Module 0 gateway,
       are stored under the correct patient in Firebase, and appear on the website.
 - [ ] Selecting the patient's Transcripts option fetches chronological text with
       speaker labels and capture timestamps; empty/pending/error states work.
@@ -1427,11 +1429,11 @@ and sensor readings.
       without blocking the vitals system or silently reassigning data.
 - [ ] Transcript access follows the same public/private mode as patient vitals,
       with browser transcript creation and edits denied.
-- [ ] The verified Phase 2 update is deployed to the intended sender, receiver,
+- [ ] The verified Phase 2 update is deployed to the intended Module 1, Module 0,
       and website, with backups and model/configuration versions recorded.
 
 **Phase 2 deliverable:** External-microphone speech captured and transcribed on
-the sender Pi using offline whisper.cpp base, differentiated with Sherpa-ONNX,
+the Module 1 Pi using offline whisper.cpp base, differentiated with Sherpa-ONNX,
 delivered as patient/session-linked text over Zigbee to the gateway and Firebase,
 and accessible from the patient's website Transcripts option alongside vitals.
 
@@ -1448,7 +1450,7 @@ and accessible from the patient's website Transcripts option alongside vitals.
 | Gateway service account | `immortals-gateway`, role `roles/datastore.user` |
 | Gateway runtime configuration | `/home/pi/.config/immortals/firebase.json` |
 | Gateway Admin SDK credential | The private JSON file named by `credential_path` in that configuration; alternatively `GOOGLE_APPLICATION_CREDENTIALS` or Application Default Credentials |
-| Gateway credential permissions | Directory `0700`, credential files `0600`, outside the sender/receiver source folders |
+| Gateway credential permissions | Directory `0700`, credential files `0600`, outside the Module 1 and Module 0 source folders |
 | Website environment | `AMAR-Connect/.env.local`; matching `NEXT_PUBLIC_*` variables configured in Vercel |
 | GitHub repository and branch | https://github.com/tirthankardgen-cell/AMAR-Connect, `main` |
 | Vercel project and scope | `immortals-dashboard`, `tirthankar-s` |
@@ -1476,10 +1478,10 @@ NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=G-WJH0J7G1ZB
 NEXT_PUBLIC_ENABLE_ANALYTICS=false
 ```
 
-The receiver reads `project_id`, `credential_path`, and
+Module 0 reads `project_id`, `credential_path`, and
 `request_timeout_seconds` from its private configuration. The current code's
 defaults are a 10-second request timeout, 500 pending records, and a 32 MiB
-outbox limit. The sender does not receive Firebase credentials. Receiver
+outbox limit. Module 1 does not receive Firebase credentials. Module 0
 Admin SDK writes use the gateway service account and bypass browser rules.
 
 ### Implemented Firestore collections
@@ -1488,7 +1490,7 @@ Admin SDK writes use the gateway service account and bypass browser rules.
 |---|---|
 | `patients/{patient_id}` | Name, age, sex, `patient_id`, identical `patient_code`, `patient_uuid`, `created_at`, and `age_recorded_at`. Gateway-created profiles may additionally contain `updated_at` and `device_id`. |
 | `patients/{patient_id}/monitoring/latest` | Latest submitted snapshot, including patient/session/device identity, original capture time, receive/upload times, sensors, quality/status, and waveforms. |
-| `patients/{patient_id}/readings/{submission_uuid}` | Saved snapshot history. The receiver uses the submission/request UUID as the document key for repeatable retries. |
+| `patients/{patient_id}/readings/{submission_uuid}` | Saved snapshot history. Module 0 uses the submission/request UUID as the document key for repeatable retries. |
 | `patients/{patient_id}/sessions/{monitoring_session_uuid}` | `patient_id`, `monitoring_session_id`, `device_id`, `started_at`, and `recording_mode: submitted_snapshot`. |
 | `patients/{patient_id}/transcripts/{transcript_id}` | Reserved Phase 2 patient/session-linked speech records and speaker-labelled segments; the website already supports display. |
 | `registration_counters/{IMM-YYYYMMDD-57454201}` | Website daily counter: `value` (integer) and `patient_id` (most recently assigned ID). |
@@ -1496,14 +1498,14 @@ Admin SDK writes use the gateway service account and bypass browser rules.
 
 Website registrations use `IMM-YYYYMMDD-57454201-NNNNN`, with the India date,
 a sequence padded to at least five digits, and a UUID stored separately.
-The sender uses its eight-hex radio registrar (for example `408DF0F0`) in the
+Module 1 uses its eight-hex radio registrar (for example `408DF0F0`) in the
 same format. A Firestore transaction creates the website profile and advances
 its counter together. Existing browser profiles cannot be edited. The counter
 survives patient deletion, so a deleted patient ID is not allocated again.
 
 Deleting a patient clears its cloud `monitoring`, `readings`, `sessions`,
 and `transcripts` documents in batches, then removes the profile. It does not
-change other patients or remove the sender/gateway's local cache/outbox; a
+change other patients or remove the Module 1 or Module 0 local cache/outbox; a
 later gateway upload can recreate a patient that is still stored on a Pi.
 
 
@@ -1519,7 +1521,7 @@ The directory combines patient name/ID search with these filters:
 
 - **Age group:** all ages, 0–17, 18–35, 36–59, 60+, or age not entered.
 - **Gender:** all genders, Female, Male, Other, Prefer not to say, or not entered.
-  This filter reads the sender-compatible `sex` profile field.
+  This filter reads the Module 1-compatible `sex` profile field.
 - **Measurements:** all patients, measured, or not measured. Measured means a
   saved latest snapshot exists, including an older/paused recorded capture.
   Not measured means the gateway's latest document is confirmed absent.
@@ -1553,7 +1555,7 @@ The source is `Website/firestore.rules` in the parent workspace and
 Rules source SHA-256: `85fb735d39e78219d92560f627278f8c2983a50c1ad269349241f8b310386a60`.
 
 Public reads and deletes apply only to the patient tree. Browser profile
-creation must meet the exact sender-compatible fields and atomic counter
+creation must meet the exact Module 1-compatible fields and atomic counter
 checks. Browser measurement creation/updates, profile updates, access-list
 operations, and unrelated collections remain denied.
 

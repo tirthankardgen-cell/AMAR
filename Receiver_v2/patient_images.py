@@ -1,4 +1,4 @@
-"""Move a patient-bound image original from the receiver inbox to Firebase Storage."""
+"""Move a patient-bound image original from the gateway inbox to Firebase Storage."""
 import base64
 import hashlib
 from pathlib import Path
@@ -39,7 +39,7 @@ def original(job, inbox):
     else:
         path = Path(inbox)/(job['id']+'-'+job['digest']+'.blob')
         if path.is_symlink() or not path.is_file() or path.stat().st_size != job['size']:
-            raise OSError('Waiting for the original image in the receiver inbox')
+            raise OSError('Waiting for the original image in the gateway inbox')
         with path.open('rb') as stream:
             body = stream.read(job['size']+1)
     if len(body) != job['size'] or hashlib.sha256(body).hexdigest() != job['digest']:

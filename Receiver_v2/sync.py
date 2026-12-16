@@ -8,7 +8,7 @@ from pathlib import Path,PurePosixPath
 import paramiko
 ROOT=Path(__file__).resolve().parent
 # (host, user, remote directory, pinned host-key MD5). Module 0 is the gateway
-# Pi 5; the older receiver Pi answered to immortals-recv.local as user pi.
+# Pi 5; the older gateway Pi answered to immortals-recv.local as user pi.
 HOST,USER,REMOTE,PIN={
  'Sender_v2':('192.168.137.88','pi','/home/pi/Desktop/Immortals_Monitor_v2','451ef3f32e84752ed6a654d74e5e684c'),
  'Receiver_v2':('module0.local','module0','/home/module0/Desktop/Immortals_Receiver_v2','ae9bfa5b85e294d63b5b3decc2148992')

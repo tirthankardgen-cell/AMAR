@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AMAR · Receiver</title>
+<title>AMAR · Module 0 Gateway</title>
 <link rel="icon" href="data:,">
 <style>
 :root{color-scheme:dark;--bg:#181c1e;--panel:#252d30;--ink:#f4faf9;--muted:#bfcece;--green:#68ddd2;--blue:#61baff;--gold:#ffcb78}
@@ -12,27 +12,27 @@
 </style>
 </head>
 <body><main>
-<header><h1>AMAR <span>WIRELESS RECEIVER</span></h1><div class="connection"><div id="badge" class="badge" role="status">CONNECTING</div><div id="timing">Waiting for receiver</div></div></header>
+<header><h1>AMAR <span>MODULE 0 GATEWAY</span></h1><div class="connection"><div id="badge" class="badge" role="status">CONNECTING</div><div id="timing">Waiting for gateway status</div></div></header>
 <section class="cards" aria-label="Received sensor measurements">
-<article class="card"><div class="label">Heart rate · MAX30102</div><div id="pulse" class="value green">--</div><div class="unit">beats / minute</div><div id="pulseNote" class="note">Waiting for sender</div></article>
-<article class="card"><div class="label">Blood oxygen · SpO2</div><div id="spo2" class="value blue">--</div><div class="unit">% saturation estimate</div><div id="spo2Note" class="note">Waiting for sender</div></article>
+<article class="card"><div class="label">Heart rate · MAX30102</div><div id="pulse" class="value green">--</div><div class="unit">beats / minute</div><div id="pulseNote" class="note">Waiting for Module 1</div></article>
+<article class="card"><div class="label">Blood oxygen · SpO2</div><div id="spo2" class="value blue">--</div><div class="unit">% saturation estimate</div><div id="spo2Note" class="note">Waiting for Module 1</div></article>
 <article class="card"><div class="label">Body temperature</div><div id="surface" class="value gold">--</div><div class="unit">°F · MLX90614</div><div id="surfaceNote" class="note">Aim at the skin</div></article>
-<article class="card"><div class="label">Room temperature</div><div id="room" class="value green">--</div><div class="unit">°C · DHT22</div><div id="roomNote" class="note">Waiting for sender</div></article>
-<article class="card"><div class="label">Relative humidity</div><div id="humidity" class="value blue">--</div><div class="unit">% RH · DHT22</div><div id="humidityNote" class="note">Waiting for sender</div></article>
+<article class="card"><div class="label">Room temperature</div><div id="room" class="value green">--</div><div class="unit">°C · DHT22</div><div id="roomNote" class="note">Waiting for Module 1</div></article>
+<article class="card"><div class="label">Relative humidity</div><div id="humidity" class="value blue">--</div><div class="unit">% RH · DHT22</div><div id="humidityNote" class="note">Waiting for Module 1</div></article>
 <article class="card"><div class="label">Air pressure</div><div id="pressure" class="value gold">--</div><div class="unit">hPa · local station pressure</div><div id="pressureNote" class="note">BMP180</div></article>
-<article class="card"><div class="label">Board temperature</div><div id="board" class="value">--</div><div class="unit">°C · BMP180</div><div id="boardNote" class="note">Waiting for sender</div></article>
-<article class="card"><div class="label">Sensor ambient</div><div id="ambient" class="value">--</div><div class="unit">°C · MLX90614</div><div id="ambientNote" class="note">Waiting for sender</div></article>
+<article class="card"><div class="label">Board temperature</div><div id="board" class="value">--</div><div class="unit">°C · BMP180</div><div id="boardNote" class="note">Waiting for Module 1</div></article>
+<article class="card"><div class="label">Sensor ambient</div><div id="ambient" class="value">--</div><div class="unit">°C · MLX90614</div><div id="ambientNote" class="note">Waiting for Module 1</div></article>
 </section>
 <section class="charts" aria-label="Received waveform snapshots">
-<article class="chart"><div class="chart-title green">PULSE WAVE <span id="quality">Signal quality --</span></div><canvas id="pulseWave" aria-label="Pulse waveform"></canvas><div id="pulseWaveStatus" class="chart-status">Waiting for sender</div></article>
-<article class="chart"><div class="chart-title blue">ECG <span id="ecgBpm">-- bpm</span></div><canvas id="ecgWave" aria-label="ECG waveform"></canvas><div id="ecgWaveStatus" class="chart-status">Waiting for sender</div></article>
+<article class="chart"><div class="chart-title green">PULSE WAVE <span id="quality">Signal quality --</span></div><canvas id="pulseWave" aria-label="Pulse waveform"></canvas><div id="pulseWaveStatus" class="chart-status">Waiting for Module 1</div></article>
+<article class="chart"><div class="chart-title blue">ECG <span id="ecgBpm">-- bpm</span></div><canvas id="ecgWave" aria-label="ECG waveform"></canvas><div id="ecgWaveStatus" class="chart-status">Waiting for Module 1</div></article>
 </section>
 <div id="patientContext" class="card" style="margin:16px 0;padding:18px" role="status">Waiting for a patient submission</div>
 <div id="cloudContext" class="note" style="margin:12px 0" role="status">Connecting to Firebase</div>
 <details class="details"><summary>Last submitted capture (recorded values)</summary><p id="recordedContext" class="note"></p><table><thead><tr><th>Sensor / field</th><th>Captured value</th><th>Unit</th></tr></thead><tbody id="recordedValues"></tbody></table></details>
 <div id="error" role="status"></div>
 <details class="details"><summary>All received measurements and link details</summary><p id="meta" class="meta note"></p><table><thead><tr><th>Sensor / field</th><th>Value</th><th>Unit / status</th></tr></thead><tbody id="measurements"></tbody></table></details>
-<footer><div>SpO2 is an uncalibrated estimate. Provisional ECG rates are marked UNRELIABLE.<br>Graphs show a rolling history of received samples; gaps are not filled. This is not a diagnostic recording.</div><div id="footer">Zigbee → receiver Pi → this browser</div></footer>
+<footer><div>SpO2 is an uncalibrated estimate. Provisional ECG rates are marked UNRELIABLE.<br>Graphs show a rolling history of received samples; gaps are not filled. This is not a diagnostic recording.</div><div id="footer">Zigbee → Module 0 gateway → this browser</div></footer>
 </main>
 <script>
 'use strict';
@@ -65,7 +65,7 @@ function render(data){
  for(const [sensor,item] of Object.entries(data.recorded_snapshot?.sensors||{}))for(const [field,value] of Object.entries(item.values)){
   const tr=document.createElement('tr');for(const cell of [`${sensor} / ${field}`,value===null?'unavailable':field==='object_c'?number(fahrenheit(value),1):String(value),field==='object_c'?'°F':data.recorded_snapshot.units[field]||'']){const td=document.createElement('td');td.textContent=cell;tr.append(td);}recorded.append(tr);
  }
- const state=n=>s[n]||{values:{},status:'Waiting for sender',age_seconds:null};
+ const state=n=>s[n]||{values:{},status:'Waiting for Module 1',age_seconds:null};
  const p=state('pulse'),e=state('ecg'),b=state('bmp'),m=state('mlx'),d=state('dht');
  const values={pulse:[p.values.heart_rate_bpm,0],spo2:[p.values.spo2_percent,1],surface:[fahrenheit(m.values.object_c),1],room:[d.values.temperature_c,1],humidity:[d.values.humidity_percent,1],pressure:[b.values.pressure_hpa,1],board:[b.values.temperature_c,1],ambient:[m.values.ambient_c,1]};
  for(const [id,[value,digits]] of Object.entries(values))text(id,number(value,digits));
@@ -79,11 +79,11 @@ function render(data){
  text('pulseWaveStatus',p.status+' · live 8-second history');
  text('ecgWaveStatus',(tentative?'UNRELIABLE: ':'')+e.status+(e.values.voltage_min_v!=null?` · ADC ${number(e.values.voltage_min_v,2)}–${number(e.values.voltage_max_v,2)} V`:''));
  const live=r.state==='receiving';$('badge').className='badge'+(live?' live':r.state==='waiting'?'':' bad');
- text('badge',({receiving:'RECEIVING',waiting:'WAITING FOR SENDER',stale:'SENDER DATA STALE',stopped:'RECEIVER STOPPED',unreachable:'RECEIVER UNREACHABLE'})[r.state]||'CONNECTING');
+ text('badge',({receiving:'RECEIVING',waiting:'WAITING FOR MODULE 1',stale:'MODULE 1 DATA STALE',stopped:'GATEWAY STOPPED',unreachable:'GATEWAY UNREACHABLE'})[r.state]||'CONNECTING');
  text('timing',live?`Captured ${number(r.capture_age_seconds,1)} s ago · received ${number(r.receive_age_seconds,1)} s ago`:r.radio_status||'Connection unavailable');
  text('error',r.last_error||'');
  text('footer',`${r.snapshots_received||0} snapshots received · ${r.frames_received||0} RF frames`);
- text('meta',`Sender ${r.sender_address||'--'} → receiver ${r.receiver_address||'--'} | ${r.radio_status||'--'} | Session ${packet?.session_id||'--'} / sequence ${packet?.sequence??'--'} | Capture ${packet?.timestamp||'--'} | Invalid frames ${r.invalid_frames||0} | Expired assemblies ${r.expired_assemblies||0} | Rejected snapshots ${r.rejected_snapshots||0}`);
+ text('meta',`Module 1 ${r.sender_address||'--'} → gateway ${r.receiver_address||'--'} | ${r.radio_status||'--'} | Session ${packet?.session_id||'--'} / sequence ${packet?.sequence??'--'} | Capture ${packet?.timestamp||'--'} | Invalid frames ${r.invalid_frames||0} | Expired assemblies ${r.expired_assemblies||0} | Rejected snapshots ${r.rejected_snapshots||0}`);
  const body=$('measurements');body.replaceChildren();
  for(const [sensor,item] of Object.entries(s))for(const [field,value] of Object.entries(item.values)){
   const tr=document.createElement('tr');for(const cell of [`${sensor} / ${field}`,value===null?'--':field==='object_c'?number(fahrenheit(value),1):String(value),field==='object_c'?'°F':packet.units[field]||'']){const td=document.createElement('td');td.textContent=cell;tr.append(td);}body.append(tr);
@@ -92,7 +92,7 @@ function render(data){
 async function refresh(){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),4000);
  try{const response=await fetch('/api/readings',{cache:'no-store',signal:controller.signal});if(!response.ok)throw Error(`HTTP ${response.status}`);render(await response.json());}
- catch(error){render({receiver:{state:'unreachable',radio_status:'Check the receiver Pi and network',last_error:'Connection lost. Old measurements have been cleared.'},snapshot:null});}
+ catch(error){render({receiver:{state:'unreachable',radio_status:'Check the Module 0 gateway Pi and network',last_error:'Connection lost. Old measurements have been cleared.'},snapshot:null});}
  finally{clearTimeout(timeout);setTimeout(refresh,100);}
 }
 window.addEventListener('resize',()=>{if(lastData)render(lastData);});refresh();

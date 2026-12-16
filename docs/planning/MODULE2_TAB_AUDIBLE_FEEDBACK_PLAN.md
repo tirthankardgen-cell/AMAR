@@ -9,7 +9,7 @@
 - **Scope:** the Module 2 Raspberry Pi Zero 2 W touchscreen tab and its 5 V
   buzzer on GPIO17 through the BC547 low-side switch.
 - **Out of scope:** Module 1's separate buzzer (GPIO24), the Module 3 station,
-  the receiver gateway, voice prompts and any use of the tab's speakers.
+  the Module 0 gateway, voice prompts and any use of the tab's speakers.
 - **Governing material:** the master plan's requirement for *explicit
   recording/synchronization feedback* and the UI workflow's *sound and haptic
   feedback preferences where supported*. This plan adds audible feedback; it

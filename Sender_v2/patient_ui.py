@@ -148,7 +148,7 @@ def dashboard_class(Base):
             self.button(actions,'Sync Patient List',lambda:self.monitor.zigbee.request_sync()).pack(side='left',fill='x',expand=True,padx=(0,8))
             self.button(actions,'Review Saved Record',self.open_saved).pack(side='left',fill='x',expand=True,padx=8)
             self.button(actions,'Sync All Saved Data',self.sync_all,True).pack(side='left',fill='x',expand=True,padx=(8,0))
-            self.label(body,'The sender works offline. Saved checkups travel to the gateway over Zigbee.',11,self.MUTED).pack(pady=6)
+            self.label(body,'Module 1 works offline. Saved checkups travel to the Module 0 gateway over Zigbee.',11,self.MUTED).pack(pady=6)
 
         def entry(self, parent, variable, numeric=False):
             widget = self.tk.Entry(parent,textvariable=variable,font=('DejaVu Sans',18),bg='#293538',fg=self.TEXT,

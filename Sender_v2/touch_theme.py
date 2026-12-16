@@ -42,7 +42,7 @@ def rounded_window(window,radius=22):
         pass
 
 def backdrop(root,popup_size):
-    """Blur only the sender's own window; never save the captured pixels to disk."""
+    """Blur only Module 1's own window; never save the captured pixels to disk."""
     import tkinter as tk
     overlay=tk.Label(root,bg='#101416',bd=0,highlightthickness=0)
     try:

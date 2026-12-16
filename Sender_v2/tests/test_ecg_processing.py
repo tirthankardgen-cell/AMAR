@@ -15,7 +15,7 @@ try:
 except ModuleNotFoundError as exc:
     if exc.name not in ('numpy', 'scipy'):
         raise
-    raise unittest.SkipTest('ECG processing tests require the sender NumPy and SciPy dependencies') from exc
+    raise unittest.SkipTest('ECG processing tests require the Module 1 NumPy and SciPy dependencies') from exc
 
 source = Path(__file__).resolve().parents[1] / 'main.py'
 spec = spec_from_file_location('sender_ecg_test_app', source)

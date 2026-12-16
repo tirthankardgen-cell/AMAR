@@ -150,10 +150,10 @@ class PatientSender:
                 raise ValueError('Patient changed — check readings again')
         self.store.enqueue(message)
         if self.store.receipt(message['request_id'])['state'] == 'draft':
-            self.store.set_state(message['request_id'],'pending','Saved on sender — sending to gateway')
+            self.store.set_state(message['request_id'],'pending','Saved on Module 1 — sending to gateway')
         with self.lock:
             self.last_submission = message['request_id']
-            self.state.update(status='Saved on sender — sending to gateway', last_error=None)
+            self.state.update(status='Saved on Module 1 — sending to gateway', last_error=None)
         return message['request_id']
 
     def record(self):
@@ -208,7 +208,7 @@ class PatientSender:
         saved=self.store.pending(('draft','pending','gateway','rejected'),500)
         for item in saved:
             if self.store.receipt(item['request_id'])['state'] in ('draft','rejected'):
-                self.store.set_state(item['request_id'],'pending','Saved on sender — waiting for gateway')
+                self.store.set_state(item['request_id'],'pending','Saved on Module 1 — waiting for gateway')
         # Push every stored profile too, so edits and registrations leave the
         # device even when no operator opens that patient again.
         for record in self.store.patients(limit=500):
@@ -343,9 +343,9 @@ class PatientSender:
                 device.serial_port.write_timeout = 2
                 device.open()
                 if str(device.get_64bit_addr()) != config['sender_address']:
-                    raise RuntimeError('Unexpected sender radio identity')
+                    raise RuntimeError('Unexpected Module 1 radio identity')
                 if int.from_bytes(device.get_parameter('AI'), 'big') != 0:
-                    raise RuntimeError('Sender radio has not joined Zigbee network')
+                    raise RuntimeError('Module 1 radio has not joined Zigbee network')
                 remote = RemoteXBeeDevice(device, XBee64BitAddress.from_hex_string(config['receiver_address']))
                 assembler = Assembler(config['receiver_address'])
                 reported_error = None
@@ -358,7 +358,7 @@ class PatientSender:
                         if value:
                             self._received(value)
                     if not device.is_open() or not device._packet_listener.is_running():
-                        raise OSError('Sender USB listener stopped')
+                        raise OSError('Module 1 USB listener stopped')
                     now = time.monotonic()
                     if now >= next_sync:
                         if not self.last_control:
@@ -448,5 +448,5 @@ class PatientSender:
                     try:
                         device.close()
                     except Exception:
-                        logging.warning('Could not close sender radio')
+                        logging.warning('Could not close Module 1 radio')
             self.monitor.stop.wait(3)

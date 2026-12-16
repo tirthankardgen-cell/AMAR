@@ -2,7 +2,7 @@
 """AMAR live sensor dashboard for Raspberry Pi 5.
 
 Run: python main.py
-One self-contained application with an independently controlled Zigbee sender.
+One self-contained application with an independently controlled Zigbee radio.
 """
 import argparse
 import copy
@@ -435,7 +435,7 @@ def zigbee_config():
         int(value, 16)
         config[key] = value.upper()
     if config['receiver_address'] in ('000000000000FFFF', '0000000000000000', config['sender_address']):
-        raise ValueError('Configure a distinct unicast receiver address')
+        raise ValueError('Configure a distinct unicast gateway address')
     if not isinstance(config['port'], str) or not config['port'].startswith('/dev/'):
         raise ValueError('Zigbee port must be a /dev/ serial path')
     for key, low, high in (('interval_seconds', .05, 60),
@@ -589,7 +589,7 @@ class ZigbeeSender:
             device.open()
             sender_id = str(device.get_64bit_addr())
             if sender_id != config['sender_address']:
-                raise RuntimeError(f'Unexpected sender radio {sender_id}')
+                raise RuntimeError(f'Unexpected Module 1 radio {sender_id}')
             if int.from_bytes(device.get_parameter('AI'), 'big') != 0:
                 raise RuntimeError('Zigbee radio has not joined the network')
             capacity = int.from_bytes(device.get_parameter('NP'), 'big')
@@ -631,7 +631,7 @@ class ZigbeeSender:
                             if not self._active(generation):
                                 break
                             # A bounded unicast send waits for the radio delivery status,
-                            # never for receiver software. OFF cancels remaining frames.
+                            # never for gateway software. OFF cancels remaining frames.
                             device.send_data(receiver, frame)
                             with self.lock:
                                 self.state['frames_acked'] += 1

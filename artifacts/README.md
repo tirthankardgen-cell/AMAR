@@ -10,7 +10,7 @@ capture times, and patient/session provenance when adding new evidence.
 
 | Folder | Contents |
 |---|---|
-| `screenshots/pi/` | Earlier sender and patient-v2 UI captures; gateway captures in its `playwright/` subfolder |
+| `screenshots/pi/` | Earlier Module 1 and patient-v2 UI captures; gateway captures in its `playwright/` subfolder |
 | `screenshots/diagnostics/` | ECG, radio, UI and speech diagnostic captures from the earlier work directory |
 | `screenshots/website/playwright/` | Website desktop/mobile/browser QA captures |
 | `browser/root-session/` | Earlier root Playwright YAML and console logs |

@@ -1,6 +1,6 @@
 # Module 1 — Raspberry Pi 5 main unit
 
-Parts and wiring for **one battery-powered suitcase sender**, checked against the owner's 10 December 2026 stock update. The main pack runs the Pi 5, its USB Zigbee radio, sensors, actuators and both charging docks. The tab and scale each run from their own cell when detached. The gateway has its own supply. “Stock” is the project-wide recorded quantity. [Stock ledger](bom/Inventory.md) · [Inventory workbook](bom/Inventory.xlsx)
+Parts and wiring for **one battery-powered Module 1 suitcase unit**, checked against the owner's 10 December 2026 stock update. The main pack runs the Pi 5, its USB Zigbee radio, sensors, actuators and both charging docks. The tab and scale each run from their own cell when detached. The gateway has its own supply. “Stock” is the project-wide recorded quantity. [Stock ledger](bom/Inventory.md) · [Inventory workbook](bom/Inventory.xlsx)
 
 ```text
 Orange pack -> matched protection -> fuse -> DC switch -> switched positive
@@ -11,7 +11,7 @@ Each branch below takes switched positive and protected pack return.
   +-- scale LM2596 5 V ------> branch current limit -> two-pin scale dock
 ```
 
-**Choose the ECG wiring first.** With the current Sender v2 software, keep the AD8232 on ADS1115 A0/A1/A2 and leave the battery divider disconnected. The isolated Nano circuit and battery monitor are a later, coordinated hardware/software change. Use an ECG simulator for either circuit and a pressure-rated rigid vessel for the BP bench. Human-connected ECG and cuff operation require separate electrical and pressure-safety acceptance. [Implementation status](../planning/IMPLEMENTATION_STATUS.md)
+**Choose the ECG wiring first.** With the current Module 1 v2 software, keep the AD8232 on ADS1115 A0/A1/A2 and leave the battery divider disconnected. The isolated Nano circuit and battery monitor are a later, coordinated hardware/software change. Use an ECG simulator for either circuit and a pressure-rated rigid vessel for the BP bench. Human-connected ECG and cuff operation require separate electrical and pressure-safety acceptance. [Implementation status](../planning/IMPLEMENTATION_STATUS.md)
 
 ## Module 1 — required parts missing from inventory
 
@@ -30,15 +30,15 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 
 **For specific revisions.** Lid charging needs one matched solar charge controller. The isolated ECG revision may need one EL817 package adapter if its footprint does not fit. The battery-sense revision needs one power-off-safe ADC input disconnect or protector. A 12 V buck-boost or 3.3 V-compatible actuator drivers are replacements only if the owned XL4015 or IRF520N boards fail their load checks.
 
-**Earlier sensor build.** Sender v2 polls a BMP180 and a DHT22, one each. Both were historically documented and neither has a stock row. Check the assembled sender before sourcing. The directly connected IR sensor also needs locating if retaining the old recording gate while the inventoried GY-906 is on the tab.
+**Earlier sensor build.** Module 1 v2 polls a BMP180 and a DHT22, one each. Both were historically documented and neither has a stock row. Check the assembled Module 1 main unit before sourcing. The directly connected IR sensor also needs locating if retaining the old recording gate while the inventoried GY-906 is on the tab.
 
 ## Pick list — computer, radio and sensors
 
 | Inventory item | Stock | Pick for one Module 1 |
 |---|---|---|
-| Raspberry Pi 5 | 2, including the gateway Pi | 1 suitcase sender. |
+| Raspberry Pi 5 | 2, including the gateway Pi | 1 Module 1 suitcase unit. |
 | 64 GB SD cards | 3, form factor unconfirmed | 1 microSD boot card for the Pi 5 slot. |
-| Zigbee module (XBee) | 2, including the gateway radio | 1 sender radio with its existing CP2102 USB carrier. |
+| Zigbee module (XBee) | 2, including the gateway radio | 1 Module 1 radio with its existing CP2102 USB carrier. |
 | Green perforated prototyping boards | 2, one used for the Module 3 platform | 1 for the suitcase. Check both copper faces, space for the ECG isolation gap and available area before also cutting a tab carrier from this board. |
 | AD8232 ECG module | 1 | 1, reused in either ECG circuit. |
 | ECG lead wires | Count pending | 1 compatible three-lead set. Check the jack and RA/LA/RL markings. |
@@ -137,7 +137,7 @@ Find the pin 1 mark on the board. Each row below is one pair of pins across the 
 
 Pi power enters through USB-C, the boot card uses the microSD slot and the XBee carrier uses a USB host port. Pump/valve load current and dock charging current use their own power wiring.
 
-## Current Sender v2 — ECG, optical sensor and radio
+## Current Module 1 v2 — ECG, optical sensor and radio
 
 | From | To |
 |---|---|
@@ -146,16 +146,16 @@ Pi power enters through USB-C, the boot card uses the microSD slot and the XBee 
 | Pi pin 5 / GPIO3 (SCL) | ADS1115 SCL and MAX30102 SCL. Verify breakout power compatibility and 3.3 V bus pull-ups. |
 | ADS1115 ADDR | Host GND for address 0x48. Leave A3 and ALERT/RDY open. |
 | AD8232 OUTPUT | ADS1115 A0. This is the ECG waveform input. |
-| AD8232 LO+ and LO− | ADS1115 A1 and A2 respectively, both active high. Sender v2 reads both on the ADC. Leave historical Pi pins 11/13 free. |
+| AD8232 LO+ and LO− | ADS1115 A1 and A2 respectively, both active high. Module 1 v2 reads both on the ADC. Leave historical Pi pins 11/13 free. |
 | AD8232 RA, LA, RL jack | Corresponding labelled wires of the three-lead cable to the ECG simulator. Use the cable labels to establish the connections. |
 | MAX30102 INT | Optional Pi pin 15 / GPIO22. Polling needs only power, ground, SDA and SCL. Address 0x57. Leave RD and IRD open. The extra GND pad may stay open. |
-| Battery-powered Pi 5 USB host port | Plug in the sender CP2102/XBee carrier via a USB data connection. VBUS and GND power the carrier. D+ and D− carry USB data. The carrier provides regulated radio VCC and matching logic levels. Check 3.3 V for the fitted XBee. Keep USB 5 V away from bare radio VCC. |
-| CP2102 to sender XBee on the carrier | TXD to XBee DIN, XBee DOUT to RXD, common GND. These traces are already on a fitted carrier. Attach its matching antenna. Leave the Pi header UARTs available for GPS and isolated ECG. |
-| Sender antenna to gateway antenna | Over Zigbee to the second XBee on the separately powered gateway USB/CP2102 carrier. Both serial configurations use 115200 baud. On battery, send a dummy record and observe a durable gateway acknowledgement at the Pi 5. |
+| Battery-powered Pi 5 USB host port | Plug in the Module 1 CP2102/XBee carrier via a USB data connection. VBUS and GND power the carrier. D+ and D− carry USB data. The carrier provides regulated radio VCC and matching logic levels. Check 3.3 V for the fitted XBee. Keep USB 5 V away from bare radio VCC. |
+| CP2102 to Module 1 XBee on the carrier | TXD to XBee DIN, XBee DOUT to RXD, common GND. These traces are already on a fitted carrier. Attach its matching antenna. Leave the Pi header UARTs available for GPS and isolated ECG. |
+| Module 1 antenna to gateway antenna | Over Zigbee to the second XBee on the separately powered gateway USB/CP2102 carrier. Both serial configurations use 115200 baud. On battery, send a dummy record and observe a durable gateway acknowledgement at the Pi 5. |
 
-Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. ECG-derived rate belongs to the ECG source. [Sender ECG and sensor workers](../../Sender_v2/main.py) · [Sender radio configuration](../../Sender_v2/zigbee_config.json) · [Gateway radio configuration](../../Receiver_v2/receiver_config.json)
+Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. ECG-derived rate belongs to the ECG source. [Module 1 ECG and sensor workers](../../Sender_v2/main.py) · [Module 1 radio configuration](../../Sender_v2/zigbee_config.json) · [Gateway radio configuration](../../Receiver_v2/receiver_config.json)
 
-## Earlier sensors still polled by Sender v2
+## Earlier sensors still polled by Module 1 v2
 
 | Device, if fitted | Power, return and signal |
 |---|---|
@@ -163,7 +163,7 @@ Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. 
 | DHT22 (room temperature/humidity) | VCC to pin 1, GND to pin 6, DATA to pin 7 / GPIO4. A bare sensor needs a 4.7–10 kΩ pull-up from DATA to 3.3 V. Check for a fitted pull-up on a breakout. Leave NC open. No stock row. |
 | HW-691 / MLX90614 (surface temperature) | On the earlier main unit, compatible VIN to pin 1, GND to pin 6, SDA to pin 3, SCL to pin 5. Expected 0x5A. The proposed build places the inventoried GY-906 on Module 2. |
 
-The current automatic recording gate expects these groups. Changing which sensors are fitted requires matching software and a recording test with the actual sensor set. [Master sensor baseline](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Sender v2](../../Sender_v2/README.md)
+The current automatic recording gate expects these groups. Changing which sensors are fitted requires matching software and a recording test with the actual sensor set. [Master sensor baseline](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Module 1 v2](../../Sender_v2/README.md)
 
 ## Proposed GPS and accessory links
 
@@ -271,7 +271,7 @@ For lid charging, connect the panel to a compatible lithium solar controller's P
 
 ## Proposed main pack current monitor — INA219
 
-The single INA219 module belongs to the main pack. It reports pack voltage and current on the host I²C bus, so it does not need the ADS1115 or the isolated-ECG change. The sender software does not read 0x40 yet, so this is a wiring proposal, not a working telemetry channel.
+The single INA219 module belongs to the main pack. It reports pack voltage and current on the host I²C bus, so it does not need the ADS1115 or the isolated-ECG change. The Module 1 software does not read 0x40 yet, so this is a wiring proposal, not a working telemetry channel.
 
 | From | To | What to verify |
 |---|---|---|
@@ -297,7 +297,7 @@ The INA219 section above gives pack voltage without waiting for the ECG change. 
 | Step | Observation before advancing |
 |---|---|
 | 1. Power off | Identify each connector, polarity and board variant. Check rail-to-rail shorts and isolation. Leave pump, coils, battery and solar disconnected while setting and testing the converters. |
-| 2. Sender on USB-C | Verify host 5 V and 3.3 V. With the sensor bus idle, run `i2cdetect -y 1`. Expect 0x48 and 0x57, 0x40 when the INA219 is fitted, plus any fitted legacy sensors. Check the original ECG channels with a simulator, optical quality and USB radio acknowledgement. |
+| 2. Module 1 on USB-C | Verify host 5 V and 3.3 V. With the sensor bus idle, run `i2cdetect -y 1`. Expect 0x48 and 0x57, 0x40 when the INA219 is fitted, plus any fitted legacy sensors. Check the original ECG channels with a simulator, optical quality and USB radio acknowledgement. |
 | 3. Proposed UARTs | On the target Pi 5 image, verify `uart0-pi5` for GPS and `uart3-pi5` for ECG, pin mux and their distinct device nodes. Check GPS NMEA, ECG idle level and frame continuity. Run the battery-input change only after the ECG cutover checks above. |
 | 4. Loaded branches | Exercise driver default-off/reset and flyback on dummy loads first. Run the pressure circuit's normal and fault-state checks on the vessel. Load-test both docks, then the protected portable supply separately, including worst-case voltage, current and temperature. |
 | 5. Battery only, radio connected | Disconnect mains, charger, solar and external USB feeds. Cold-boot from the pack with the XBee plugged in. Confirm its CP2102 appears under `/dev/serial/by-id/`. Exercise processing, radio transmission and the pump on the vessel with both docks loaded. Record minimum rail voltages, currents and temperatures. Check `vcgencmd get_throttled` for current or past undervoltage (bits 0 and 16) and check for resets. |

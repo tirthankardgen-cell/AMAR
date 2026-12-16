@@ -78,7 +78,7 @@ flowchart TB
     LTE <--> WGLINK
 
     subgraph Gateway[Module 0 — Raspberry Pi 5, Ethernet internet]
-      Z0[Existing Zigbee receiver]
+      Z0[Existing Zigbee gateway interface]
       WG[WireGuard endpoint on Module 0]
       API[Authenticated gateway IP/API interface\nBound/restricted to VPN interface]
       STORE[Existing gateway validation + durable inbox/outbox\nIdempotent record handling]
@@ -323,7 +323,7 @@ Preserve original capture timestamps. A late upload must not masquerade as a fre
 
 ### 6.5 Outbox and user-visible status
 
-Keep the current offline-first model and distinguish these states in the sender/app and dashboard wherever applicable:
+Keep the current offline-first model and distinguish these states in the Module 1 app and dashboard wherever applicable:
 
 1. **Saved locally** — Module 1 committed the record to its local database.
 2. **Waiting to send** — no transport has delivered the record yet.
@@ -379,10 +379,10 @@ The gateway remains responsible for sending the verified original to cloud stora
 
 - Static DHCP reservation for the gateway's Ethernet/LAN address, unless a fixed LAN address is explicitly managed another way.
 - WireGuard service enabled at boot only after interface/network configuration and keys are valid.
-- Existing `immortals-receiver-v2.service` remains the receiver/gateway service; update it only after examining startup dependencies and current deployment.
+- Existing `immortals-receiver-v2.service` remains the Module 0 gateway service; update it only after examining startup dependencies and current deployment.
 - Gateway API only reachable on the VPN interface or protected equivalently by host firewall rules.
 - Current Firebase credentials remain only on Module 0, with restrictive filesystem permissions and the existing least-privilege service-account design.
-- Existing Zigbee receiver and cloud worker must continue working if WireGuard/LTE is down.
+- Existing Zigbee receive path and cloud worker must continue working if WireGuard/LTE is down.
 
 ### Module 1
 
@@ -405,7 +405,7 @@ The gateway remains responsible for sending the verified original to cloud stora
 
 ### Phase 0 — Repository and device reconnaissance
 
-1. Read the current master plan, implementation status, Module 1 wiring guide, sender README/protocol, receiver README/protocol and latest development log.
+1. Read the current master plan, implementation status, Module 1 wiring guide, Module 1 README/protocol, Module 0 README/protocol and latest development log.
 2. Inspect current deployed source/commit and systemd units on both Pis. Verify live service names, config paths, addresses, listeners, firewall/network manager and storage paths. The notes in project docs are a starting point, not a substitute for live discovery.
 3. Identify current Zigbee USB carrier, XBee variant, available USB ports, main battery, fuse/BMS, DC/DC module and actual measured loads.
 4. Trace the current send/ack/directory/history/media code. Identify which transport tests already exist and which are mocked.
@@ -448,7 +448,7 @@ The gateway remains responsible for sending the verified original to cloud stora
 
 ### Phase 4 — Gateway API and common acceptance path
 
-1. Add or adapt the smallest required IP API on Module 0 after inspecting existing receiver source.
+1. Add or adapt the smallest required IP API on Module 0 after inspecting existing Module 0 gateway source.
 2. Reuse the same validation and durable store used for Zigbee submissions.
 3. Add application authentication, schema-version checking, request-size limits, timeouts, and rate limits.
 4. Return an acknowledgement only after durable acceptance. Include stable event ID and acceptance status.
@@ -597,12 +597,12 @@ The engineering agent must work in this order, not immediately generate guessed 
 
 ### AMAR project materials (authoritative for project-specific contracts)
 
-- `docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md` — core sender/gateway/cloud roles, patient/session data, offline queues and sync semantics.
+- `docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md` — core Module 1/gateway/cloud roles, patient/session data, offline queues and sync semantics.
 - `docs/planning/IMPLEMENTATION_STATUS.md` — dated implementation status, Module 0 service and remaining acceptance gaps.
 - `docs/hardware/MODULE1_MAIN_WIRING.md` — Module 1 battery, Pi 5, XBee, power branches and current hardware assumptions.
 - `docs/hardware/README.md` — module guide index.
-- `Sender_v2/` — sender data/patient/protocol contracts, tests and validation.
-- `Receiver_v2/` — gateway receiver/store/cloud sync, tests and validation.
+- `Sender_v2/` — Module 1 data/patient/protocol contracts, tests and validation.
+- `Receiver_v2/` — Module 0 gateway store/cloud sync, tests and validation.
 - `docs/development/development.md` — append-only development decisions and test evidence.
 
 If the repository layout has changed, discover the current paths; do not create duplicate documentation folders merely to match these names.

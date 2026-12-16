@@ -4,25 +4,25 @@ The fixed 20-byte header is `>2sBBIIHHI`: `IM`, version 3, compression flag 1,
 32-bit transport session, 32-bit sequence, fragment index/count, and compressed
 CRC32. Payloads remain at most 84 bytes at 115200 UART baud. Compressed messages
 are limited to 64 KiB and decoded JSON to 256 KiB; four incomplete assemblies and
-a 60-second assembly timeout bound receiver memory.
+a 60-second assembly timeout bound gateway memory.
 
 Every JSON event contains `schema_version:3`, `message_type`, `sender_id`,
 `session_id` matching the header, `sequence`, and a UUID `request_id`.
 
 | Type | Direction | Content |
 |---|---|---|
-| `patient_list_request` | Sender → gateway | Directory cursor (`since`, 0 or absent = from the start) or legacy page `offset`; `limit` 1–10 |
-| `patient_list_page` | Gateway → sender | At most ten validated profiles and `deleted` tombstones in change order, `cursor`, `more`; legacy `next_offset` |
-| `patient_push` | Sender → gateway | One to eight profiles (registration or correction) with revision metadata |
-| `patient_push_ack` | Gateway → sender | Per-patient saved/same/stale/conflict/rejected, plus the gateway copy on stale/conflict |
-| `patient_submit` | Sender → gateway | Immutable patient profile, monitoring-session UUID, started_at, complete recorded reading |
-| `submission_ack` | Gateway → sender | pending/uploaded/rejected, with request ID matching submission |
-| `submission_status_request` | Sender → gateway | Persisted submission receipt lookup |
-| `submission_status` | Gateway → sender | pending/uploaded/rejected/unknown |
-| `history_request` | Sender → gateway | Patient ID, optional capture-time cursor, `limit` 1–6, `latest` for the newest capture only |
-| `history_page` | Gateway → sender | Clinical events oldest first, `cursor`, `more`; `latest` returns one newest record with `more=false`; `original_base64` removed |
-| `media_manifest_request` | Sender → gateway | Patient ID, media cursor, `limit` 1–10 |
-| `media_manifest_page` | Gateway → sender | Inbox file names, kind, capture time, session, size, SHA-256, `cursor`, `more`, `pending` |
+| `patient_list_request` | Module 1 → gateway | Directory cursor (`since`, 0 or absent = from the start) or legacy page `offset`; `limit` 1–10 |
+| `patient_list_page` | Gateway → Module 1 | At most ten validated profiles and `deleted` tombstones in change order, `cursor`, `more`; legacy `next_offset` |
+| `patient_push` | Module 1 → gateway | One to eight profiles (registration or correction) with revision metadata |
+| `patient_push_ack` | Gateway → Module 1 | Per-patient saved/same/stale/conflict/rejected, plus the gateway copy on stale/conflict |
+| `patient_submit` | Module 1 → gateway | Immutable patient profile, monitoring-session UUID, started_at, complete recorded reading |
+| `submission_ack` | Gateway → Module 1 | pending/uploaded/rejected, with request ID matching submission |
+| `submission_status_request` | Module 1 → gateway | Persisted submission receipt lookup |
+| `submission_status` | Gateway → Module 1 | pending/uploaded/rejected/unknown |
+| `history_request` | Module 1 → gateway | Patient ID, optional capture-time cursor, `limit` 1–6, `latest` for the newest capture only |
+| `history_page` | Gateway → Module 1 | Clinical events oldest first, `cursor`, `more`; `latest` returns one newest record with `more=false`; `original_base64` removed |
+| `media_manifest_request` | Module 1 → gateway | Patient ID, media cursor, `limit` 1–10 |
+| `media_manifest_page` | Gateway → Module 1 | Inbox file names, kind, capture time, session, size, SHA-256, `cursor`, `more`, `pending` |
 
 Profiles use the same `IMM-YYYYMMDD-DEVICE8-COUNTER` patient ID shown to the
 operator and used in Firestore. A separate UUID is saved internally. The nested
@@ -35,13 +35,13 @@ newer copy wins; identical copies are a no-op; equal revisions with different
 `name`/`age`/`sex`/`mobile_number` are reported as a conflict and the gateway
 keeps its copy. `patient_submit` keeps the immutable registration envelope, so a
 correction never rewrites an earlier submission. A gateway that receives an
-`offset` request still answers an older sender, and a sender that receives a page
+`offset` request still answers an older Module 1, and a Module 1 that receives a page
 without `cursor` follows legacy `next_offset`.
 
 A deletion is a tombstone (`patient_id`, `deleted_at`, `revision`) in the same
 `patient_list_page` and cursor space as changed profiles. The gateway records one
 when a patient is deleted locally or disappears from a complete Firestore listing;
-the sender then deletes its copy, projected history and queued correction, and
+Module 1 then deletes its copy, projected history and queued correction, and
 closes an open encounter. Tombstones are durable on both modules, so a late page or
 push cannot recreate a deleted patient, and `patient_push` for a deleted ID is
 answered `rejected`.
@@ -58,5 +58,5 @@ submission UUID. Patient lists/status do not transmit unsubmitted sensor data.
 
 The gateway acknowledges only after durable local storage. A pending ACK does
 not mean Firebase upload completed; an uploaded status does. No cloud call runs
-in either radio worker. The sender polls incomplete cloud receipts and retries
+in either radio worker. Module 1 polls incomplete cloud receipts and retries
 unacknowledged submissions with their original IDs and values.

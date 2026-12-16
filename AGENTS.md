@@ -22,13 +22,14 @@ requirements or marking unverified work complete.
 
 Use Module 1 for the Raspberry Pi 5 main unit, Module 2 for the Raspberry Pi
 Zero 2 W touchscreen tab, and Module 3 for the ESP32 weight and height station.
-The receiver gateway is separate. The [current hardware guides](docs/hardware/README.md)
+Those three modules together make one **AMAR Field Unit**. Module 0 is the
+gateway. The [current hardware guides](docs/hardware/README.md)
 govern module wiring. Dated originals live in the [archive](archive/README.md).
 
 ## Architecture and implementation
 
-- Sender operation is offline-first. Gateway Firebase credentials and cloud
-  uploads belong to the receiver gateway.
+- Module 1 operation is offline-first. Gateway Firebase credentials and cloud
+  uploads belong to the Module 0 gateway.
 - Keep acquisition, touchscreen interaction, radio transport, cloud upload,
   and inference independent, with bounded work and persistent recovery.
 - Preserve patient ID, monitoring session, submission/event identity, original

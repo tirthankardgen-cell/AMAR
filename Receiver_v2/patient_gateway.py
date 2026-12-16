@@ -15,7 +15,7 @@ from patient_common import Store, date, event, merge, mirror, profile, utc_now, 
 from patient_images import image_job, upload_original
 
 BASE = Path(__file__).resolve().parent
-# The gateway role runs as `pi` on the older receiver and as `module0` on the
+# The gateway role runs as `pi` on the older gateway and as `module0` on the
 # Module 0 Pi 5. Look in the running user's home first, then the legacy path.
 CONFIG_PATHS = (Path.home()/'.config/immortals/firebase.json',
                 Path('/home/pi/.config/immortals/firebase.json'))
@@ -69,7 +69,7 @@ def clinical_document(reading):
     if kind not in ('transcript', 'care', 'note', 'input'):
         return None
     data = capture.get('data', {})
-    # Only these clinical fields are projected. Association comes from the receiver-validated envelope.
+    # Only these clinical fields are projected. Association comes from the gateway-validated envelope.
     fields = ('language', 'model', 'model_version', 'quality', 'review_status', 'recorded_by', 'source_refs')
     body = {key: data[key] for key in fields if key in data}
     for key in ('patient_id', 'monitoring_session_id', 'device_id', 'captured_at', 'received_at', 'uploaded_at'):
@@ -300,7 +300,7 @@ class PatientGateway:
         try:
             self.responses.put_nowait(response)
         except queue.Full:
-            # Sender retries controls/status; never block RF reception for an ACK.
+            # Module 1 retries controls/status; never block RF reception for an ACK.
             logging.warning('Gateway response queue full')
 
     def accept(self, message):
@@ -308,7 +308,7 @@ class PatientGateway:
         if kind == 'patient_list_request':
             since = message.get('since')
             if since is None:
-                # Legacy offset page, still answered while an older sender exists.
+                # Legacy offset page, still answered while an older Module 1 exists.
                 offset = message['offset']
                 patients = self.store.patients(offset=offset, limit=11)
                 self.respond('patient_list_page', key, patients=patients[:10], more=len(patients)>10,
@@ -361,7 +361,7 @@ class PatientGateway:
                 self.validate_reading(message['reading'], message['sender_id'], int(message['session_id'],16), message['sequence'], partial=True)
                 captured = date(message['reading']['timestamp'])
                 if (captured-date(utc_now())).total_seconds() > 5:
-                    raise ValueError('Sender clock ahead — synchronize clocks')
+                    raise ValueError('Module 1 clock ahead — synchronize clocks')
                 if image_job(message) and self.store.receipt(key)['state'] == 'unknown':
                     with self.store.lock:
                         if self.store.db.execute('SELECT count(*) FROM image_uploads').fetchone()[0] >= self.store.limit:
@@ -622,7 +622,7 @@ class PatientGateway:
                         self.state.update(status='Connected to Firebase', last_error=None, last_uploaded_at=utc_now())
                         self.state['uploaded_count'] += 1
                     retry = 2.
-                    # Notification rides the same Zigbee worker; sender also polls persisted status.
+                    # Notification rides the same Zigbee worker; Module 1 also polls persisted status.
                     self.respond('submission_status', item['request_id'], state='uploaded', detail='Saved to Firebase')
                     continue
                 if time.monotonic() >= next_sync:

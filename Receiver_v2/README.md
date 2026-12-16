@@ -1,27 +1,27 @@
-# AMAR Receiver v2 — Zigbee/Firebase gateway
+# AMAR Module 0 gateway v2 — Zigbee/Firebase gateway
 
 Updated 15 December 2026. Laptop: `D:\PROJECTS\Immortals\Receiver_v2`.
 Pi: `/home/module0/Desktop/Immortals_Receiver_v2`.
 The current gateway is the Module 0 Raspberry Pi 5, reachable as `module0.local`
 (user `module0`). The original `Receiver` folder and
 `/home/pi/Desktop/Immortals_Receiver` remain preserved. The enabled service is
-`immortals-receiver-v2.service`; the old receiver service is retained but disabled.
+`immortals-receiver-v2.service`; the old gateway service is retained but disabled.
 The private SSH password is kept in the laptop's `.work/PI_ACCESS.md` note and is
 never part of this source tree.
 
 ## Purpose and architecture
 
-The system supports health checkups in remote places. The sender near the patient
+The system supports health checkups in remote places. Module 1 near the patient
 does not need internet. It records vitals and sends patient-associated captures
 over Zigbee. **Only this gateway connects to Firebase**, using its internet link.
 The website reads those records from Firebase, without a direct
 connection to either Pi.
 
-The receiver continues to understand the earlier v1/v2 live sensor protocol and
+The Module 0 gateway continues to understand the earlier v1/v2 live sensor protocol and
 adds v3 patient-list requests, recorded submissions, durable acknowledgements,
 and submission status. Patient records, clinical history and image originals are
-synchronized with the sender in both directions over Zigbee and the SFTP inbox;
-no Firebase credential or cloud connection is on the sender.
+synchronized with Module 1 in both directions over Zigbee and the SFTP inbox;
+no Firebase credential or cloud connection is on Module 1.
 
 ## Gateway responsibilities
 
@@ -35,7 +35,7 @@ no Firebase credential or cloud connection is on the sender.
 - Update latest data atomically only when its capture is at least as new as the
   saved latest capture. Old offline uploads do not become fresh measurements.
 - Synchronize a local cloud patient cache. Radio list pages contain ten patients;
-  the sender can use its cache during gateway/cloud outages.
+  Module 1 can use its cache during gateway/cloud outages.
 
 ## Two-way synchronization
 
@@ -53,9 +53,9 @@ the gateway keeps its own copy. The gateway never silently overwrites a correcti
   reported instead of blocking the rest of the directory.
 - **Gateway → Module 1.** `patient_list_request` with `since` returns
   `patient_list_page` pages in change order plus a `cursor`. A page carries both
-  changed profiles and `deleted` tombstones, sharing one cursor. The sender stores
+  changed profiles and `deleted` tombstones, sharing one cursor. Module 1 stores
   the cursor durably, so a pull resumes after a restart. A legacy `offset` request is
-  still answered for an older sender, and an older sender also still works against
+  still answered for an older Module 1, and an older Module 1 also still works against
   this gateway.
 - **Edits and deletions.** A staff change in Firestore (`profile_edits`) is adopted
   into the gateway cache with the next local revision, so Module 1 replaces its copy
@@ -85,12 +85,12 @@ the gateway keeps its own copy. The gateway never silently overwrites a correcti
   Items are only listed once the file is finalized in the inbox.
 
 Sync state is visible in `status()` (`directory_seq`, `patient_count`,
-`pending_patients`, `media_pending`, `conflicts`) and in the sender status payload
+`pending_patients`, `media_pending`, `conflicts`) and in the Module 1 status payload
 (`patient_sync`).
 
 The queue allows 500 pending records / 32 MiB and retains up to 50 completed
 receipts. If storage is full, reject explicitly and expose an unsaved count;
-the sender retains its local capture. Reception and uploads use separate workers.
+Module 1 retains its local capture. Reception and uploads use separate workers.
 
 ## Patient IDs and Firestore
 
@@ -126,7 +126,7 @@ and buffer limits. Never copy credential contents into this repository.
 
 ## Dashboard and startup
 
-LAN dashboard: `http://module0.local:8080` (the older receiver answered as
+LAN dashboard: `http://module0.local:8080` (the older gateway answered as
 `immortals-recv.local`).
 `/api/readings` exposes radio/cloud state and the last recorded capture.
 `/api/patients` lists the cached profiles. The API is read-only.
@@ -156,19 +156,19 @@ environments and credentials remain device-local.
 
 ### Image originals and operator attribution
 
-The receiver preserves `created_by` on the registration and `operator` on each submitted reading, care event and transcript. A vitals submission forwards the Module 1 GPS status, coordinates and original timing as captured. Website profile corrections live in Firestore's `profile_edits` map so outstanding offline submissions still match their original registration.
+The Module 0 gateway preserves `created_by` on the registration and `operator` on each submitted reading, care event and transcript. A vitals submission forwards the Module 1 GPS status, coordinates and original timing as captured. Website profile corrections live in Firestore's `profile_edits` map so outstanding offline submissions still match their original registration.
 
-For an image capture, the receiver commits the clinical manifest and queues its original in `gateway_data.sqlite3`. A separate worker uploads the original to `patients/{patientId}/images/device-{eventUuid}` in the project's Firebase Storage bucket. It verifies size, format and SHA-256, preserves the session, image type, caption, original time and operator, and uses a generation precondition on creation. A duplicate delivery checks the existing digest. Pending originals survive a restart. The gateway status field `pending_images` counts those awaiting upload. A Firestore receipt confirms the manifest.
+For an image capture, the Module 0 gateway commits the clinical manifest and queues its original in `gateway_data.sqlite3`. A separate worker uploads the original to `patients/{patientId}/images/device-{eventUuid}` in the project's Firebase Storage bucket. It verifies size, format and SHA-256, preserves the session, image type, caption, original time and operator, and uses a generation precondition on creation. A duplicate delivery checks the existing digest. Pending originals survive a restart. The gateway status field `pending_images` counts those awaiting upload. A Firestore receipt confirms the manifest.
 
-Production uses the default Firestore database and the `{project_id}.firebasestorage.app` bucket. A fictional staging receiver can set `database_id` to `staff-staging` and `storage_bucket` to `immortals-3-staff-staging` with staging-only credentials. Keep the field gateway on its existing production configuration. Originals carry capture metadata and are served by the authorized website. The gateway uploads them without a bearer download token.
+Production uses the default Firestore database and the `{project_id}.firebasestorage.app` bucket. A fictional staging gateway can set `database_id` to `staff-staging` and `storage_bucket` to `immortals-3-staff-staging` with staging-only credentials. Keep the field gateway on its existing production configuration. Originals carry capture metadata and are served by the authorized website. The gateway uploads them without a bearer download token.
 
-Set `image_inbox` in the private gateway Firebase configuration to the finalized SFTP directory (default `/home/immortals-media/originals`). Grant the gateway service account object access to its bucket and file read access to this inbox. Small inline originals use the existing radio path. Audio continues through the existing media transport. Physical camera, SFTP and receiver service commissioning remain field checks.
+Set `image_inbox` in the private gateway Firebase configuration to the finalized SFTP directory (default `/home/immortals-media/originals`). Grant the gateway service account object access to its bucket and file read access to this inbox. Small inline originals use the existing radio path. Audio continues through the existing media transport. Physical camera, SFTP and gateway service commissioning remain field checks.
 
 Module 0 now hosts that inbox on behalf of Module 1. The SFTP account `immortals-media` owns `/home/immortals-media` and writes only `originals/` through a forced `sftp-server` command; the directory is mode 2770 with group `immortals-media`, and the gateway service user `module0` is a member, so the gateway can publish cloud originals and read uploaded device originals. Module 1 pins the Module 0 host key in `~/.config/immortals-module1/gateway_known_hosts` and addresses the inbox as `immortals-media@module0.local`. A 20 kB upload and read-back through the Module 1 media functions matched by SHA-256 on 15 December 2026.
 
-The sender's recording popup distinguishes **recorded locally**, **sending**,
+Module 1's recording popup distinguishes **recorded locally**, **sending**,
 **saved on gateway**, and **saved in Firebase**. Failure to reach this gateway
-returns the operator to the sender main screen after confirming local storage;
-the original record is retried automatically. The sender automatically records
+returns the operator to the Module 1 main screen after confirming local storage;
+the original record is retried automatically. Module 1 automatically records
 stable complete readings, supports Record Again before sending and Sync All
-Saved Data to release earlier drafts. The sender displays gateway status only.
+Saved Data to release earlier drafts. Module 1 displays gateway status only.

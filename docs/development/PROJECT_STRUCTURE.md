@@ -10,15 +10,15 @@ AMAR/
 ├── AGENTS.md                              project-wide working guidance
 ├── .gitmodules                            independent website repository mapping
 ├── .gitattributes                         binary preservation of PDF/Office documents
-├── Sender_v2/                             current sender application
-├── Receiver_v2/                           current receiver gateway
+├── Sender_v2/                             current Module 1 application
+├── Receiver_v2/                           current Module 0 gateway
 ├── AMAR-Connect/                               standalone website Git repository
 ├── Speech_Test_Phase3/                     standalone offline speech tester
 ├── Module2_Tab/                            Zero 2 W touchscreen app, kiosk and sync
 ├── Module2_Camera/                         Module 2 ESP32-CAM firmware and UART protocol
 ├── Module3_Scale/                          ESP32 weight and height firmware
-├── Sender/                                preserved sender baseline/versions
-├── Receiver/                              preserved receiver baseline/versions
+├── Sender/                                preserved Module 1 baseline/versions
+├── Receiver/                              preserved Module 0 baseline/versions
 ├── docs/
 │   ├── planning/                          master requirements and implementation status
 │   ├── architecture/                      module interfaces and system drawings
@@ -35,24 +35,24 @@ AMAR/
 
 | Local component | Documented deployment | Role |
 |---|---|---|
-| `Sender_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` | Module 1 Raspberry Pi 5 main unit, offline patient workflow and Zigbee sender |
-| `Receiver_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` | Module 0 receiver gateway and Firebase uploader |
+| `Sender_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` | Module 1 Raspberry Pi 5 main unit, offline patient workflow and Zigbee radio |
+| `Receiver_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` | Module 0 gateway and Firebase uploader |
 | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` | Standalone local speech tester |
 | `Module3_Scale/` | ESP32 DevKit flash | Module 3 ESP32 weight and height station |
 | `Module2_Camera/` | ESP32-CAM flash | Module 2 camera board: JPEG stills and flash LED over the tab's GPIO UART |
 | `Module2_Tab/` | `/home/pi/Desktop/AMAR_Tab` | Module 2 touchscreen kiosk and recoverable local encounter drafts |
-| `Sender/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved sensor/Zigbee release |
-| `Receiver/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved receiver release |
+| `Sender/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved Module 1 sensor/Zigbee release |
+| `Receiver/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved Module 0 release |
 | `AMAR-Connect/` | Its own Git repository/Vercel root | Cloud patient dashboard |
 
 Component `main.py`, launchers, service files, configs, requirements, tests,
 documentation and `sync.py` remain beside their application. Use each component's
 documented environment; Pi environments and website dependencies are retained.
-The receiver v2 service is `immortals-receiver-v2.service`. Source synchronization
-is available from [sender v2 sync](../../Sender_v2/sync.py) and
+The Module 0 v2 service is `immortals-receiver-v2.service`. Source synchronization
+is available from [Module 1 v2 sync](../../Sender_v2/sync.py) and
 [gateway v2 sync](../../Receiver_v2/sync.py).
 
-The Pi 5 boots `immortals-module1.service` from the existing sender checkout;
+The Pi 5 boots `immortals-module1.service` from the existing Module 1 checkout;
 the source unit is `amar-module1.service` and installed names stay as recorded in the
 [15 December access-point entry](development.md#2026-12-15---stabilize-the-module-1-access-point-and-deploy-the-current-tab-release)
 until the next deliberate redeployment.
@@ -75,7 +75,7 @@ commit and its independent Git/Vercel root together when publishing changes.
 - `Sender/versions/01_sensor_only/`: original sensor-only snapshot.
 - `Sender/versions/02_latest_zigbee/`: sensor/Zigbee release snapshot.
 - `Sender/versions/03_next_upgrade/`: independent upgrade-ready snapshot.
-- `Receiver/versions/01_live_zigbee/`: receiver release snapshot.
+- `Receiver/versions/01_live_zigbee/`: Module 0 release snapshot.
 - Component `reference/` folders retain original supplied sources.
 
 These are dated baselines. Active patient development belongs in the v2
@@ -125,9 +125,9 @@ python -B tools/project/check_workspace.py
 ```
 
 The runner launches each Python suite in its own component process, avoiding
-cross-component `main` import collisions. It covers sender tests, receiver
-tests, the v2 cross-role suite in `Sender_v2/tests`, and both model-free speech
-suites. The sender baseline imports Linux-only `fcntl`; on Windows the runner
+cross-component `main` import collisions. It covers the legacy Module 1 and
+Module 0 test suites, the v2 cross-module suite in `Sender_v2/tests`, and both
+model-free speech suites. The Module 1 baseline imports Linux-only `fcntl`; on Windows the runner
 reports that suite as skipped, with its Linux/Pi environment requirement. It then
 runs the website's `npm run check` using its existing portable
 Node runtime when present. Hardware/model inference and deployment use the
@@ -141,8 +141,8 @@ python -m pip install --target .work/cache/test-dependencies uroman==1.3.1.1
 ```
 
 The runner uses this cache for speech tests and restores the calling environment
-afterward. `-Only` can select `workspace`, `sender`, `receiver`, `patient`,
-`speech`, or `website` for a focused recheck.
+afterward. `-Only` accepts the runner labels `workspace`, `sender`, `receiver`,
+`patient`, `speech`, or `website` (the legacy script names) for a focused recheck.
 
 To verify the recorded 13 November organization snapshot explicitly:
 

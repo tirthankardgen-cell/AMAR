@@ -47,23 +47,23 @@ try {
     } 'workspace'
     if (Should-RunCheck 'sender') {
         if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
-            $reason = 'Requires Linux/Pi fcntl and the documented sender environment.'
-            Write-Output "Sender baseline tests: skipped on Windows. $reason"
+            $reason = 'Requires Linux/Pi fcntl and the documented Module 1 environment.'
+            Write-Output "Module 1 baseline tests: skipped on Windows. $reason"
             $checkResults.Add([pscustomobject]@{
-                name = 'Sender baseline tests'; status = 'skipped'; passed = $null
+                name = 'Module 1 baseline tests'; status = 'skipped'; passed = $null
                 skipped = $true; exit_code = $null; seconds = 0; reason = $reason
             })
         }
         else {
-            Invoke-ProjectCheck 'Sender baseline tests' (Join-Path $projectRoot 'Sender') {
+            Invoke-ProjectCheck 'Module 1 baseline tests' (Join-Path $projectRoot 'Sender') {
                 & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
             } 'sender'
         }
     }
-    Invoke-ProjectCheck 'Receiver baseline tests' (Join-Path $projectRoot 'Receiver') {
+    Invoke-ProjectCheck 'Module 0 baseline tests' (Join-Path $projectRoot 'Receiver') {
         & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
     } 'receiver'
-    Invoke-ProjectCheck 'Patient v2 cross-role tests' (Join-Path $projectRoot 'Sender_v2') {
+    Invoke-ProjectCheck 'Patient v2 cross-module tests' (Join-Path $projectRoot 'Sender_v2') {
         & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
     } 'patient'
     Invoke-ProjectCheck 'Module 0 gateway sync tests' (Join-Path $projectRoot 'Receiver_v2') {

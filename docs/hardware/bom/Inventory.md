@@ -7,7 +7,7 @@ The [editable inventory](Inventory.xlsx) has a
 `Module 3 qty` column. Filter it to quantities greater than zero to see the
 parts assigned to the weight and height station.
 
-For the Pi 5 suitcase sender, use the [Module 1 pick list and wiring guide](../MODULE1_MAIN_WIRING.md).
+For the Module 1 Pi 5 suitcase unit, use the [Module 1 pick list and wiring guide](../MODULE1_MAIN_WIRING.md).
 It gives the quantity needed for one unit, its battery-fed Zigbee connection and both dock outputs. [Printable Module 1 guide](../MODULE-1_WIRING_GUIDE.pdf)
 
 For the Pi Zero 2 W tab, use the [Module 2 pick list and wiring guide](../MODULE2_TAB_WIRING.md).
@@ -21,7 +21,7 @@ power hardware and connectors still to confirm. [Printable Module 2 guide](../MO
 | One recorded shortage | Obtain one additional 1S-to-5 V booster for Module 2. The owner selected a second MT3608-style board. Check the tab's peak load and the board's continuous rating at low cell voltage before buying. Use a higher-current model if needed. The one owned MT3608 stays in Module 3. |
 | Main pack and dock protection | Identify the Orange pack and any built-in protection. Provide pack-matched low-voltage cutoff, a pack fuse and holder, and two current-limited dock outputs. Check the owned switch's DC/inrush rating. |
 | Main pack charging | An earlier guide mentions an external balance charger. Locate it and confirm chemistry, cell count, charge current and balance connector. Obtain a matched charger if it cannot be used. A battery run can start with an externally charged pack. The lid solar feature separately needs a compatible lithium solar charge controller. [Earlier charger reference](../../../archive/documentation/2026-12-09/Immortals_Wiring_Guide.md) |
-| Pi 5 and Zigbee | One blue buck is on hand. A regulated battery-to-USB-C source with the Pi 5's 5.1 V / 5 A-class delivery, suitable cable and thermal margin still needs qualification. Obtain a suitable source/cable if the existing hardware cannot meet it. The sender XBee uses the battery-powered Pi's USB data port. Check its existing CP2102 carrier, antenna and data connection. |
+| Pi 5 and Zigbee | One blue buck is on hand. A regulated battery-to-USB-C source with the Pi 5's 5.1 V / 5 A-class delivery, suitable cable and thermal margin still needs qualification. Obtain a suitable source/cable if the existing hardware cannot meet it. The Module 1 XBee uses the battery-powered Pi's USB data port. Check its existing CP2102 carrier, antenna and data connection. |
 | Tab and scale | Two complete two-pin mating pairs, two TP4056 chargers and two MBR4045PT packages cover the two docks and their detachable sides. Check contact ratings and polarity, charger protection and charge settings, and cell holders/leads. One 21700 is available to trial on the tab. The specified flat 1S 3,000 mAh tab pack is unlisted. |
 | Tab battery telemetry | The single INA219 is allocated to Module 1, so the tab cannot report its own pack voltage or current. Add a second monitor, or a divider into an ADC, only if the tab must report its own battery. |
 | Actuators | Check the owned drivers at 3.3 V and verify that the XL4015 holds 12 V at minimum loaded pack voltage. The main-unit circuit gives the clamp connections and ratings to check on the parts in stock. |
@@ -66,13 +66,13 @@ solar panel specifications.
 
 | Item | Quantity recorded | Source | Identification or count notes |
 |---|---:|---|---|
-| Raspberry Pi 5 | 2 | Owner, 3 Dec 2026 | One for the sender suitcase and one for the receiver gateway. |
+| Raspberry Pi 5 | 2 | Owner, 3 Dec 2026 | One for the Module 1 suitcase unit and one for the Module 0 gateway. |
 | Raspberry Pi 2 | 1 | Owner, 3 Dec 2026 | Received from Amazon. Earlier tab bench-trial option. |
 | Raspberry Pi Zero 2 W | 1 | Owner, 3 Dec 2026 | Module 2 touchscreen tab target. Last reported in use on another project. |
 | ESP32 board | 1 | Owner, 2 Dec 2026 | Module 3 controller. USB identified an ESP32-D0WD-V3 rev. 3.1 with a CH9102 USB bridge. |
 | Three-wire half-bridge load cells | 5 | Owner, 8 Dec 2026 | Four wired to the HX711, one spare. Red is the centre tap. Capacity unconfirmed. |
 | HX711 load-cell amplifier / ADC board | 1 | Owner, 3 Dec 2026 | Module 3 bridge inputs B+ and B−. The ESP32 reads channel B at gain 32. |
-| Zigbee module | 2 | Owner, 3 Dec 2026 | One XBee on the Pi 5 sender's powered USB/CP2102 carrier. One peer on the separate receiver gateway. |
+| Zigbee module | 2 | Owner, 3 Dec 2026 | One XBee on the Module 1 Pi 5's powered USB/CP2102 carrier. One peer on the separate Module 0 gateway. |
 | 64 GB SD cards | 3 | Owner, 3 Dec 2026 | Purchased. Card form factor pending. |
 | Waveshare 7-inch touchscreen | 1 | Module BOM, Table 3 | Exact model and connector details pending. |
 | Raspberry Pi 5 MP camera module with cable | 1 | Owner, 3 Dec 2026 | Purchased. Fixed focus with 1080p video. Sensor model and cable connector type pending. |

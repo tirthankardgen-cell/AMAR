@@ -335,7 +335,7 @@ class GatewaySyncTests(unittest.TestCase):
                              patient_id='IMM-20261215-408DF0F0-00001', since=page['cursor'], limit=8))
         self.assertEqual(gateway.responses.get_nowait()['items'], [])
 
-    def test_legacy_offset_page_still_answers_an_older_sender(self):
+    def test_legacy_offset_page_still_answers_an_older_module1(self):
         gateway = self.gateway()
         for index in range(2):
             gateway.store.cache(dict(patient(), patient_id=f'IMM-20261215-408DF0F0-0000{index+1}',

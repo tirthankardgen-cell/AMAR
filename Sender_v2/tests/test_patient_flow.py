@@ -21,8 +21,8 @@ sys.path.insert(0,str(ROOT/'Sender_v2'))
 from patient_common import Store, Assembler, frames, event, profile, utc_now
 from patient_sender import PatientSender
 try:
-    # The sender deployment tree has no sibling gateway source, so these
-    # cross-role contracts only run where both components are checked out.
+    # The Module 1 v2 deployment tree has no sibling gateway source, so these
+    # cross-module contracts only run where both components are checked out.
     from patient_gateway import FirestoreBackend, PatientGateway
     from patient_images import image_job, original
     spec = importlib.util.spec_from_file_location('receiver_app',GATEWAY/'main.py')

@@ -1,6 +1,6 @@
 # AMAR Phase 3 — offline Hindi/Bengali speech test
 
-Updated 12 November 2026. This standalone sender-Pi terminal program listens to
+Updated 12 November 2026. This standalone Module 1 Pi terminal program listens to
 the external USB microphone, transcribes locally, and distinguishes speakers with
 Sherpa-ONNX. **Only Hindi and Bengali are supported.** Every speech segment shows
 **both versions together**: **Hindi + Hinglish**, or **Bengali + Binglish**.
@@ -92,9 +92,9 @@ Romanization changes spelling/display, not the recognized meaning. Hinglish and
 Binglish spellings vary; inaccurate native recognition stays inaccurate after
 romanization. Inspect `transcript_native.txt` when checking results.
 
-## Measured timing on the sender Pi
+## Measured timing on the Module 1 Pi
 
-Measured on 12 November 2026 on the actual ARM64 sender Pi with two CPU inference
+Measured on 12 November 2026 on the actual ARM64 Module 1 Pi with two CPU inference
 threads. These are reference-WAV benchmarks, not a guaranteed live response time.
 
 | Input/output | Audio length | ASR transcription | Speaker diarization | Total model processing | RTF |
@@ -131,7 +131,7 @@ downloads, or remote code execution during recognition. One-time installation
 on a fresh **64-bit ARM Raspberry Pi** needs internet:
 
 ```sh
-# Already installed on the current sender Pi.
+# Already installed on the current Module 1 Pi.
 sudo apt install python3-venv curl alsa-utils bzip2 util-linux
 bash setup.sh
 ./run.sh doctor

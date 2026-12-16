@@ -1,14 +1,14 @@
-# AMAR Sender v2 — remote health checkups
+# AMAR Module 1 v2 — remote health checkups
 
 **10 December 2026.** The Pi 5 now boots the [headless Module 1 service](MODULE1.md).
-It reuses the sender's sensor processing, patient store and Zigbee protocol.
+It reuses Module 1's sensor processing, patient store and Zigbee protocol.
 The desktop release described below is preserved for rollback.
 
-Updated 12 November 2026. This is the new sender release. The original `Sender`
+Updated 12 November 2026. This is the new Module 1 release. The original `Sender`
 folder and the deployed `/home/pi/Desktop/Immortals_Monitor` remain preserved.
 
-AMAR is intended for health checkups in remote places. The touch-only sender
-collects readings near the patient without an internet connection. Zigbee carries
+AMAR is intended for health checkups in remote places. The touch-only Module 1
+application collects readings near the patient without an internet connection. Zigbee carries
 patient records to a separate gateway. Only the gateway has Firebase access.
 
 The headless Module 1 service now also runs the offline speech queue: microphone
@@ -27,7 +27,7 @@ inference on the Pi is not yet verified.
 when ECG/electrodes are unavailable or failing. ECG is then marked skipped and
 does not block automatic stable recording of the other sensors, the recording
 popup, or sending to the gateway. Turn it ON to require ECG again. The setting
-is saved on the sender and retained after restart; saved recordings do not change.
+is saved on Module 1 and retained after restart; saved recordings do not change.
 
 1. Choose Patient or Add Patient. Search by name or the full patient ID using the
    built-in keyboard. Registration requires name, whole-number age 0–130, and sex.
@@ -71,19 +71,19 @@ Example: **IMM-20261112-408DF0F0-00001**
 
 - `IMM`: persistent patient ID prefix used across AMAR devices and saved records.
 - `20261112`: registration date in India time (`Asia/Kolkata`).
-- `408DF0F0`: last eight hexadecimal digits of the configured sender radio address.
+- `408DF0F0`: last eight hexadecimal digits of the configured Module 1 radio address.
 - `00001`: daily device counter, saved in SQLite and continued after restart.
 
-This exact string is `patient_id`, `patient_code`, the searchable sender ID, the
+This exact string is `patient_id`, `patient_code`, the searchable patient ID, the
 Firestore patient document key, and the website patient ID. A separate
 `patient_uuid` retains a globally unique internal identity. Names need not be
 unique. Existing codes received from the gateway are also checked before a new
-code is allocated. This release supports the one configured sender/gateway pair.
+code is allocated. This release supports the one configured Module 1/gateway pair.
 
 ## Communication and persistence
 
 ```text
-Touch sender + sensors (no internet / no Firebase credentials)
+Module 1 + sensors (no internet / no Firebase credentials)
        ⇅ Zigbee: patient directory push/pull, submissions, acknowledgements/status
        ⇅ SFTP:   image originals both ways via the gateway media inbox
 Gateway Pi with internet ⇄ Firebase Firestore ⇄ website
@@ -93,7 +93,7 @@ Gateway Pi with internet ⇄ Firebase Firestore ⇄ website
 ID counters, recorded drafts, immutable outgoing captures, saved receipts and the
 directory synchronization state. Pending storage is bounded to 500 records /
 32 MiB; up to 50 completed receipts are retained. A full buffer is reported and
-records are not silently discarded. The sender's UI, sensor workers, disk
+records are not silently discarded. Module 1's UI, sensor workers, disk
 snapshots, and Zigbee worker remain separate.
 
 ### Two-way directory, history and images
@@ -113,10 +113,10 @@ an open encounter for that patient. Tombstones persist locally, so a delayed pag
 cannot recreate the patient and a late push is rejected rather than resurrected.
 
 Pulls use a durable `directory_cursor` saved in SQLite, so a restart resumes where
-it stopped. The sender also pulls the latest cloud history entry per patient into
+it stopped. Module 1 also pulls the latest cloud history entry per patient into
 `m1_history` (served by the `history_remote` op, one newest row per patient) and image
 manifests for the stored directory. Originals move
-over the provisioned SFTP link: the sender uploads its own captures and fetches
+over the provisioned SFTP link: Module 1 uploads its own captures and fetches
 cloud/staff originals from the shared gateway inbox, verifying size and SHA-256 and
 keeping one file per `{event UUID}-{sha256}.blob`.
 
@@ -140,7 +140,7 @@ Pi: `/home/pi/Desktop/Immortals_Monitor_v2`
 
 Start: `/home/pi/Desktop/Immortals_Monitor_v2/.venv/bin/python /home/pi/Desktop/Immortals_Monitor_v2/main.py`
 
-It opens automatically when the sender Pi boots into its desktop. If the window
+It opens automatically when the Module 1 Pi boots into its desktop. If the window
 does not open, tap **Immortals Patient Monitor v2.desktop** on the desktop, or run:
 
 ```sh
@@ -159,7 +159,7 @@ automatically selects the existing Pi virtual environment.
 
 The v2 desktop/autostart entry is `immortals-monitor-v2.desktop`. The earlier entry
 is retained as `immortals-monitor.desktop.disabled`. The Pi `.venv` links to the
-existing sender environment; environments and runtime databases stay on that Pi.
+existing Module 1 environment; environments and runtime databases stay on that Pi.
 Both releases use the same hardware-owner lock and must not run together.
 
 - `main.py`: preserved sensor processing and main vitals dashboard.
@@ -176,4 +176,4 @@ Both releases use the same hardware-owner lock and must not run together.
 Firebase libraries, credentials and cloud calls are not used by this application.
 Its patient directory comes from the gateway over Zigbee and is cached for offline
 use. Image originals move over the provisioned SFTP link to and from the gateway's
-shared inbox; the sender still never contacts Firebase directly.
+shared inbox; Module 1 still never contacts Firebase directly.

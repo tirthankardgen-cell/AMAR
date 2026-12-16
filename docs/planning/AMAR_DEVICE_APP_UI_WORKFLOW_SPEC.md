@@ -27,10 +27,10 @@ The screen is part of a multi-device system. Do not implement the touchscreen as
 | Component | UI/application responsibility |
 |---|---|
 | **Detachable control unit — Raspberry Pi Zero 2 W** | Runs the touchscreen app; handles touch input, virtual keyboard, camera capture, microphone capture, operator interaction, local draft recovery, and presentation of status/results. |
-| **Main suitcase sender — Raspberry Pi 5** | Authoritative owner of patient IDs and monitoring sessions; aggregates sensor data; performs main local processing and offline AI inference; persists patient-linked records and the sender outbox; manages Zigbee forwarding. |
+| **Module 1 main unit — Raspberry Pi 5** | Authoritative owner of patient IDs and monitoring sessions; aggregates sensor data; performs main local processing and offline AI inference; persists patient-linked records and the Module 1 outbox; manages Zigbee forwarding. |
 | **Detachable scale/height station — ESP32** | Measures weight and height and sends readings, timestamps, and quality/status information to the Pi 5 over Bluetooth/BLE. |
-| **Receiver/gateway Raspberry Pi** | Receives sender records over Zigbee, durably stores them, and uploads to Firebase when internet is available. |
-| **Firebase and website** | Cloud storage and remote patient dashboard. The control unit and sender must not contain Firebase service-account credentials or upload directly to Firebase. |
+| **Module 0 gateway — Raspberry Pi** | Receives Module 1 records over Zigbee, durably stores them, and uploads to Firebase when internet is available. |
+| **Firebase and website** | Cloud storage and remote patient dashboard. The control unit and Module 1 must not contain Firebase service-account credentials or upload directly to Firebase. |
 
 ### 2.1 Local links and connectivity states
 
@@ -38,8 +38,8 @@ Show the links as separate statuses. Never combine them into one vague “Intern
 
 1. **Control unit ↔ Pi 5:** local Wi-Fi connection used for images, audio, larger responses, and app/device communication. Bluetooth may carry lightweight control/status data where configured.
 2. **Scale ↔ Pi 5:** Bluetooth/BLE connection to the ESP32 measurement station.
-3. **Sender ↔ gateway:** Zigbee connection. This indicates whether records can be forwarded to the receiver, not whether the internet is available.
-4. **Gateway ↔ cloud:** internet/Firebase upload status. The sender may be offline and still successfully deliver to a gateway that later uploads.
+3. **Module 1 ↔ gateway:** Zigbee connection. This indicates whether records can be forwarded to Module 0, not whether the internet is available.
+4. **Gateway ↔ cloud:** internet/Firebase upload status. Module 1 may be offline and still successfully deliver to a gateway that later uploads.
 
 The app must continue to support patient selection from the local cache, local capture, local saving, and queued records when internet or gateway connectivity is unavailable. If the control unit loses its local connection to the Pi 5, show a clear disconnected state and preserve any in-progress capture as a recoverable draft. Do not silently assign it to a different patient after reconnection.
 
@@ -516,7 +516,7 @@ Show the status of the control unit, main suitcase, scale station, and gateway s
 | GPS | Fix/no-fix state, last fix time, and accuracy/quality where available. Show that indoor GPS may be unavailable. Avoid exposing exact location on the home screen by default. |
 | Control unit ↔ Pi 5 | Local Wi-Fi/control connection state and last successful communication. |
 | Scale ↔ Pi 5 | Bluetooth/BLE paired/connected/disconnected state. |
-| Sender ↔ gateway | Zigbee link state and last gateway acknowledgement. |
+| Module 1 ↔ gateway | Zigbee link state and last gateway acknowledgement. |
 | Gateway ↔ cloud | Online/offline/unknown and last successful cloud upload, when reported by the gateway. |
 | Storage | Available local storage, pending record count, pending image/audio count, and any queue-limit warning. |
 
@@ -807,24 +807,24 @@ Build the app in coherent stages so a usable patient workflow exists before ever
 
 ## 14. Instructions to the implementation/design agent
 
-1. Read the current AMAR master project document and implementation-status index before changing code. This UI specification supplements them; it does not replace the sender/gateway architecture or existing release boundaries.
+1. Read the current AMAR master project document and implementation-status index before changing code. This UI specification supplements them; it does not replace the Module 1/gateway architecture or existing release boundaries.
 2. Inspect the actual current app, screen size, input hardware, and running Pi services before choosing the UI framework or replacing an existing implementation.
-3. Build the app as a kiosk-style client for the detachable control unit. Keep main sensor acquisition, patient/session authority, persistent sender records, Zigbee, and offline AI responsibilities on the Pi 5 as defined by the current architecture.
+3. Build the app as a kiosk-style client for the detachable control unit. Keep main sensor acquisition, patient/session authority, persistent Module 1 records, Zigbee, and offline AI responsibilities on the Pi 5 as defined by the current architecture.
 4. Use clear service/API boundaries between the Pi Zero UI and Pi 5. Define reconnect behavior, request IDs, patient/session binding, and acknowledgements. Do not rely on an unverified network connection remaining available.
 5. Do not invent hardware availability. Drive the visible test list and device-status cards from a capability/configuration registry that reflects the actual integrated build.
 6. Keep unimplemented hardware/model features visible only as disabled or “Not available in this build” entries when that helps communicate the roadmap. Do not make non-functional buttons appear active.
 7. Keep patient data, audio, images, transcripts, and AI summaries linked to immutable patient/session/event IDs from capture time.
-8. Never put Firebase credentials or direct cloud-write logic in the control unit or sender. The receiver/gateway remains the cloud upload component.
+8. Never put Firebase credentials or direct cloud-write logic in the control unit or Module 1. The Module 0 gateway remains the cloud upload component.
 9. Use reusable components for status chips, measurement cards, instruction screens, save dialogs, and error/empty states.
 10. Test on the real touchscreen, not only in a desktop browser or emulator. Verify touch targets, virtual keyboard overlap, fullscreen behavior, contrast, and recovery after power loss.
-11. Preserve existing working sender/gateway code and create versioned backups before integration. Do not overwrite the known-good data path to achieve a UI redesign.
+11. Preserve existing working Module 1/gateway code and create versioned backups before integration. Do not overwrite the known-good data path to achieve a UI redesign.
 12. Record which acceptance items are **Done and verified**, **Implemented but not fully verified**, **In progress**, or **Not started / planned**. Do not report a feature as complete merely because its screen has been designed.
 
 ## 15. Project references and alignment notes
 
 This specification is aligned with the current AMAR project documentation and the owner's UI description:
 
-- `AMAR_MASTER_PROJECT_DOCUMENT_v2.md` — primary system plan, updated physical architecture, patient/session workflow, sender/gateway path, measurement constraints, speech/document/AI pipeline, and safety/privacy requirements.
+- `AMAR_MASTER_PROJECT_DOCUMENT_v2.md` — primary system plan, updated physical architecture, patient/session workflow, Module 1/gateway path, measurement constraints, speech/document/AI pipeline, and safety/privacy requirements.
 - `IMPLEMENTATION_STATUS.md` — current workstream implementation status and outstanding validation.
 - `PROTOTYPE_ARCHITECTURE_2026-11-16.md` — detachable control unit, Pi 5 main processor, ESP32 scale/height station, and local Wi-Fi/Bluetooth responsibilities.
 - `Raspberry_Pi_5_Sensor_Wiring_Guide.docx` — documented prototype wiring; not a declaration that all listed sensors are final or medically validated.

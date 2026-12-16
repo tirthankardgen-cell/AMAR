@@ -296,7 +296,7 @@ class NanoFrames:
 
 
 def gps_fix(line):
-    """RMC sentences include the receiver's UTC, validity and coordinates."""
+    """RMC sentences include the GNSS UTC time, validity and coordinates."""
     if not line.startswith('$') or '*' not in line:
         return None
     body, checksum = line[1:].rstrip().split('*', 1)
@@ -324,7 +324,7 @@ def gps_fix(line):
 
 
 class Acquisition:
-    # The MAX30102 worker and the ECG filters are shared with the deployed sender.
+    # The MAX30102 worker and the ECG filters are shared with the deployed Module 1.
     pulse_worker = sensor.SensorMonitor.pulse_worker
 
     def __init__(self, cfg):

@@ -79,7 +79,7 @@ baud with Newline selected:
 Credentials, the station host and the port persist in ESP32 flash as
 `wifi-ssid`, `wifi-psk`, `net-host` and `net-port` in the `imm-scale`
 namespace. The defaults are `10.73.1.1` and port 8890, which must match
-`sender_v2`'s `station_bind` and `station_port`. A missing access point is
+`Sender_v2/module1_config.json`'s `station_bind` and `station_port`. A missing access point is
 retried on a 20-second window so the sampling loop keeps running, and a TCP
 connect attempt is capped at 1.5 seconds. The station mirrors the serial
 telemetry line, for example `w=263104 d=332 kg=NA weight=needs_tare

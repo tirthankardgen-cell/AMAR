@@ -2,7 +2,7 @@
 
 Run these from the AMAR project root. Python 3.11+ and the installed
 component test dependencies are used. Website checks use its existing Node
-26 portable runtime when available. The sender baseline requires Linux/Pi
+26 portable runtime when available. The Module 1 baseline requires Linux/Pi
 `fcntl`; the runner explicitly reports it as skipped on Windows.
 
 | Tool | Purpose |
@@ -77,7 +77,7 @@ python -m pip install --target .work/cache/test-dependencies uroman==1.3.1.1
 ./tools/project/run_checks.ps1 -Only speech
 ```
 
-`-Only` accepts `workspace`, `sender`, `receiver`, `patient`, `speech`, and
-`website`. A report records the checks actually selected, including any explicit
+`-Only` accepts the legacy runner labels `workspace`, `sender`, `receiver`,
+`patient`, `speech`, and `website`. A report records the checks actually selected, including any explicit
 platform skip. The speech cache applies only to its test process; existing Pi
 runtime environments and application requirements remain component-local.

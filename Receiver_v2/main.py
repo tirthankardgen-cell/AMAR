@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AMAR Zigbee receiver and read-only LAN dashboard. Run: python main.py."""
+"""AMAR Module 0 Zigbee gateway and read-only LAN dashboard. Run: python main.py."""
 import argparse
 import copy
 from datetime import datetime, timezone
@@ -104,7 +104,7 @@ def configuration():
         int(value, 16)
         config[key] = value.upper()
     if config['sender_address'] == config['receiver_address']:
-        raise ValueError('Sender and receiver must be different radios')
+        raise ValueError('Module 1 and gateway must be different radios')
     for key, low, high in (('baud_rate', 9600, 115200), ('http_port', 1024, 65535),
                            ('stale_after_seconds', 1, 120), ('assembly_timeout_seconds', .5, 120)):
         value = config[key]
@@ -286,11 +286,11 @@ class Receiver:
             previous = self.latest
             reason = None
             if age < -5:
-                reason = 'Sender clock is ahead; synchronize both Pi clocks'
+                reason = 'Module 1 clock is ahead; synchronize both Pi clocks'
             elif age >= self.config['stale_after_seconds']:
                 reason = 'Received snapshot is already stale'
             elif message['session_id'] in self.retired_sessions:
-                reason = 'Old sender session'
+                reason = 'Old Module 1 session'
             elif previous:
                 if message['session_id'] == previous['session_id']:
                     delta = (message['sequence']-previous['sequence']) & 0xffffffff
@@ -367,7 +367,7 @@ class Receiver:
             for name, state in packet.get('sensors', {}).items():
                 state['age_seconds'] = round(state['age_seconds']+capture_age, 2)
                 if stale or state['age_seconds'] >= (7 if name == 'dht' else 3):
-                    state.update(values={}, status='Receiver stopped' if self.stop.is_set() else 'Stale - waiting for sender')
+                    state.update(values={}, status='Gateway stopped' if self.stop.is_set() else 'Stale - waiting for Module 1')
                     if name in packet.get('waveforms', {}):
                         packet['waveforms'][name].update(values=[], time_offset_ms=[], status=state['status'])
         with self.lock:
@@ -391,9 +391,9 @@ class Receiver:
                 device.open()
                 address = str(device.get_64bit_addr())
                 if address != self.config['receiver_address']:
-                    raise RuntimeError(f'Unexpected receiver radio {address}')
+                    raise RuntimeError(f'Unexpected gateway radio {address}')
                 if int.from_bytes(device.get_parameter('AI'), 'big') != 0:
-                    raise RuntimeError('Receiver radio has not joined Zigbee network')
+                    raise RuntimeError('Gateway radio has not joined Zigbee network')
                 self.update(radio_status='Listening', last_error=None)
                 sender = RemoteXBeeDevice(device, XBee64BitAddress.from_hex_string(self.config['sender_address']))
                 while not self.stop.is_set():
@@ -414,7 +414,7 @@ class Receiver:
                         # The listener can stop after USB removal without read_data raising.
                         # Digi 1.5.0 exposes listener liveness only on this object.
                         if not device.is_open() or not device._packet_listener.is_running():
-                            raise OSError('Receiver USB listener stopped')
+                            raise OSError('Gateway USB listener stopped')
                         self.stop.wait(.02)
                     self.update(**assembler.stats, incomplete_assemblies=len(assembler.pending))
                     # Only this worker owns the radio; cloud worker queues responses.
@@ -428,7 +428,7 @@ class Receiver:
                                 break
                             device.send_data(sender, part)
             except Exception as exc:
-                logging.warning('Receiver radio: %s: %s', type(exc).__name__, exc)
+                logging.warning('Gateway radio: %s: %s', type(exc).__name__, exc)
                 with self.lock:
                     self.state['reconnects'] += 1
                 self.update(radio_status='Disconnected - retrying', last_error=f'{type(exc).__name__}: {exc}')
@@ -437,7 +437,7 @@ class Receiver:
                     try:
                         device.close()
                     except Exception:
-                        logging.exception('Cannot close receiver radio')
+                        logging.exception('Cannot close gateway radio')
             self.stop.wait(3)
         self.update(radio_status='Stopped')
 
@@ -494,7 +494,7 @@ def main():
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        print('AMAR receiver is already running.')
+        print('AMAR gateway is already running.')
         return
     receiver = Receiver(config)
     for signum in (signal.SIGTERM, signal.SIGINT):
@@ -512,7 +512,7 @@ def main():
         radio.start()
         web.start()
         cloud.start()
-        logging.info('Receiver dashboard listening on port %s', config['http_port'])
+        logging.info('Gateway dashboard listening on port %s', config['http_port'])
         start = time.monotonic()
         while not receiver.stop.wait(1):
             try:
@@ -522,7 +522,7 @@ def main():
                 if packet is not None:
                     atomic_json(BASE/'last_packet.json', packet)
             except OSError:
-                logging.exception('Cannot write receiver state')
+                logging.exception('Cannot write Module 0 gateway state')
             if args.seconds and time.monotonic()-start >= args.seconds:
                 receiver.stop.set()
     finally:
@@ -536,7 +536,7 @@ def main():
         receiver.update(radio_status='Stopped')
         atomic_json(BASE/'latest_readings.json', receiver.snapshot())
         lock.close()
-        logging.info('Receiver stopped')
+        logging.info('Gateway stopped')
 
 
 if __name__ == '__main__':
