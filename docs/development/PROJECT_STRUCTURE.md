@@ -167,6 +167,7 @@ implementation plan, enclosure CAD exports, slicer project and supplied UI refer
 into `docs/planning/` and `docs/hardware/cad/`; its same-day
 [UI and brand move record](organization/2026-12-16-ui-brand-moves.json) nests the Module 2
 renders under `docs/planning/ui/module2-tab/` and the brand source PNGs under
-`docs/planning/ui/brand/`.
+`docs/planning/ui/brand/`; the [Module 2 UI supplement record](organization/2026-12-16-module2-ui-additional-moves.json)
+records the two additional camera-reference renders renamed in the same folder.
 Earlier consolidation is recorded in the [17 November manifest](organization/2026-11-17-moves.json).
 Append each new change to [development.md](development.md).

@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "state": "verified",
+  "recorded_at": "2026-12-16T22:25:34+05:30",
+  "baseline_commit": "b925a3b137ca8b2017a5b4f39d0570c83f9e4db6",
+  "checksum": "SHA-256 of file bytes",
+  "summary": "Two additional supplied Module 2 UI reference renders renamed to role-based filenames in docs/planning/ui/module2-tab/ without changing their bytes.",
+  "moves": [
+    {
+      "source": "docs/planning/ui/module2-tab/AMAR Camera Permission Screen.png",
+      "target": "docs/planning/ui/module2-tab/camera-permission.png",
+      "category": "ui-reference",
+      "sha256": "f1af8fd7337d7b70cb289da971885441e5762ca27e5e1cf539793eae4a1e0fa6",
+      "bytes": 1231890,
+      "note": "Renamed within the Module 2 UI reference folder during the same-day UI organization; supplied after the first move pass and kept unmodified."
+    },
+    {
+      "source": "docs/planning/ui/module2-tab/AMAR Registration Camera Interface.png",
+      "target": "docs/planning/ui/module2-tab/registration-camera-interface.png",
+      "category": "ui-reference",
+      "sha256": "169604411a8c2bfd7bc422c0536a187269c105ca8d870b748002cd6a03ffe815",
+      "bytes": 1711843,
+      "note": "Renamed within the Module 2 UI reference folder during the same-day UI organization; supplied after the first move pass and kept unmodified."
+    }
+  ]
+}

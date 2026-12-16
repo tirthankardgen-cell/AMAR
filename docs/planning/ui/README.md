@@ -11,6 +11,8 @@ does not need to search other folders or repositories.
 | `module2-tab/kiosk-dashboard.png` | `AMAR Screening Kiosk Dashboard.png` | Home-screen layout reference for the Module 2 touchscreen kiosk (taskbar, greeting card, Start Screening and Patient Records actions). |
 | `module2-tab/loading-screen.png` | `AMAR⁺ Medical Loading Screen.png` | Startup splash reference for the Module 2 kiosk (AMAR logo and tagline while the tab initializes). |
 | `module2-tab/hardware-diagnostics.png` | `Tab Hardware Diagnostics Dashboard.png` | Tab Hardware diagnostics page reference for connected peripherals and bench checks. |
+| `module2-tab/camera-permission.png` | `AMAR Camera Permission Screen.png` | Camera permission/consent screen reference for the Module 2 kiosk. |
+| `module2-tab/registration-camera-interface.png` | `AMAR Registration Camera Interface.png` | Patient registration camera interface reference for the Module 2 kiosk. |
 
 Implementation and design notes: [UI workflow specification](../AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md),
 [Module 2 tab guide](../../../Module2_Tab/README.md) and

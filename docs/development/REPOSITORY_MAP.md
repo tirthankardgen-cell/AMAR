@@ -421,6 +421,7 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/development/organization/2026-11-20-legacy-report-move.json` | Move record for relocating the 2025 legacy project report into archive/references/. |
 | `docs/development/organization/2026-12-09-moves.json` | Move record mapping retired guides, relocated research files and local bench photos from the 9 December 2026 organization. |
 | `docs/development/organization/2026-12-10-dashboard-move.md` | Record of the 10 December 2026 dashboard/website folder rename. |
+| `docs/development/organization/2026-12-16-module2-ui-additional-moves.json` | Move record for the two additional supplied Module 2 camera-reference renders renamed to role-based names in docs/planning/ui/module2-tab/. |
 | `docs/development/organization/2026-12-16-moves.json` | Move record for the 16 December 2026 consolidation of loose root planning, CAD and UI files (targets updated after the same-day UI/brand nesting); also records the two superseded STL exports. |
 | `docs/development/organization/2026-12-16-ui-brand-moves.json` | Move record for nesting the Module 2 UI renders into docs/planning/ui/module2-tab/ and moving the three brand source PNGs out of the root into docs/planning/ui/brand/. |
 | `docs/hardware/MODULE-1_WIRING_GUIDE.pdf` | Printable standalone wiring guide for Module 1. |
@@ -453,9 +454,11 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/planning/ui/brand/amar-app-icon.png` | Source square AMAR app icon/favicon; input to favicon, Next.js app icons and PWA icons (original: amar-favicon.png). |
 | `docs/planning/ui/brand/amar-lockup-ecg.png` | Source AMAR name lockup with ECG accent; input to brand assets and social preview (original: AMAR Medical Logo with ECG Accent.png). |
 | `docs/planning/ui/brand/amar-wordmark.png` | Source AMAR+ Medical Technology wordmark with cross; input to AMAR-Connect scripts/generate-brand-assets.mjs and the root README logo (original: AMAR+ Medical Technology Logo.png). |
+| `docs/planning/ui/module2-tab/camera-permission.png` | Supplied Module 2 camera permission/consent screen reference render (original: AMAR Camera Permission Screen.png). |
 | `docs/planning/ui/module2-tab/hardware-diagnostics.png` | Supplied Module 2 Tab Hardware diagnostics reference render (original: Tab Hardware Diagnostics Dashboard.png). |
 | `docs/planning/ui/module2-tab/kiosk-dashboard.png` | Supplied Module 2 kiosk home-screen reference render (original: AMAR Screening Kiosk Dashboard.png). |
 | `docs/planning/ui/module2-tab/loading-screen.png` | Supplied Module 2 startup splash reference render (original: AMAR⁺ Medical Loading Screen.png). |
+| `docs/planning/ui/module2-tab/registration-camera-interface.png` | Supplied Module 2 patient-registration camera interface reference render (original: AMAR Registration Camera Interface.png). |
 | `docs/research/patents/IMMORTALS_PATENT_SEARCH_BRIEF_INDIA_2026-11-20.docx` | India patent-search brief (20 November 2026) in editable form. |
 | `docs/research/patents/IMMORTALS_PATENT_SEARCH_NOTE_2026-11-20.pdf` | Print copy of the principal's patent-search note. |
 | `docs/research/patents/IMMORTALS_PATENT_SEARCH_NOTE_FOR_PRINCIPAL_2026-11-20.docx` | Editable principal handoff note (abstract, keywords, proposed innovation). |
