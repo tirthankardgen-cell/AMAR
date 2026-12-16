@@ -119,10 +119,20 @@ def main():
             raise AssertionError("Missing option " + value)
 
         snap("startup")
+        # The splash is held for at least five seconds even when startup is quick.
         settle(1.9)
+        assert app.screen == "startup", app.screen
+        assert not app.top.get_visible() and not app.footer.get_visible()
+        # A timer expiry alone must not leave the splash while initialization is incomplete.
+        app._startup_ready = False
+        settle(3.6)
+        assert app.screen == "startup", "Splash left before initialization completed"
+        app._startup_ready = True
+        settle(0.5)
         assert app.screen == "home" and app.window.get_size() == (1024, 600), (
             app.window.get_size()
         )
+        assert app.top.get_visible() and app.footer.get_visible()
         snap("home")
         click("Start Screening")
         snap("choose-patient")
@@ -198,7 +208,8 @@ def main():
         worker.observed = time.monotonic()
         app.tick()
         snap("camera-connected")
-        assert app.strip.get_layout().get_line_count() == 1
+        assert app.main_status[1].get_text().endswith(app.t("Connected"))
+        assert app.cloud_status[1].get_text().endswith(app.t("Offline"))
         worker.observed = 0
         click("Cancel")
         app.show("audio", sid)
@@ -281,7 +292,7 @@ def main():
         settle()
         snap("encounter-history")
         app.home()
-        click("Device & Settings")
+        click("Settings")
         snap("device-status")
         click("Weight & Height Station")
         snap("weight-station-offline")
@@ -318,16 +329,19 @@ def main():
         settle()
         click("Tab Hardware")
         snap("tab-hardware")
-        click("Test Microphone")
-        click("Beep")
+        click("Run Test")
+        click("Measure")
+        click("Check Again")
+        click("Beep Once")
+        click("Beep Twice")
         click("Silence Buzzer")
         snapshot_dialog(
             "aim-light-confirm",
             lambda: button("Aim Light 3 Seconds").clicked(),
             response=0,
         )
-        app.go("settings")
-        settle()
+        click("Back")
+        assert app.screen == "settings", app.screen
         click("App Settings")
         snap("settings")
         assert any(
@@ -388,7 +402,7 @@ def main():
             app.tick()
             settle()
             viewport()
-            assert app.strip.get_layout().get_line_count() == 1
+            assert app.main_status[1].get_text().endswith(app.t("Connected"))
             worker.observed = 0
             app.home()
         app.pref["language"] = "en"

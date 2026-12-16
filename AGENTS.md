@@ -2,7 +2,7 @@
 
 ## Main project plan
 
-Read the [AMAR master project document](docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
+Read the [AMAR master project document](docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md)
 before planning or changing project work. The user designated this document as
 the main plan for the whole project on 13 November 2026.
 
@@ -39,8 +39,8 @@ govern module wiring. Dated originals live in the [archive](archive/README.md).
 
 Use the [project structure guide](docs/development/PROJECT_STRUCTURE.md).
 Keep the established component roots `Sender`, `Receiver`, `Sender_v2`,
-`Receiver_v2`, `Immortals-dashboard`, `Speech_Test_Phase3`, `Module2_Tab`, and `Module3_Scale`; the master documents their
-source and deployment locations. Keep `Immortals-dashboard/.git` and its standalone
+`Receiver_v2`, `AMAR-Connect`, `Speech_Test_Phase3`, `Module2_Tab`, and `Module3_Scale`; the master documents their
+source and deployment locations. Keep `AMAR-Connect/.git` and its standalone
 deployment root intact. Component launchers, tests, configs, and sync scripts
 stay with their component.
 
@@ -80,4 +80,4 @@ verified, In progress, or Not started / planned. Record the test, target, date,
 and evidence before marking a feature verified. Local checks do not establish
 current Pi, cloud, clinical, or field acceptance.
 
-`Immortals-dashboard/AGENTS.md` adds the installed Next.js-specific guidance for that component.
+`AMAR-Connect/AGENTS.md` adds the installed Next.js-specific guidance for that component.

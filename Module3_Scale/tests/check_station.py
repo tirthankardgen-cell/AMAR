@@ -5,7 +5,7 @@ The station is verified the way the tab uses it: an authenticated `live` poll
 that carries the station readings, then a `scale` command round-trip. Run on
 the tab, which holds the pairing certificate and token:
 
-    python3 /home/pi/Desktop/Immortals_Tab/tests/check_station.py
+    python3 /home/pi/Desktop/AMAR_Tab/tests/check_station.py
 
 From another machine, point ``--app-dir`` at the Module2_Tab checkout and
 ``--config`` at a directory holding the tab's ``tab.crt``, ``tab.token`` and
@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 READY = "ready"
-WEIGHT_READY = (READY, "needs_calibration")
+WEIGHT_READY = (READY, "needs_calibration", "needs_tare")
 HEIGHT_READY = (READY,)
 CALIBRATION_KEYS = {"tare", "cpk", "mount", "raw", "ws", "hs", "kg", "hm"}
 
@@ -56,12 +56,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--app-dir",
-        default="/home/pi/Desktop/Immortals_Tab",
+        default="/home/pi/Desktop/AMAR_Tab",
         help="directory holding link.py (default: the tab install)",
     )
     parser.add_argument(
         "--config",
-        default=str(Path.home() / ".config" / "immortals-tab"),
+        default=str(Path.home() / ".config" / "amar-tab"),
         help="directory holding tab.crt, tab.token and connection.json",
     )
     parser.add_argument(
@@ -116,7 +116,7 @@ def main():
     height_ok = isinstance(height, dict) and height.get("status") in HEIGHT_READY
     report(weight_ok, "weight", describe(weight))
     report(height_ok, "height", describe(height))
-    if weight_ok and weight.get("status") == "needs_calibration":
+    if weight_ok and weight.get("status") in ("needs_tare", "needs_calibration"):
         print(
             "      Weight waits for a tare and known-mass calibration on the tab.",
             flush=True,

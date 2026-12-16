@@ -11,7 +11,7 @@ from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parents[2]
-MASTER = "docs/planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md"
+MASTER = "docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md"
 COMPONENT_ENTRYPOINTS = (
     "Sender/main.py",
     "Receiver/main.py",
@@ -19,8 +19,8 @@ COMPONENT_ENTRYPOINTS = (
     "Receiver_v2/main.py",
     "Speech_Test_Phase3/speech_test.py",
     "Module2_Tab/app.py",
-    "Module3_Scale/firmware/ImmortalsScale/ImmortalsScale.ino",
-    "Immortals-dashboard/package.json",
+    "Module3_Scale/firmware/AMARScale/AMARScale.ino",
+    "AMAR-Connect/package.json",
 )
 LINK = re.compile(r"!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\n]*)\)")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
@@ -61,7 +61,7 @@ def document_text(path: Path) -> str:
 def check_links(errors: list[str]) -> dict:
     documents = [
         ROOT / name for name in (
-            "README.md", "AGENTS.md", "Immortals-dashboard/README.md", "Immortals-dashboard/AGENTS.md",
+            "README.md", "AGENTS.md", "AMAR-Connect/README.md", "AMAR-Connect/AGENTS.md",
             "artifacts/README.md", "archive/README.md", "tools/project/README.md",
             "artifacts/validation/BOM_RESEARCH_2026-11-16.md",
             "artifacts/validation/PURCHASE_BOM_2026-11-16.md",
@@ -73,7 +73,7 @@ def check_links(errors: list[str]) -> dict:
     ]
     documents.extend(sorted((ROOT / "docs").rglob("*.md")))
     documents.extend(sorted((ROOT / "archive/documentation").glob("*/README.md")))
-    documents.extend(sorted((ROOT / "Immortals-dashboard/docs").rglob("*.md")))
+    documents.extend(sorted((ROOT / "AMAR-Connect/docs").rglob("*.md")))
     local_links = 0
     for document in documents:
         if not document.is_file():
@@ -157,7 +157,7 @@ def main() -> int:
     parser.add_argument("--report", help="Write JSON results to a workspace-relative path")
     args = parser.parse_args()
     errors: list[str] = []
-    for name in (MASTER, ".gitmodules", "docs/development/development.md", "Immortals-dashboard/docs/development.md", *COMPONENT_ENTRYPOINTS, "Immortals-dashboard/.git"):
+    for name in (MASTER, ".gitmodules", "docs/development/development.md", "AMAR-Connect/docs/development.md", *COMPONENT_ENTRYPOINTS, "AMAR-Connect/.git"):
         if not workspace_path(name).exists():
             errors.append(f"Missing required project path: {name}")
     statistics = {"components_checked": len(COMPONENT_ENTRYPOINTS)}

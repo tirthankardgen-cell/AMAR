@@ -46,6 +46,10 @@ def u16(bus, addr, reg):
     b = bus.read_i2c_block_data(addr, reg, 2)
     return (b[0] << 8) | b[1]
 
+def celsius_to_fahrenheit(value):
+    """Body temperature is displayed in Fahrenheit; readings stay Celsius."""
+    return None if value is None else value * 9 / 5 + 32
+
 class BMP180:
     def __init__(self, bus, addr=0x77, oss=1):
         self.b, self.a, self.oss = bus, addr, oss
@@ -1149,10 +1153,10 @@ class Dashboard:
 
         surface = m.get('object_c')
         self.text(604, 175, 'BODY TEMPERATURE', 10, self.MUTED)
-        self.text(604, 195, self.number(surface), 37, self.GOLD, 'bold')
-        self.text(608, 251, 'C / infrared surface', 10, self.MUTED)
-        self.gauge(766, 187, surface, 0, 50, self.GOLD)
-        self.text(604, 282, 'MLX90614: measured surface' if m else states['mlx']['status'],
+        self.text(604, 195, self.number(celsius_to_fahrenheit(surface), 1), 37, self.GOLD, 'bold')
+        self.text(608, 251, '°F / body temperature', 10, self.MUTED)
+        self.gauge(766, 187, celsius_to_fahrenheit(surface), 90, 110, self.GOLD)
+        self.text(604, 282, 'Thermometer: body temperature' if m else states['mlx']['status'],
                   9, self.MUTED, width=240)
 
         quality = p.get('quality_percent', 0)
@@ -1235,7 +1239,7 @@ def main():
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s',
                         handlers=[RotatingFileHandler(BASE/'logs/monitor.log', maxBytes=512000, backupCount=2)])
     # A single hardware owner, including if a desktop icon is clicked twice.
-    lock_path = Path(os.environ.get('XDG_RUNTIME_DIR', '/tmp'))/f'immortals-monitor-{os.getuid()}.lock'
+    lock_path = Path(os.environ.get('XDG_RUNTIME_DIR', '/tmp'))/f'amar-monitor-{os.getuid()}.lock'
     lock_file = lock_path.open('w')
     try:
         fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)

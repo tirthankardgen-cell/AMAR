@@ -20,6 +20,10 @@ void netLoop();
 // characters, as WPA2 requires.
 bool netSetWifi(const char *ssid, const char *psk);
 
+// Set the address used when DHCP does not answer within the grace period. It
+// must be inside Module 1's access-point subnet.
+bool netSetIp(const char *address);
+
 // Mirror telemetry to Module 1 when the link is up.
 void netMirror(const char *text);
 

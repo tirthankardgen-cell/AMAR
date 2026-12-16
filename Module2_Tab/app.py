@@ -17,6 +17,7 @@ from widgets import (
     Gtk,
     Gdk,
     GLib,
+    Pango,
     box,
     label,
     single_line,
@@ -25,7 +26,6 @@ from widgets import (
     Keyboard,
     palette,
     picture,
-    tile_icon,
     icon_image,
     register_font,
 )
@@ -39,6 +39,7 @@ from store import Store, SEXES, validate_profile
 import tones
 
 VERSION = "1.0"
+STARTUP_MIN_SECONDS = 5.0
 LANGS = {"en": "English", "bn": "বাংলা", "hi": "हिन्दी"}
 SCALE_STATES = {
     "ready": "Ready",
@@ -92,6 +93,9 @@ class App(EncounterScreens):
         self.photo, self.camera_owner = None, None
         self._link_ready, self._link_state = False, None
         self._link_candidate, self._link_sticks = None, 0
+        self._startup_began = time.monotonic()
+        self._startup_ready = False
+        self.startup_started = self._startup_began
         self._station_state, self._station_candidate, self._station_sticks = None, None, 0
         self._audio_was, self._audio_stop_pending = "off", False
         self._storage_checked, self._storage_warned = 0.0, False
@@ -107,23 +111,35 @@ class App(EncounterScreens):
         self.window.connect("delete-event", lambda *_: True)
         self.root = box(True, 0)
         self.window.add(self.root)
-        self.top = css_class(box(spacing=12), "app-header")
+        self.top = css_class(box(spacing=10), "app-header")
+        self.top.set_size_request(-1, 66)
         self.root.pack_start(self.top, False, False, 0)
         self.top.pack_start(picture(icon_path, width=38, height=38), False, False, 0)
         self.top.pack_start(label("AMAR", "brand", False), False, False, 0)
-        self.top_state = single_line()
-        self.top.pack_start(self.top_state, True, True, 0)
-        self.clock = label("")
-        self.top.pack_start(self.clock, False, False, 0)
+        self.top.pack_start(self.header_divider(), False, False, 0)
+        self.language_button = self.build_language_button()
+        self.top.pack_start(self.language_button, False, False, 0)
+        self.top.pack_start(box(), True, True, 0)
+        self.main_status = self.status_item("monitor", dot=True)
+        self.gps_status = self.status_item("map-pin")
+        self.cloud_status = self.status_item("cloud")
+        for index, item in enumerate((self.main_status, self.gps_status, self.cloud_status)):
+            if index:
+                self.top.pack_start(self.header_divider(), False, False, 0)
+            self.top.pack_start(item[0], False, False, 0)
+        self.top.pack_start(self.header_divider(), False, False, 0)
         self.status_button = self.button(
-            "Device Status",
+            "",
             lambda: self.go("settings"),
-            icon="settings",
+            icon="gear",
             icon_only=True,
         )
+        css_class(self.status_button, "header-settings")
+        self.status_button.get_accessible().set_name(self.t("Settings"))
+        self.status_button.set_tooltip_text(self.t("Settings"))
         self.top.pack_start(self.status_button, False, False, 0)
-        self.strip = single_line("strip")
-        self.root.pack_start(self.strip, False, False, 0)
+        # Retained for the page heading; the new taskbar has no page title slot.
+        self.top_state = single_line()
         self.context = css_class(box(), "context")
         self.who = single_line()
         self.context.pack_start(self.who, True, True, 0)
@@ -168,6 +184,7 @@ class App(EncounterScreens):
         self.show("startup")
         self._timer = GLib.timeout_add(550, self.tick)
         GLib.timeout_add(1600, self.after_start)
+        GLib.timeout_add(100, self.startup_gate)
 
     def t(self, text):
         return translate(self.pref.get("language", "en"), text)
@@ -180,6 +197,216 @@ class App(EncounterScreens):
             else Gtk.TextDirection.LTR
         )
 
+    def header_divider(self):
+        rule = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        rule.set_valign(Gtk.Align.CENTER)
+        return css_class(rule, "header-divider")
+
+    def status_item(self, icon, dot=False):
+        """One compact header status: optional state dot, outline icon, label."""
+        item = box(spacing=8)
+        item.set_valign(Gtk.Align.CENTER)
+        css_class(item, "status-item")
+        marker = None
+        if dot:
+            marker = label("●", "status-dot", False)
+            marker.set_valign(Gtk.Align.CENTER)
+            item.pack_start(marker, False, False, 0)
+        image = icon_image(icon, 21, "#f3f8f7")
+        image.set_valign(Gtk.Align.CENTER)
+        item.pack_start(image, False, False, 0)
+        caption = label("", "status-label", False)
+        caption.set_valign(Gtk.Align.CENTER)
+        caption.set_ellipsize(Pango.EllipsizeMode.END)
+        item.pack_start(caption, False, False, 0)
+        return item, caption, marker
+
+    def build_language_button(self):
+        """Quick selector in the taskbar; preferences keep the full picker."""
+        button = Gtk.MenuButton()
+        css_class(button, "header-language")
+        button.set_valign(Gtk.Align.CENTER)
+        inner = box(spacing=8)
+        inner.pack_start(icon_image("globe", 20, "#f3f8f7"), False, False, 0)
+        self.lang_label = label("", "status-label", False)
+        self.lang_label.set_valign(Gtk.Align.CENTER)
+        inner.pack_start(self.lang_label, False, False, 0)
+        inner.pack_start(icon_image("chevron-down", 16, "#f3f8f7"), False, False, 0)
+        button.add(inner)
+        button.get_accessible().set_name(self.t("Interface language"))
+        button.set_tooltip_text(self.t("Interface language"))
+
+        popover = Gtk.Popover.new(button)
+        popover.set_border_width(0)
+        popover.set_position(Gtk.PositionType.BOTTOM)
+        panel = box(True)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_size_request(300, 388)
+        self.language_list = Gtk.ListBox()
+        self.language_list.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.language_list.connect("row-activated", self.language_activated)
+        self.language_rows = {}
+        for code, (native, _, _) in LANGUAGES.items():
+            row = Gtk.ListBoxRow()
+            row.set_activatable(True)
+            row.add(label(native, None, False))
+            self.language_rows[code] = row
+            self.language_list.add(row)
+        scroll.add(self.language_list)
+        panel.add(scroll)
+        popover.add(panel)
+        button.set_popover(popover)
+        self.language_popover = popover
+        self.refresh_chrome()
+        return button
+
+    def refresh_chrome(self):
+        code = self.pref.get("language", "en")
+        if hasattr(self, "lang_label"):
+            self.lang_label.set_text(LANGUAGES[code][0].split(" · ")[0])
+        for lang, row in getattr(self, "language_rows", {}).items():
+            context = row.get_style_context()
+            if lang == code:
+                context.add_class("current")
+            else:
+                context.remove_class("current")
+
+    def apply_language(self, code):
+        if code not in LANGUAGES:
+            return
+        self.pref["language"] = code
+        self.store.put("preferences", self.pref)
+        self.set_direction()
+        self.resume_button.set_label(self.t("Return to Encounter"))
+        self.refresh_chrome()
+
+    def language_activated(self, _list, row):
+        code = next(
+            (key for key, value in self.language_rows.items() if value is row), None
+        )
+        if code and code != self.pref.get("language", "en"):
+            self.language_popover.popdown()
+            self.apply_language(code)
+            if self.screen == "startup":
+                self.update_startup_status()
+            else:
+                GLib.idle_add(self.rebuild_current_screen)
+        else:
+            self.language_popover.popdown()
+
+    def rebuild_current_screen(self):
+        if self.screen != "startup":
+            self.show(self.screen, self.arg)
+        return False
+
+    def refresh_header_status(self):
+        """Expose only the three links the operator acts on."""
+        if not hasattr(self, "main_status"):
+            return
+        if self.worker.connected:
+            main, state = "Connected", "status-ok"
+        elif not self._link_ready:
+            main, state = "Connecting", "status-wait"
+        else:
+            main, state = "Disconnected", "status-off"
+        self.set_status(self.main_status, main, self.t("Main unit") + "  ", state)
+
+        live = self.worker.live if self.worker.connected else {}
+        extras = (live.get("reading") or {}).get("module1", {})
+        gps = extras.get("gps", {}).get("status") or live.get(
+            "device_status", {}
+        ).get("gps")
+        if gps in ("fix", "ready"):
+            gps_state, gps_text = "status-ok", "Available"
+        elif gps == "no_fix":
+            gps_state, gps_text = "status-wait", "Waiting"
+        else:
+            gps_state, gps_text = "status-off", "Unavailable"
+        self.set_status(self.gps_status, gps_text, self.t("GPS") + "  ", gps_state)
+
+        radio = live.get("radio") or {}
+        radio_status = str(radio.get("status") or "")
+        blocked = any(
+            word in radio_status.lower()
+            for word in ("unavailable", "off", "connecting", "no data")
+        )
+        online = bool(
+            self.worker.connected
+            and radio_status
+            and not blocked
+            and not radio.get("last_error")
+        )
+        self.set_status(
+            self.cloud_status,
+            "Online" if online else "Offline",
+            self.t("Cloud") + "  ",
+            "status-ok" if online else "status-off",
+        )
+
+    def set_status(self, item, value, prefix, state):
+        _row, caption, marker = item
+        text = prefix + self.t(value)
+        if caption.get_text() != text:
+            caption.set_text(text)
+        if marker:
+            context = marker.get_style_context()
+            for name in ("status-ok", "status-wait", "status-off"):
+                context.remove_class(name)
+            context.add_class(state)
+
+    def update_startup_status(self):
+        if self.screen != "startup" or not hasattr(self, "splash_main"):
+            return
+        self.splash_main.set_text(
+            self.t("Main unit connected")
+            if self.worker.connected
+            else self.t("Connecting to the main unit…")
+        )
+        self.splash_detail.set_text(
+            self.t("Local records ready" if self._startup_ready else "Preparing local records")
+        )
+
+    def startup_gate(self):
+        """Hold the splash until initialization is ready and five seconds passed."""
+        if self.screen != "startup":
+            return False
+        self.update_startup_status()
+        if not self._startup_ready:
+            return True
+        if time.monotonic() - self._startup_began < STARTUP_MIN_SECONDS:
+            return True
+        self.show("recover" if self.store.current() else "home")
+        return False
+
+    def update_home_clock(self):
+        if self.screen != "home" or not hasattr(self, "home_greeting"):
+            return
+        now = datetime.now()
+        greeting = (
+            "Good morning"
+            if now.hour < 12
+            else "Good afternoon" if now.hour < 17 else "Good evening"
+        )
+        self.home_greeting.set_text(self.t(greeting))
+        self.home_date.set_text(now.strftime("%d %b %Y"))
+        self.home_time.set_text(now.strftime("%H:%M"))
+
+    def reflow_greeting(self, _widget, allocation):
+        vertical = allocation.width < 780
+        wanted = Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL
+        if self.greeting_row.get_orientation() != wanted:
+            self.greeting_row.set_orientation(wanted)
+            self.home_clock.set_halign(
+                Gtk.Align.START if vertical else Gtk.Align.END
+            )
+
+    def reflow_cards(self, _widget, allocation):
+        vertical = allocation.width < 760
+        wanted = Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL
+        if self.card_row.get_orientation() != wanted:
+            self.card_row.set_orientation(wanted)
+
     def apply_theme(self):
         theme = self.pref.get("theme", "Light")
         dark = (
@@ -189,6 +416,7 @@ class App(EncounterScreens):
                 "gtk-application-prefer-dark-theme"
             )
         )
+        self.dark = bool(dark)
         self.style.load_from_data(palette(dark, self.pref.get("size") == "Larger"))
 
     def tone(self, name, preview=False):
@@ -240,7 +468,11 @@ class App(EncounterScreens):
                 "Send to Gateway": "chevron",
             }.get(text)
         if icon:
-            tint = "#ffffff" if primary else "#00857e"
+            tint = (
+                "#ffffff"
+                if primary
+                else ("#37c2b5" if getattr(self, "dark", False) else "#08766d")
+            )
             image = icon_image(icon, 22, tint)
             w.set_image(image)
             w.set_always_show_image(True)
@@ -362,6 +594,22 @@ class App(EncounterScreens):
             # screens arm it again as they open.
             self.hw.aim.off()
         self.screen, self.arg, self.page_update = screen, arg, None
+        splash = screen == "startup"
+        self.top.set_visible(not splash)
+        self.context.set_visible(False)
+        self.audio_bar.set_visible(False)
+        window_style = self.window.get_style_context()
+        if splash:
+            window_style.add_class("splash-window")
+        else:
+            window_style.remove_class("splash-window")
+        self.footer.get_style_context().remove_class("home-footer")
+        side = 26 if screen in ("home", "hardware") else 18
+        edge = 14 if screen == "home" else 4 if screen == "hardware" else 12
+        for edge_name in ("start", "end"):
+            getattr(self.content, "set_margin_" + edge_name)(side)
+        for edge_name in ("top", "bottom"):
+            getattr(self.content, "set_margin_" + edge_name)(edge)
         self.keyboard.hide()
         clear(self.content)
         clear(self.footer)
@@ -369,16 +617,48 @@ class App(EncounterScreens):
         self.message_until = 0
         self.top_state.set_text("")
         if screen not in ("startup", "home", "recover", "saved"):
-            self.footer.add(self.button("Back", self.back))
+            back = self.button("Back", self.back)
+            css_class(back, "footer-action")
+            self.footer.add(back)
         self.worker.profile_patient = None
         getattr(self, "page_" + screen)(arg)
+        self.refresh_chrome()
+        self.refresh_header_status()
         self.content.show_all()
         self.footer.show_all()
         self.footer.set_visible(bool(self.footer.get_children()))
+        self.fit_footer()
+        GLib.idle_add(self.fit_window)
         self.window.set_focus(None)
         self.keyboard.hide()
         self.scroll.get_vadjustment().set_value(0)
         self.tick()
+
+    def fit_window(self):
+        """Return the kiosk window to the display size when the layout allows."""
+        screen = Gdk.Screen.get_default()
+        if screen:
+            size = (screen.get_width(), screen.get_height())
+            if (
+                self.window.get_size() != size
+                and self.root.get_preferred_width()[0] <= size[0]
+            ):
+                self.window.resize(*size)
+        return False
+
+    def fit_footer(self):
+        """Keep the action bar on one row: tighten type only when it must."""
+        context = self.footer.get_style_context()
+        context.remove_class("compact-footer")
+        self.footer.set_spacing(8)
+        screen = Gdk.Screen.get_default()
+        width = screen.get_width() if screen else 1024
+        if (
+            self.pref.get("size") == "Larger"
+            or self.footer.get_preferred_width()[0] > width
+        ):
+            context.add_class("compact-footer")
+            self.footer.set_spacing(4)
 
     def heading(self, title, sub=None):
         self.top_state.set_text(self.t(title))
@@ -387,39 +667,9 @@ class App(EncounterScreens):
             self.text(sub, "muted")
 
     def tick(self):
-        self.clock.set_text(datetime.now().strftime("%d %b   %H:%M"))
-        link = self.t("Connected" if self.worker.connected else "Offline")
-        live = self.worker.live if self.worker.connected else {}
-        reading = live.get("reading") or {}
-        extras = reading.get("module1", {})
-        tabv = self.hw.local.get("battery_v")
-        mainv = extras.get("battery", {}).get("values", {}).get("voltage_v")
-        scale = reading.get("module3", {}).get("weight", {}).get("status")
-        gps = extras.get("gps", {}).get("status") or live.get("device_status", {}).get("gps")
-        radio = live.get("radio", {})
-        zigbee = (radio.get("status") or "").partition(" — ")[0]
-        compact = {
-            "waiting_for_station": "Offline", "waiting_for_fresh_sample": "Waiting",
-            "no_fix": "No fix", "fix": "Fix", "ready": "Ready",
-            "Connecting to gateway": "Connecting", "Gateway unavailable": "Offline",
-            "Saved on sender": "Pending", "Syncing all saved records with gateway": "Pending",
-        }
-        def short(value):
-            return self.t(compact.get(value, (value or "—").replace("_", " ")))
-
-        self.strip.set_text(
-            "   ·   ".join(
-                (
-                    "Pi 5  " + link,
-                    "BLE  " + short(scale),
-                    "Zigbee  " + short(zigbee),
-                    self.t("Cloud") + "  " + (self.t("Confirmed") if (radio.get("submission") or {}).get("state") == "uploaded" else "—"),
-                    "GPS  " + short(gps),
-                    self.t("Tab") + "  " + (f"{tabv:g} V" if tabv else "—"),
-                    self.t("Main") + "  " + (f"{mainv:g} V" if mainv else "—"),
-                )
-            )
-        )
+        self.refresh_header_status()
+        self.update_startup_status()
+        self.update_home_clock()
         ctx = self.store.current()
         self.context.set_visible(
             bool(ctx) and self.screen not in ("startup", "recover")
@@ -567,25 +817,42 @@ class App(EncounterScreens):
         self.home()
 
     def page_startup(self, _):
-        splash = box(True, 8)
+        splash = box(True, 0)
         splash.set_halign(Gtk.Align.CENTER)
         splash.set_valign(Gtk.Align.CENTER)
         self.content.pack_start(splash, True, True, 0)
-        logo = css_class(picture(ASSETS / "icons" / "amar-logo.png", width=380, height=159), "splash-logo")
-        logo.get_accessible().set_name("AMAR — Automated Medical Assessment & Recording")
-        splash.add(logo)
-        for text, style in (("Connecting to the main unit…", "muted"), ("Preparing local records", "small")):
-            status = label(self.t(text), style)
-            status.set_xalign(0.5)
-            splash.add(status)
+        logo = picture(
+            ASSETS / "icons" / "amar-logo.png", width=520, height=217
+        )
+        logo.set_halign(Gtk.Align.CENTER)
+        logo.get_accessible().set_name(
+            "AMAR — Automated Medical Assessment & Recording"
+        )
+        splash.pack_start(logo, False, False, 0)
+        gap = box()
+        gap.set_size_request(-1, 36)
+        splash.pack_start(gap, False, False, 0)
+        self.splash_main = label(
+            self.t("Connecting to the main unit…"), "splash-status", False
+        )
+        self.splash_main.set_xalign(0.5)
+        splash.pack_start(self.splash_main, False, False, 0)
+        self.splash_detail = label(
+            self.t("Preparing local records"), "splash-detail", False
+        )
+        self.splash_detail.set_xalign(0.5)
+        splash.pack_start(self.splash_detail, False, False, 0)
+        self.update_startup_status()
 
     def after_start(self):
-        if self.screen == "startup":
-            self.show("recover" if self.store.current() else "home")
+        """Initialization grace has elapsed; the gate decides when to leave."""
         self._link_ready = True
         self._link_state = bool(self.worker.connected)
         if self._link_state:
             self.tone("link_up")
+        self._startup_ready = True
+        self.update_startup_status()
+        self.startup_gate()
         return False
 
     def page_recover(self, _):
@@ -602,77 +869,154 @@ class App(EncounterScreens):
             self.delete_action(ctx["id"])
 
     def page_home(self, _):
-        self.heading("Screening station")
         self.top_state.set_text(self.t("Home"))
-        readiness = self.text("", "muted")
-        row = box(spacing=12)
+        page = css_class(box(True, 0), "home-page")
+        self.content.add(page)
+
+        # Greeting and live local clock.
+        greeting = box(spacing=18)
+        self.greeting_row = greeting
+        page.add(greeting)
+        left = box(True, 2)
+        left.add(label(self.t("AMAR · SCREENING KIOSK"), "eyebrow", False))
+        self.home_greeting = label("", "greeting", False)
+        left.add(self.home_greeting)
+        left.add(
+            label(self.t("Ready to begin a patient screening."), "greeting-sub")
+        )
+        greeting.pack_start(left, True, True, 0)
+
+        self.home_clock = box(spacing=10)
+        self.home_clock.set_valign(Gtk.Align.CENTER)
+        tint = "#9fb4b2" if getattr(self, "dark", False) else "#687078"
+        self.home_clock.add(self.home_divider())
+        date_group = box(spacing=8)
+        date_group.pack_start(icon_image("calendar", 20, tint), False, False, 0)
+        self.home_date = label("", "clock-text", False)
+        date_group.pack_start(self.home_date, False, False, 0)
+        self.home_clock.pack_start(date_group, False, False, 0)
+        self.home_clock.add(self.home_divider())
+        time_group = box(spacing=8)
+        time_group.pack_start(icon_image("clock", 20, tint), False, False, 0)
+        self.home_time = label("", "clock-text", False)
+        time_group.pack_start(self.home_time, False, False, 0)
+        self.home_clock.pack_start(time_group, False, False, 0)
+        greeting.pack_end(self.home_clock, False, False, 0)
+        greeting.connect("size-allocate", self.reflow_greeting)
+
+        gap = box()
+        gap.set_size_request(-1, 22)
+        page.add(gap)
+
+        # Exactly two primary actions: screening and the patient directory.
+        row = box(spacing=22)
         row.set_homogeneous(True)
-        self.content.pack_start(row, True, True, 0)
+        row.set_valign(Gtk.Align.START)
+        self.card_row = row
+        page.add(row)
         ctx = self.store.current()
-        tiles = [
-            (
-                "Return to Encounter" if ctx else "Start Screening",
-                "Choose or register a patient",
-                "list-add-symbolic",
+        row.pack_start(
+            self.home_action_card(
+                "Start Screening",
+                "Register a patient or continue a visit",
+                "screening",
                 self.resume if ctx else lambda: self.go("patients", "screen"),
+                primary=True,
             ),
-            (
+            True,
+            True,
+            0,
+        )
+        row.pack_start(
+            self.home_action_card(
                 "Patient Records",
-                "Find a patient and review visits",
-                "folder-open-symbolic",
+                "Find patients, view and manage records",
+                "folder-user",
                 lambda: self.go("patients", "records"),
             ),
-            (
-                "Device & Settings",
-                "Connections and preferences",
-                "preferences-system-symbolic",
-                lambda: self.go("settings"),
-            ),
-        ]
-        for idx, (name, caption, icon, fn) in enumerate(tiles):
-            tile = css_class(Gtk.Button(), "tile")
-            tile.get_accessible().set_name(self.t(name))
-            if idx == 0:
-                css_class(tile, "primary")
-            inner = box(True, 8)
-            inner.pack_start(tile_icon(idx, idx == 0), False, False, 0)
-            inner.pack_start(box(), True, True, 0)
-            inner.add(label(self.t(name), "subtitle"))
-            inner.add(label(self.t(caption)))
-            tile.add(inner)
-            tile.set_size_request(-1, 150)
-            tile.connect("clicked", lambda _, call=fn: (self.tone("tap"), self.act(call))[1])
-            row.pack_start(tile, True, True, 0)
-        bottom = box()
-        self.content.add(bottom)
-        bottom.add(self.button("Saved / Sync", lambda: self.go("queue")))
-        self.home_summary = label("", "muted")
-        bottom.pack_start(self.home_summary, True, True, 0)
+            True,
+            True,
+            0,
+        )
+        row.connect("size-allocate", self.reflow_cards)
+        self.update_home_clock()
+
+        # Local persistence and queued synchronization only.
+        self.footer.get_style_context().add_class("home-footer")
+        sync = Gtk.Button()
+        sync.set_size_request(48, 48)
+        css_class(sync, "sync-status")
+        sync.get_accessible().set_name(self.t("Saved / Sync"))
+        inner = box(spacing=10)
+        inner.pack_start(
+            icon_image("sync", 22, "#37c2b5" if getattr(self, "dark", False) else "#08766d"),
+            False,
+            False,
+            0,
+        )
+        inner.pack_start(label(self.t("Saved locally"), "sync-title", False), False, False, 0)
+        inner.add(self.footer_divider())
+        self.home_pending = label("", "sync-detail", False)
+        inner.pack_start(self.home_pending, True, True, 0)
+        sync.add(inner)
+        sync.connect(
+            "clicked", lambda *_: (self.tone("tap"), self.act(lambda: self.go("queue")))[1]
+        )
+        self.footer.pack_start(sync, False, False, 0)
 
         def refresh():
-            readiness.set_text(
-                self.t(
-                    "Main unit connected"
-                    if self.worker.connected
-                    else "Main unit offline. You can register patients and save visits on this tab."
-                )
-            )
             waiting = self.store.rows(
                 "SELECT count(*) AS n FROM sessions WHERE fixed IS NOT NULL AND phase!='deleting' AND id IN (SELECT session FROM events WHERE withdrawn=0 AND stage!='uploaded')"
             )[0]["n"]
-            accepted = self.store.rows(
-                "SELECT observed FROM receipts WHERE stage IN ('gateway','uploaded') ORDER BY observed DESC LIMIT 1"
-            )
-            self.home_summary.set_text(
-                f"{self.t('Pending')}  {waiting}   ·   "
-                + (
-                    date_text(accepted[0]["observed"])
-                    if accepted
-                    else self.t("Local drafts are available")
-                )
-            )
+            if waiting:
+                noun = self.t("item pending sync" if waiting == 1 else "items pending sync")
+                self.home_pending.set_text(f"{waiting}  {noun}")
+            else:
+                self.home_pending.set_text(self.t("Nothing pending sync"))
 
         self.page_update = refresh
+
+    def home_divider(self):
+        rule = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        rule.set_valign(Gtk.Align.CENTER)
+        return css_class(rule, "home-divider")
+
+    def footer_divider(self):
+        rule = Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)
+        rule.set_valign(Gtk.Align.CENTER)
+        return css_class(rule, "footer-divider")
+
+    def home_action_card(self, title, caption, icon, fn, primary=False):
+        card = Gtk.Button()
+        card.get_accessible().set_name(self.t(title))
+        css_class(card, "action-card")
+        if primary:
+            css_class(card, "primary-action")
+        card.set_size_request(-1, 248)
+        inner = box(True, 0)
+        inner.set_border_width(26)
+        card.add(inner)
+        colour = "#ffffff" if primary else ("#37c2b5" if getattr(self, "dark", False) else "#08766d")
+        large_icon = icon_image(icon, 62, colour)
+        large_icon.set_halign(Gtk.Align.START)
+        inner.pack_start(large_icon, False, False, 0)
+        inner.pack_start(box(), True, True, 0)
+        bottom = box(spacing=14)
+        inner.add(bottom)
+        words = box(True, 4)
+        words.pack_start(label(self.t(title), "action-card-title", False), False, False, 0)
+        sub = label(self.t(caption), "action-card-sub")
+        words.add(sub)
+        bottom.pack_start(words, True, True, 0)
+        arrow = box()
+        css_class(arrow, "action-card-arrow")
+        arrow.set_size_request(46, 46)
+        arrow.set_halign(Gtk.Align.END)
+        arrow.set_valign(Gtk.Align.CENTER)
+        arrow.pack_start(icon_image("chevron", 24, colour), True, True, 0)
+        bottom.pack_end(arrow, False, False, 0)
+        card.connect("clicked", lambda *_: (self.tone("tap"), self.act(fn))[1])
+        return card
 
     def page_patients(self, role):
         self.heading(
@@ -1231,37 +1575,168 @@ class App(EncounterScreens):
             self.notice("Could not save the station approval.")
 
     def page_hardware(self, _):
-        self.heading("Tab Hardware")
-        self.text(
-            "The tab's camera, stereo microphones, buzzer and aiming light. "
-            "Tests run here without touching a patient record.",
-            "muted",
+        self.top_state.set_text(self.t("Tab Hardware"))
+        teal = "#37c2b5" if getattr(self, "dark", False) else "#08766d"
+
+        # Page title with the two existing standalone diagnostics kept available.
+        page_head = box(spacing=14)
+        page_head.set_valign(Gtk.Align.START)
+        titles = box(True, 2)
+        titles.add(label(self.t("Tab Hardware"), "page-title", False))
+        titles.add(
+            label(
+                self.t(
+                    "Camera, microphones, buzzer, aiming light and body temperature."
+                ),
+                "page-sub",
+            )
         )
-        status_panel = self.panel()
-        self.text("Tab peripherals", "subtitle", status_panel)
-        status = label("Reading hardware state…", "muted")
-        status_panel.add(status)
-        mic_panel = self.panel()
-        self.text("Microphone test", "subtitle", mic_panel)
-        mic_result = label("Speak near the tab, then run the test.", "muted")
-        mic_panel.add(mic_result)
-        temp_panel = self.panel()
-        self.text("Body temperature test", "subtitle", temp_panel)
-        temp_result = label(
-            "The aim light stays on while a temperature is taken.", "muted"
+        page_head.pack_start(titles, True, True, 0)
+        utilities = box(spacing=8)
+        utilities.set_valign(Gtk.Align.CENTER)
+        for caption, icon, action in (
+            ("Test Camera", "camera", lambda: test_camera()),
+            ("Aim Light 3 Seconds", "target", lambda: aim_test()),
+        ):
+            control = self.button(caption, action, icon=icon)
+            css_class(control, "outline-action")
+            utilities.add(control)
+        page_head.pack_end(utilities, False, False, 0)
+        self.content.add(page_head)
+
+        # Peripheral overview.
+        peripheral_panel = css_class(box(True, 8), "section-card")
+        self.content.add(peripheral_panel)
+        peripheral_head = box(spacing=10)
+        peripheral_panel.add(peripheral_head)
+        peripheral_head.pack_start(
+            icon_image("layers", 24, teal), False, False, 0
         )
-        temp_panel.add(temp_result)
-        tone_panel = self.panel()
-        self.text("Feedback tones", "subtitle", tone_panel)
-        self.text(
-            "Each cue has a different rhythm. Saves, completed encounters, "
-            "sync actions and errors play at full output; the rest stay minimal. "
-            "Volume: " + self.t(self.pref.get("sound_volume", "Normal")) + ".",
-            "small",
-            tone_panel,
+        peripheral_head.pack_start(
+            label(self.t("Tab Peripherals"), "section-heading", False),
+            False,
+            False,
+            0,
+        )
+        peripheral_head.pack_start(box(), True, True, 0)
+        check_chip = css_class(box(), "check-chip")
+        check_chip.set_valign(Gtk.Align.CENTER)
+        self.checked_label = label(self.t("Not checked yet"), "check-chip", False)
+        check_chip.add(self.checked_label)
+        peripheral_head.pack_start(check_chip, False, False, 0)
+        check_button = self.button("Check Again", lambda: check_again(), icon="sync")
+        css_class(check_button, "outline-action")
+        peripheral_head.pack_start(check_button, False, False, 0)
+
+        cards = Gtk.Grid(column_spacing=10, row_spacing=10, column_homogeneous=True)
+        peripheral_panel.add(cards)
+        self.peripheral = {}
+
+        def peripheral(key, name, icon):
+            card = css_class(box(True, 2), "peripheral-card")
+            card.set_hexpand(True)
+            card.set_valign(Gtk.Align.FILL)
+            image = icon_image(icon, 30, teal)
+            image.set_halign(Gtk.Align.CENTER)
+            card.pack_start(image, False, False, 0)
+            title = label(self.t(name), "peripheral-name", False)
+            title.set_xalign(0.5)
+            card.add(title)
+            pill = box(spacing=5)
+            pill.set_halign(Gtk.Align.CENTER)
+            pill.set_valign(Gtk.Align.END)
+            css_class(pill, "peripheral-pill")
+            dot = label("●", "peripheral-dot", False)
+            pill.add(dot)
+            value = label("", "peripheral-value", False)
+            pill.add(value)
+            card.pack_end(pill, False, False, 0)
+            self.peripheral[key] = (card, pill, value)
+            return card
+
+        for column, (key, name, icon) in enumerate(
+            (
+                ("camera", "Camera", "camera"),
+                ("microphone", "Microphone", "mic"),
+                ("buzzer", "Buzzer", "volume-2"),
+                ("aim", "Aiming Light", "target"),
+                ("temperature", "Body Temperature", "temp"),
+            )
+        ):
+            cards.attach(peripheral(key, name, icon), column, 0, 1, 1)
+
+        # Quick tests.
+        quick_panel = css_class(box(True, 6), "section-card")
+        self.content.add(quick_panel)
+        quick_head = box(spacing=10)
+        quick_panel.add(quick_head)
+        quick_head.pack_start(icon_image("flask", 24, teal), False, False, 0)
+        quick_head.pack_start(
+            label(self.t("Quick Tests"), "section-heading", False), False, False, 0
+        )
+        panels = box(spacing=10)
+        panels.set_homogeneous(True)
+        quick_panel.add(panels)
+
+        def quick_test(icon, name, description, result_text, action_text, handler):
+            panel = css_class(box(True, 3), "quick-panel")
+            line = box(spacing=12)
+            badge = css_class(box(), "quick-icon-badge")
+            badge.set_valign(Gtk.Align.CENTER)
+            badge.pack_start(icon_image(icon, 24, teal), True, True, 0)
+            line.pack_start(badge, False, False, 0)
+            words = box(True, 2)
+            words.pack_start(label(self.t(name), "quick-title", False), False, False, 0)
+            words.add(label(self.t(description), "quick-sub"))
+            line.pack_start(words, True, True, 0)
+            control = self.button(action_text, handler, icon="play")
+            css_class(control, "test-action")
+            control.set_valign(Gtk.Align.CENTER)
+            line.pack_end(control, False, False, 0)
+            panel.add(line)
+            result = label(self.t(result_text), "quick-result")
+            panel.add(result)
+            return panel, control, result
+
+        mic_panel, mic_button, mic_result = quick_test(
+            "mic",
+            "Microphone Test",
+            "Speak near the tab, then run the test.",
+            "Test not run.",
+            "Run Test",
+            lambda: test_mic(),
+        )
+        temp_panel, temp_button, temp_result = quick_test(
+            "temp",
+            "Body Temperature Test",
+            "The aim light stays on while a temperature is taken.",
+            "No reading yet.",
+            "Measure",
+            lambda: measure_temp(),
+        )
+        panels.add(mic_panel)
+        panels.add(temp_panel)
+
+        # The full cue audition list stays available, collapsed to protect the layout.
+        expander = Gtk.Expander(label=self.t("Feedback tones"))
+        css_class(expander, "tone-expander")
+        tone_body = box(True, 4)
+        tone_body.add(
+            label(
+                self.t(
+                    "Each cue has a different rhythm. Saves, completed encounters, "
+                    "sync actions and errors play at full output; the rest stay minimal."
+                )
+                + "  "
+                + self.t("Volume")
+                + ": "
+                + self.t(self.pref.get("sound_volume", "Normal"))
+                + ".",
+                "small",
+            )
         )
         tone_grid = Gtk.Grid(column_spacing=8, row_spacing=5, column_homogeneous=True)
-        tone_panel.add(tone_grid)
+        tone_body.add(tone_grid)
         for index, (name, spec) in enumerate(tones.TONES.items()):
             tone_grid.attach(
                 self.button(
@@ -1269,13 +1744,15 @@ class App(EncounterScreens):
                     lambda n=name: self.tone(n, preview=True),
                     literal=True,
                 ),
-                index % 3,
-                index // 3,
+                index % 6,
+                index // 6,
                 1,
                 1,
             )
         if not self.hw.buzzer.volume_supported:
-            self.text("Volume is fixed on this buzzer output.", "small", tone_panel)
+            tone_body.add(label(self.t("Volume is fixed on this buzzer output."), "small"))
+        expander.add(tone_body)
+        quick_panel.add(expander)
 
         def beep(times):
             if not self.hw.buzzer.ready:
@@ -1318,6 +1795,7 @@ class App(EncounterScreens):
             if not self.hw.ir:
                 self.tone("warning")
                 self.notice("Body-temperature sensor unavailable. Check the MLX90614 on I2C.")
+                temp_result.set_text(self.t("Unavailable. Check the sensor connection."))
                 return
             lit = self.hw.aim.on()
             self.notice(
@@ -1326,10 +1804,12 @@ class App(EncounterScreens):
                 else "Measuring for 5 seconds (aim light unavailable)."
             )
             temp_result.set_text(self.t("Measuring…"))
+            temp_button.set_sensitive(False)
 
             def finish():
                 ir = self.hw.ir
                 self.hw.aim.off()
+                temp_button.set_sensitive(True)
                 if ir:
                     self.tone("measure")
                     temp_result.set_text(
@@ -1340,14 +1820,17 @@ class App(EncounterScreens):
                 else:
                     self.tone("warning")
                     temp_result.set_text(self.t("The sensor returned no reading."))
+                refresh()
                 return False
 
             GLib.timeout_add(5000, finish)
 
         def test_mic():
             mic_result.set_text(self.t("Recording 2 seconds…"))
+            mic_button.set_sensitive(False)
 
             def done(result, error):
+                mic_button.set_sensitive(True)
                 if error:
                     self.tone("error")
                     mic_result.set_text(str(error))
@@ -1385,6 +1868,7 @@ class App(EncounterScreens):
                 else:
                     self.tone("saved")
                 self.notice(str(error) if error else text)
+                self.hw.probe_signal.set()
 
             def work():
                 try:
@@ -1412,41 +1896,87 @@ class App(EncounterScreens):
 
             threading.Thread(target=work, daemon=True).start()
 
-        self.action("Test Microphone", test_mic, True)
-        self.action("Beep", lambda: beep(1))
-        self.action("Beep Twice", lambda: beep(2))
-        self.action("Silence Buzzer", silence)
-        self.action("Measure Temperature", measure_temp, True)
-        extra = box(spacing=8)
-        self.content.add(extra)
-        extra.add(self.button("Test Camera", test_camera))
-        extra.add(self.button("Aim Light 3 Seconds", aim_test))
+        check_pending = [None]
+        last_probe = [getattr(self.hw, "probed_at", None)]
+
+        def check_again():
+            check_pending[0] = time.monotonic()
+            self.checked_label.set_text(self.t("Checking…"))
+            self.hw.probe_signal.set()
+
+        def set_peripheral(key, state, text):
+            card, pill, value = self.peripheral[key]
+            for target in (card, pill):
+                context = target.get_style_context()
+                for name in ("status-good", "status-bad", "status-warn"):
+                    context.remove_class(name)
+                context.add_class("status-" + state)
+            value.set_text(self.t(text))
 
         def refresh():
-            hw = self.hw.local
-            mic = self.t("Detected") if hw.get("mic") else self.t("Not detected")
-            camera = (
-                self.t("Detected") if hw.get("camera") else self.t("Not detected")
+            local = self.hw.local
+            camera = local.get("camera")
+            if camera is True:
+                set_peripheral("camera", "good", "Detected")
+            elif camera is False:
+                set_peripheral("camera", "bad", "Not detected")
+            else:
+                set_peripheral("camera", "warn", "Checking…")
+            microphone = local.get("mic")
+            if microphone is True:
+                set_peripheral("microphone", "good", "Detected")
+            elif microphone is False:
+                set_peripheral("microphone", "bad", "Not detected")
+            else:
+                set_peripheral("microphone", "warn", "Checking…")
+            set_peripheral(
+                "buzzer",
+                "good" if self.hw.buzzer.ready else "warn",
+                "Ready" if self.hw.buzzer.ready else "Unavailable",
             )
-            source = self.hw.camera_source
-            ir = (self.hw.ir or {}).get("value")
-            body = (
-                measurement_text("temp", ir, "°C")
-                if ir is not None
-                else self.t("Unavailable")
+            if self.hw.aim.is_on:
+                set_peripheral("aim", "good", "On")
+            else:
+                set_peripheral(
+                    "aim",
+                    "good" if self.hw.aim.ready else "warn",
+                    "Ready" if self.hw.aim.ready else "Unavailable",
+                )
+            available = "value" in (self.hw.ir or {})
+            set_peripheral(
+                "temperature",
+                "good" if available else "warn",
+                "Available" if available else "Unavailable",
             )
-            status.set_text(
-                self.t("Camera")
-                + f":  {camera}  ({source})\n"
-                + self.t("Microphone")
-                + f":  {mic}\n"
-                + self.t("Buzzer")
-                + f":  {self.t('Ready' if self.hw.buzzer.ready else 'Unavailable')}\n"
-                + self.t("Aim light")
-                + f":  {self.t('On' if self.hw.aim.is_on else ('Ready' if self.hw.aim.ready else 'Unavailable'))}\n"
-                + self.t("Body temperature")
-                + f":  {body}"
-            )
+
+            if self.hw.probed_at != last_probe[0]:
+                last_probe[0] = self.hw.probed_at
+                check_pending[0] = None
+            if check_pending[0] and time.monotonic() - check_pending[0] < 4:
+                self.checked_label.set_text(self.t("Checking…"))
+            elif last_probe[0]:
+                try:
+                    stamp = datetime.fromisoformat(last_probe[0]).astimezone()
+                    self.checked_label.set_text(
+                        self.t("Last checked") + ": " + stamp.strftime("%H:%M")
+                    )
+                except ValueError:
+                    self.checked_label.set_text(self.t("Last checked"))
+            else:
+                self.checked_label.set_text(self.t("Not checked yet"))
+
+        # Existing bottom controls, grouped to the right of Back.
+        controls = box(spacing=10)
+        controls.set_valign(Gtk.Align.CENTER)
+        for caption, icon, handler in (
+            ("Silence Buzzer", "volume-x", silence),
+            ("Beep Once", "volume-2", lambda: beep(1)),
+            ("Beep Twice", "volume-2", lambda: beep(2)),
+        ):
+            control = self.button(caption, handler, icon=icon)
+            css_class(control, "footer-action")
+            controls.add(control)
+        self.footer.pack_end(controls, False, False, 0)
 
         self.page_update = refresh
         refresh()
@@ -1559,10 +2089,7 @@ class App(EncounterScreens):
         self.content.add(grid)
 
         def select_language(code):
-            self.pref["language"] = code
-            self.store.put("preferences", self.pref)
-            self.set_direction()
-            self.resume_button.set_label(self.t("Return to Encounter"))
+            self.apply_language(code)
             self.back()
 
         for i, (code, (native, _, _)) in enumerate(LANGUAGES.items()):

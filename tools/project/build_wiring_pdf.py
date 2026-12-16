@@ -46,7 +46,7 @@ def inline(element: ET.Element, source: Path) -> str:
             url = urlsplit(address)
             if not url.scheme:
                 path = (source.parent / url.path).resolve().relative_to(ROOT)
-                address = "https://github.com/tirthankardgen-cell/Immortals/blob/main/" + quote(path.as_posix())
+                address = "https://github.com/tirthankardgen-cell/AMAR/blob/main/" + quote(path.as_posix())
                 if url.fragment:
                     address += "#" + url.fragment
             content = f'<link href={quoteattr(address)} color="#006D67"><u>{content}</u></link>'

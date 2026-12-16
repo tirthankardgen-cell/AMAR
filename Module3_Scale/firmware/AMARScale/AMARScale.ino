@@ -83,6 +83,14 @@ bool handleCommand(const char *command, char *detail, size_t size) {
     snprintf(detail, size, "scan printed");
     return true;
   }
+  if (strncmp(command, "IP ", 3) == 0) {
+    if (!netSetIp(command + 3)) {
+      snprintf(detail, size, "ERR use IP <a.b.c.d>");
+      return false;
+    }
+    snprintf(detail, size, "OK ip saved");
+    return true;
+  }
   if (strncmp(command, "WIFI ", 5) == 0) {
     const char *argument = command + 5;
     const char *separator = strchr(argument, ' ');
@@ -130,7 +138,7 @@ bool handleCommand(const char *command, char *detail, size_t size) {
 
   const bool tare = strcmp(command, "TARE") == 0;
   if (!tare && strncmp(command, "CAL ", 4) != 0) {
-    snprintf(detail, size, "Commands: TARE, CAL <kg>, MOUNT <mm>, INFO, CLEAR");
+    snprintf(detail, size, "Commands: TARE, CAL <kg>, MOUNT <mm>, INFO, WIFI, IP, CLEAR");
     return false;
   }
   const SensorSample weight = weightSample();
@@ -322,7 +330,7 @@ void setup() {
   startSensors();
   startNet();
   Serial.println(
-      "AMAR Module 3 (IMM-SCALE). Commands: TARE, CAL <kg>, MOUNT <mm>, INFO, WIFI, SCAN, CLEAR");
+      "AMAR Module 3 (IMM-SCALE). Commands: TARE, CAL <kg>, MOUNT <mm>, INFO, WIFI, IP, SCAN, CLEAR");
 }
 
 void loop() {

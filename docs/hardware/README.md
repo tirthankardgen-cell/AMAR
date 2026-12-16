@@ -8,4 +8,4 @@
 
 The [combined printable wiring guide](MODULE_WIRING_GUIDE.pdf) includes a required-parts list for each of the three modules. PDF bookmarks open those lists, the Pi 5 GPIO pin map and the pump-to-bladder tubing diagram. The [stock inventory](bom/Inventory.md) records confirmed allocations and workshop stock. The [BOM index](bom/README.md) links stock, receipts and cost estimates.
 
-Use the [hardware interfaces](../architecture/HARDWARE_INTERFACES.md) for transport and capture contracts, and the [recorded bench checks](../../Module3_Scale/tests/BENCH.md) for the ESP32. The [archive](../../archive/README.md) holds earlier board revisions and numbered purchasing drafts.
+Use the [hardware interfaces](../architecture/HARDWARE_INTERFACES.md) for transport and capture contracts. Enclosure exports live in `cad/` (`MAIN CASE.stl`, `RING.stl` and `case3.gcode`), and the [recorded bench checks](../../Module3_Scale/tests/BENCH.md) cover the ESP32. The [archive](../../archive/README.md) holds earlier board revisions and numbered purchasing drafts.

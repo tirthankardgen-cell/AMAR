@@ -551,6 +551,8 @@ class Hardware:
         self.buzzer = Buzzer(passive=buzzer_passive)
         self.local, self.ir = {}, {}
         self.stop = threading.Event()
+        self.probe_signal = threading.Event()
+        self.probed_at = None
 
     def camera_present(self):
         """An ESP32-CAM is present when its configured serial link exists."""
@@ -561,23 +563,29 @@ class Hardware:
             x.strip()[:1].isdigit() and ":" in x for x in cameras.splitlines()
         )
 
+    def probe(self):
+        """Re-run peripheral detection for the poll loop or Check Again."""
+        audio = output(["arecord", "-l"])
+        self.local = dict(
+            mic=any(x.startswith("card ") for x in audio.splitlines()),
+            camera=self.camera_present(),
+            storage=shutil.disk_usage(Path.home()).free,
+            timezone=time.strftime("%Z"),
+        )
+        cpu = Path("/sys/class/thermal/thermal_zone0/temp")
+        if cpu.exists():
+            try:
+                self.local["tab_cpu_c"] = int(cpu.read_text()) / 1000
+            except (OSError, ValueError):
+                pass
+        self.probed_at = now()
+
     def poll(self):
         cycle = 0
         while not self.stop.is_set():
-            if cycle % 15 == 0:
-                audio = output(["arecord", "-l"])
-                self.local = dict(
-                    mic=any(x.startswith("card ") for x in audio.splitlines()),
-                    camera=self.camera_present(),
-                    storage=shutil.disk_usage(Path.home()).free,
-                    timezone=time.strftime("%Z"),
-                )
-                cpu = Path("/sys/class/thermal/thermal_zone0/temp")
-                if cpu.exists():
-                    try:
-                        self.local["tab_cpu_c"] = int(cpu.read_text()) / 1000
-                    except (OSError, ValueError):
-                        pass
+            if cycle % 15 == 0 or self.probe_signal.is_set():
+                self.probe_signal.clear()
+                self.probe()
             try:
                 from smbus import SMBus
 

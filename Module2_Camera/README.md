@@ -57,7 +57,7 @@ python3 -c "import serial;s=serial.Serial('/dev/serial0',921600,timeout=1);s.wri
 
 ## Tab configuration
 
-`~/.config/immortals-tab/device.json`:
+`~/.config/amar-tab/device.json`:
 
 ```json
 {"camera_source": "esp32", "camera_device": "/dev/serial0", "camera_baud": 921600}
@@ -126,5 +126,5 @@ resend its first command rather than assume the first send is lost.
 Reflash the stock 4 MB image, or reset the board and leave `camera_source` at
 `csi`. The firmware holds nothing but code; removing it loses no data. Restore
 the Pi's original `config.txt` and `cmdline.txt` from
-`/var/backups/immortals-tab/` and re-enable `serial-getty@ttyAMA0` to return the
+`/var/backups/amar-tab/` and re-enable `serial-getty@ttyAMA0` to return the
 UART to a console.

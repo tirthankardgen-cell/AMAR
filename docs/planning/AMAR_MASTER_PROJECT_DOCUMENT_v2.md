@@ -334,7 +334,7 @@ Stable submission IDs and idempotent handling are required so retries do not dup
 - Firebase project: `immortals-3`.
 - Database: Cloud Firestore Native, `asia-south1`.
 - Website: AMAR Connect on Next.js, deployed on Vercel at <https://amar-connect.vercel.app/>.
-- Repository: <https://github.com/tirthankardgen-cell/Immortals-dashboard>, branch `main`.
+- Repository: <https://github.com/tirthankardgen-cell/AMAR-Connect>, branch `main`.
 - Gateway Admin SDK credentials remain on the gateway Pi, outside source-control folders and sender folders.
 - Website Firebase web configuration is deployed through environment variables. Do not place private service-account JSON, private keys, or CLI OAuth tokens in source control.
 
@@ -384,15 +384,15 @@ The full patient directory scrolls continuously and retains search and filters. 
 
 Show the patient profile, mobile number and available portrait, session-linked checkups, each captured reading with its unit and quality, ECG rhythm strip with real gaps, optical waveform, original speaker-labelled transcription and available prescription/injury images. Show clinician recommendations, explicit decisions against a recommendation, AI suggestions and review state, treatment performed and explicitly deferred or unperformed treatment. Keep each decision's original timestamp, provenance and event ID. Missing information remains unknown.
 
-A visit can contain one sensor, a transcript alone, a care note alone, a session alone, or a combination. The history and full downloadable PDF must work for all these cases. Store clinical records in Firestore and patient portraits, prescriptions and injury images in Firebase Storage. The receiver owns device uploads. The dashboard can correct profile details and attach images. Record the creator on the patient and the actual operator on each measurement, clinical entry, profile edit and image when supplied. A later operator may differ from the creator or an earlier operator. Each vitals capture shows its own recorded GPS location, time and fix availability. Carry this provenance into the PDF. The owner has deferred login and patient/doctor authentication. The renamed standalone checkout is `Immortals-dashboard/`. Its [record and PDF contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md) defines the fields and display behavior. Track target verification in the [implementation status](IMPLEMENTATION_STATUS.md).
+A visit can contain one sensor, a transcript alone, a care note alone, a session alone, or a combination. The history and full downloadable PDF must work for all these cases. Store clinical records in Firestore and patient portraits, prescriptions and injury images in Firebase Storage. The receiver owns device uploads. The dashboard can correct profile details and attach images. Record the creator on the patient and the actual operator on each measurement, clinical entry, profile edit and image when supplied. A later operator may differ from the creator or an earlier operator. Each vitals capture shows its own recorded GPS location, time and fix availability. Carry this provenance into the PDF. The owner has deferred login and patient/doctor authentication. The standalone checkout is `AMAR-Connect/`. Its [record and PDF contract](../../AMAR-Connect/docs/PATIENT_HISTORY.md) defines the fields and display behavior. Track target verification in the [implementation status](IMPLEMENTATION_STATUS.md).
 
 #### 7.3.2 Website staff pilot — 11 December 2026
 
-The owner directed implementation of the [website architecture](IMMORTALS_WEBSITE_ARCHITECTURE.md). The standalone source now includes a public home and fictional demo, invited doctor profiles with email verification, MFA and administrator credential review, clinical access grants, scoped operator intake and report auditing. The local emulator and browser evidence covers the invitation-to-revocation workflow. The 10 December public access posture below describes the preceding deployment. The hosted pilot, approval of real staff and coordinated rules cutover are separate acceptance steps. [Staff setup and rollout](../../Immortals-dashboard/docs/STAFF_ACCESS.md)
+The owner directed implementation of the [website architecture](AMAR_WEBSITE_ARCHITECTURE.md). The standalone source now includes a public home and fictional demo, invited doctor profiles with email verification, MFA and administrator credential review, clinical access grants, scoped operator intake and report auditing. The local emulator and browser evidence covers the invitation-to-revocation workflow. The 10 December public access posture below describes the preceding deployment. The hosted pilot, approval of real staff and coordinated rules cutover are separate acceptance steps. [Staff setup and rollout](../../AMAR-Connect/docs/STAFF_ACCESS.md)
 
 ### 7.4 Current access posture — important
 
-**Production update, 11 December 2026.** The owner-authorized deployment supersedes the public prototype access described below. Signed-out visitors see the public home and fictional demo. Invited doctors use **Doctor login**, device staff use **Operator login**, and the designated super admin uses **Administrator login**. The server checks membership, scope and consent grants on each patient request. Deployed Firestore and Storage rules deny direct browser access. The original production database and bucket retain their records in place, with fictional staging isolated in the same Blaze project. Hosted staging verified MFA, clinical review, operator intake, private image and report access, and grant revocation. The physical gateway and clinical field workflow still require on-device acceptance. [Website architecture and release evidence](IMMORTALS_WEBSITE_ARCHITECTURE.md)
+**Production update, 11 December 2026.** The owner-authorized deployment supersedes the public prototype access described below. Signed-out visitors see the public home and fictional demo. Invited doctors use **Doctor login**, device staff use **Operator login**, and the designated super admin uses **Administrator login**. The server checks membership, scope and consent grants on each patient request. Deployed Firestore and Storage rules deny direct browser access. The original production database and bucket retain their records in place, with fictional staging isolated in the same Blaze project. Hosted staging verified MFA, clinical review, operator intake, private image and report access, and grant revocation. The physical gateway and clinical field workflow still require on-device acceptance. [Website architecture and release evidence](AMAR_WEBSITE_ARCHITECTURE.md)
 
 **Historical prototype posture, 12 November to 10 December 2026.**
 
@@ -485,7 +485,7 @@ The supplied goal file specifies preserving prior versions and keeping the runna
 
 - Laptop: `Sender_v2` and `Receiver_v2` inside the existing project parent folder.
 - Sender Pi v2: `/home/pi/Desktop/Immortals_Monitor_v2`.
-- Module 2 kiosk, owner update 10 December 2026. The laptop sources are in [Module2_Tab](../../Module2_Tab/README.md) and the Zero 2 W launches the matching release at `/home/pi/Desktop/Immortals_Tab`. The operator UI follows the dashboard theme and supports English plus all 22 scheduled Indian languages. The current release scope is the tab UI and offline workflow. The display uses mini-HDMI with touch on a separate USB data connection. [Workflow brief](IMMORTALS_DEVICE_APP_UI_WORKFLOW_SPEC.md) · [Pi screen gallery](../../artifacts/screenshots/module2/2026-12-10/README.md)
+- Module 2 kiosk, owner update 10 December 2026. The laptop sources are in [Module2_Tab](../../Module2_Tab/README.md) and the Zero 2 W launches the matching release at `/home/pi/Desktop/Immortals_Tab`. The operator UI follows the dashboard theme and supports English plus all 22 scheduled Indian languages. The current release scope is the tab UI and offline workflow. The display uses mini-HDMI with touch on a separate USB data connection. [Workflow brief](AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md) · [Pi screen gallery](../../artifacts/screenshots/module2/2026-12-10/README.md)
 - Receiver Pi v2: `/home/pi/Desktop/Immortals_Receiver_v2`.
 - Gateway Firebase configuration: `/home/pi/.config/immortals/firebase.json` (private runtime configuration; not a source file).
 - Laptop-only access notes were requested under `.work/PI_ACCESS.md`; keep credentials out of public project documentation and source control.
@@ -974,7 +974,7 @@ See [Sender project](Sender/project.md), [Receiver project](Receiver/project.md)
 
 **Website delivery — 12 November 2026:** The standalone project is in `Website`
 and is published at <https://immortals-dashboard.vercel.app> from
-<https://github.com/tirthankardgen-cell/Immortals-dashboard>. It includes patient
+<https://github.com/tirthankardgen-cell/AMAR-Connect>. It includes patient
 lists, patient details, prominent vitals/waveforms, compact environmental cards,
 history, and a reserved Transcripts view. Firebase Authentication and restricted
 Firestore reads are configured; all browser writes are denied. The final build,
@@ -1449,8 +1449,8 @@ and accessible from the patient's website Transcripts option alongside vitals.
 | Gateway runtime configuration | `/home/pi/.config/immortals/firebase.json` |
 | Gateway Admin SDK credential | The private JSON file named by `credential_path` in that configuration; alternatively `GOOGLE_APPLICATION_CREDENTIALS` or Application Default Credentials |
 | Gateway credential permissions | Directory `0700`, credential files `0600`, outside the sender/receiver source folders |
-| Website environment | Laptop `Website/.env.local`; matching `NEXT_PUBLIC_*` variables configured in Vercel |
-| GitHub repository and branch | https://github.com/tirthankardgen-cell/Immortals-dashboard, `main` |
+| Website environment | `AMAR-Connect/.env.local`; matching `NEXT_PUBLIC_*` variables configured in Vercel |
+| GitHub repository and branch | https://github.com/tirthankardgen-cell/AMAR-Connect, `main` |
 | Vercel project and scope | `immortals-dashboard`, `tirthankar-s` |
 | Production website | https://immortals-dashboard.vercel.app |
 | Current patient access | Public viewing, validated creation, and confirmed cloud deletion; sign-in optional |

@@ -62,7 +62,7 @@ solar panel specifications.
 [Module BOM](../../../archive/documentation/2026-12-09/hardware/bom/Immortals_Purchase_BOM_by_Module_v2.pdf) ·
 [Prototype workbook](history/Immortals_Prototype_BOM_2026-11-16.xlsx) ·
 [Editable BOM](Immortals_Purchase_BOM.xlsx) ·
-[Master plan, Sections 3.4 and 16.5](../../planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
+[Master plan, Sections 3.4 and 16.5](../../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md)
 
 | Item | Quantity recorded | Source | Identification or count notes |
 |---|---:|---|---|

@@ -35,6 +35,14 @@ artifacts/screenshots/module2/2026-12-11/*
 artifacts/screenshots/module2/2026-12-12/*
 !artifacts/screenshots/module2/2026-12-12/*.png
 !artifacts/screenshots/module2/2026-12-12/README.md
+!artifacts/screenshots/module2/2026-12-15/
+artifacts/screenshots/module2/2026-12-15/*
+!artifacts/screenshots/module2/2026-12-15/*.png
+!artifacts/screenshots/module2/2026-12-15/README.md
+!artifacts/screenshots/module2/2026-12-16/
+artifacts/screenshots/module2/2026-12-16/*
+!artifacts/screenshots/module2/2026-12-16/*.png
+!artifacts/screenshots/module2/2026-12-16/README.md
 !artifacts/README.md
 !artifacts/validation/
 artifacts/validation/*

@@ -14,11 +14,11 @@ For the bench, use the [printable wiring guide](hardware/MODULE_WIRING_GUIDE.pdf
 
 | Subject | References |
 |---|---|
-| Requirements and verification | [Master plan](planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md) and [implementation status](planning/IMPLEMENTATION_STATUS.md) |
+| Requirements and verification | [Master plan](planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) and [implementation status](planning/IMPLEMENTATION_STATUS.md) |
 | Architecture | [Module interfaces](architecture/HARDWARE_INTERFACES.md) and [architecture drawings](architecture/README.md) |
 | Gateway and radio | [Gateway guide](../Receiver_v2/README.md), [validation](../Receiver_v2/VALIDATION.md) and [Zigbee protocol](../Sender_v2/ZIGBEE_PROTOCOL.md) |
 | Offline speech | [Hindi/Bengali tester](../Speech_Test_Phase3/README.md) and [model validation](../Speech_Test_Phase3/VALIDATION.md) |
-| Website and patient dashboard | [Website architecture and access plan](planning/IMMORTALS_WEBSITE_ARCHITECTURE.md), [website guide](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md) and [website development log](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/docs/development.md) |
+| Website and patient dashboard | [Website architecture and access plan](planning/AMAR_WEBSITE_ARCHITECTURE.md), [website guide](https://github.com/tirthankardgen-cell/AMAR-Connect/blob/main/README.md) and [website development log](https://github.com/tirthankardgen-cell/AMAR-Connect/blob/main/docs/development.md) |
 | Research | [Patent-search briefs, notes and keyword expansion](research/patents/README.md) |
 | Repository maintenance | [Structure and deployment paths](development/PROJECT_STRUCTURE.md), [local checks](../tools/project/README.md) and [development log](development/development.md) |
 | Previous releases and sources | [Sender baseline](../Sender/project.md), [receiver baseline](../Receiver/project.md), [archive index](../archive/README.md) and [move record](development/organization/2026-12-09-moves.json) |

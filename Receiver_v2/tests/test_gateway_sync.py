@@ -4,6 +4,7 @@ No radio, Firebase project or Pi is used. Cloud calls use recording substitutes.
 """
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import sys
 import tempfile
@@ -170,7 +171,8 @@ class GatewaySyncTests(unittest.TestCase):
     def test_cloud_staff_correction_wins_and_reaches_the_device_directory(self):
         gateway = self.gateway()
         gateway.store.cache(patient('Device spelling'))
-        staff = dict(patient('Staff spelling'), updated_at='2026-12-16T05:00:00+00:00')
+        staff_time = (datetime.now(timezone.utc) + timedelta(minutes=1)).isoformat()
+        staff = dict(patient('Staff spelling'), updated_at=staff_time)
         gateway.merge_cloud(staff)
         stored = gateway.store.patient(staff['patient_id'])
         self.assertEqual(stored['name'], 'Staff spelling')

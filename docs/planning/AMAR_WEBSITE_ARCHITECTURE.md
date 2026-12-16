@@ -6,7 +6,7 @@ AMAR has a public home page and a staff dashboard. Visitors can learn
 about the device and the screening workflow. Invited staff sign in to manage the
 service, review patient records or operate a screening site. This plan follows
 the patient record requirements and consent policy in the master plan.
-[Master plan, Section 7](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md#7-firebase-data-model-and-website)
+[Master plan, Section 7](AMAR_MASTER_PROJECT_DOCUMENT_v2.md#7-firebase-data-model-and-website)
 
 The 11 December production release serves the public home at `/`. It handles
 staff membership, patient grants, operator intake, image originals and PDF
@@ -18,9 +18,9 @@ approval, operator intake, export and grant revocation. The production owner
 account has the super-admin role. Verified historical visit mappings and grants
 are required before a doctor can open a real record.
 [Production home](https://amar-connect.vercel.app/) · [Release evidence](../development/development.md)
-[Website guide](../../Immortals-dashboard/README.md) · [Patient history and PDF contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md) · [Firestore rules](../../Immortals-dashboard/firestore.rules) · [Storage rules](../../Immortals-dashboard/storage.rules)
+[Website guide](../../AMAR-Connect/README.md) · [Patient history and PDF contract](../../AMAR-Connect/docs/PATIENT_HISTORY.md) · [Firestore rules](../../AMAR-Connect/firestore.rules) · [Storage rules](../../AMAR-Connect/storage.rules)
 
-[Create a doctor profile and configure the staff pilot](../../Immortals-dashboard/docs/STAFF_ACCESS.md)
+[Create a doctor profile and configure the staff pilot](../../AMAR-Connect/docs/STAFF_ACCESS.md)
 
 ## AMAR Connect portals
 
@@ -116,7 +116,7 @@ Existing patient records and gateway submissions retain their identities.
 | **4. Operator dashboard** | Add assigned-device status and authorized intake. Move registration, profile edits and image handling to server-side writes with actor attribution. | An operator can register a patient and check assigned-device sync. Out-of-scope records and clinical exports are denied. A gateway outage or website sign-out leaves local capture working, and restored sync delivers the original visit once. |
 | **5. Production cutover** | Confirm policy with the owner, provision real staff and approved scopes, back up access metadata, and migrate or restrict old media links and unscoped records. Release the dashboard and closed database rules together. | Verify new and legacy patient URLs, denial of retired media tokens, and a gateway write/retry. If the web release fails, serve the public site and a private maintenance page, or restore the last compatible private build while keeping patient access closed. |
 
-Run the website build and regression suite (`npm run check`), Firebase Auth/Firestore/Storage emulator coverage, and desktop/mobile browser checks with fictional data. Verify receiver replay and media uploads on the intended gateway before real-patient rollout. Record the target, date and evidence in the development log and implementation status. [Website validation guide](../../Immortals-dashboard/README.md#validation) · [Gateway validation](../../Receiver_v2/VALIDATION.md)
+Run the website build and regression suite (`npm run check`), Firebase Auth/Firestore/Storage emulator coverage, and desktop/mobile browser checks with fictional data. Verify receiver replay and media uploads on the intended gateway before real-patient rollout. Record the target, date and evidence in the development log and implementation status. [Website validation guide](../../AMAR-Connect/README.md#validation) · [Gateway validation](../../Receiver_v2/VALIDATION.md)
 
 ## Decisions for the pilot
 

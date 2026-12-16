@@ -11,6 +11,7 @@ component test dependencies are used. Website checks use its existing Node
 | `run_checks.ps1` | Run workspace navigation, independent Python test suites and the website's existing lint/type/test/build command |
 | `build_pi5_pin_map.py` | Draw the Module 1 physical header, BCM numbers and circuit connections from its pin table |
 | `build_wiring_pdf.py` | Regenerate the printable module wiring manual from the three Markdown sources in `docs/hardware/` |
+| `capture_module2_screens.py` | Capture every Module 2 kiosk screen in English as a PNG on the panel or under a 1024 × 600 virtual X server |
 
 ```powershell
 python -B tools/project/check_workspace.py
@@ -42,6 +43,13 @@ python -B tools/project/build_wiring_pdf.py --module 2
 ```
 
 The first command redraws the Pi 5 header PNG from the physical pin table in the Module 1 guide using Pillow and the ReportLab fonts. Run it when the pin assignments change. Review the image and generated pages with their Markdown sources and commit them together.
+
+`capture_module2_screens.py` walks the whole Module 2 workflow with an isolated
+temporary database and a fictional patient, then writes one 1024 × 600 PNG per
+screen plus a `-scrolled` PNG for every page that continues below the fold. Use
+`--capture grim` on the tab's own compositor and `--capture pixbuf` under a
+1024 × 600 Xvfb on a Linux host. A render on a host without peripherals shows the
+tab's normal offline presentation; it does not verify hardware.
 
 These are local verification tools. Follow the component guides for hardware
 operation and source synchronization. Archived deployment/repair helpers retain

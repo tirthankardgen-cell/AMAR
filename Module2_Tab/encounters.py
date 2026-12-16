@@ -402,6 +402,10 @@ class EncounterScreens:
         consent = Gtk.CheckButton(
             label=self.t("Permission to photograph this person or document")
         )
+        consent_label = consent.get_child()
+        if isinstance(consent_label, Gtk.Label):
+            consent_label.set_line_wrap(True)
+            consent_label.set_max_width_chars(46)
         self.content.add(consent)
         self.text(
             "The original image stays linked to this patient. Capture is optional.",

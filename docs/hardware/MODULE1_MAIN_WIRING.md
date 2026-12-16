@@ -163,7 +163,7 @@ Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. 
 | DHT22 (room temperature/humidity) | VCC to pin 1, GND to pin 6, DATA to pin 7 / GPIO4. A bare sensor needs a 4.7–10 kΩ pull-up from DATA to 3.3 V. Check for a fitted pull-up on a breakout. Leave NC open. No stock row. |
 | HW-691 / MLX90614 (surface temperature) | On the earlier main unit, compatible VIN to pin 1, GND to pin 6, SDA to pin 3, SCL to pin 5. Expected 0x5A. The proposed build places the inventoried GY-906 on Module 2. |
 
-The current automatic recording gate expects these groups. Changing which sensors are fitted requires matching software and a recording test with the actual sensor set. [Master sensor baseline](../planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md) · [Sender v2](../../Sender_v2/README.md)
+The current automatic recording gate expects these groups. Changing which sensors are fitted requires matching software and a recording test with the actual sensor set. [Master sensor baseline](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Sender v2](../../Sender_v2/README.md)
 
 ## Proposed GPS and accessory links
 
@@ -303,4 +303,4 @@ The INA219 section above gives pack voltage without waiting for the ECG change. 
 | 5. Battery only, radio connected | Disconnect mains, charger, solar and external USB feeds. Cold-boot from the pack with the XBee plugged in. Confirm its CP2102 appears under `/dev/serial/by-id/`. Exercise processing, radio transmission and the pump on the vessel with both docks loaded. Record minimum rail voltages, currents and temperatures. Check `vcgencmd get_throttled` for current or past undervoltage (bits 0 and 16) and check for resets. |
 | 6. Detached use and radio recovery | Run both accessories on their own cells. Undock and redock each under load while monitoring its 5 V rail and operation. With gateway internet off, use Send to Gateway on a synthetic record and verify a pending submission acknowledgement after durable gateway storage. Interrupt the radio link, release a second test record for sending, then restore the link and verify delivery with the original ID and capture time. Record elapsed runtime. |
 
-The stock review establishes quantities and design connections. Pi bring-up, isolated ECG, pressure control, assembled docks, charging and battery runtime require measurements on the actual unit. [Master plan](../planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md) · [Hardware interfaces](../architecture/HARDWARE_INTERFACES.md)
+The stock review establishes quantities and design connections. Pi bring-up, isolated ECG, pressure control, assembled docks, charging and battery runtime require measurements on the actual unit. [Master plan](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Hardware interfaces](../architecture/HARDWARE_INTERFACES.md)

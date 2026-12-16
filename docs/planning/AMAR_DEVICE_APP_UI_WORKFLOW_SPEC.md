@@ -69,11 +69,12 @@ The app must continue to support patient selection from the local cache, local c
 
 ### 4.1 Main navigation
 
-Keep the home screen simple. It should have three large primary tiles:
+Keep the home screen simple. It should have two large primary tiles:
 
 - **Start Screening** — choose an existing patient or add a new patient, then start an encounter.
 - **Patient Records** — search and open locally available patient records and previous encounters.
-- **Device & Settings** — device health, connectivity diagnostics, theme, language, audio/camera preferences, and app settings.
+
+**Superseding update, 16 December 2026:** the operator approved a two-tile home in place of the earlier three-tile version. **Device & Settings** moved to the taskbar gear, and no separate screening-history tile was added. The taskbar also carries the language selector and main-unit, GPS and cloud state.
 
 A small **Saved / Sync** indicator should remain visible on the home screen and open the pending-record queue. It may be a compact status card rather than a fourth large home tile.
 
@@ -94,6 +95,8 @@ Use a compact top bar that can appear on the home screen, patient screens, and e
 - A settings or quick-status icon.
 
 Use short labels and distinct symbols. Do not show a green “connected” state just because one of several network links works.
+
+**Superseding update, 16 December 2026:** the kiosk taskbar keeps the AMAR identity, the language selector, an icon-and-label **Main unit**, **GPS** and **Cloud** summary, and the settings gear. Main-unit, scale, Zigbee, battery and gateway detail moved into **Device & Settings → Device Status** so the taskbar stays readable at 1024 × 600; the date and time now sit on the home screen instead of the taskbar.
 
 ### 4.3 Navigation safeguards
 
@@ -160,9 +163,11 @@ Do not hold the operator indefinitely on a spinner. After a bounded connection a
 Suggested layout:
 
 - Top: AMAR identity, date/time, connection summary, battery indicators.
-- Main area: three large tiles — **Start Screening**, **Patient Records**, **Device & Settings**.
+- Main area: two large tiles — **Start Screening**, **Patient Records**.
 - Lower strip: pending records count, last successful gateway acceptance, and a **Sync Saved Data** action when pending records exist.
 - If an encounter is unfinished: show a prominent **Resume Encounter** card with patient name/ID and last activity time.
+
+**Superseding update, 16 December 2026:** the implemented home shows the device-local date and time beside a time-of-day greeting, keeps exactly two primary cards, and uses a footer with **Saved locally** and the live pending-sync count. **Device & Settings** moved to the taskbar gear. The same update added a five-second minimum startup splash that leaves only after initialization finishes, and a redesigned **Tab Hardware** diagnostic page with five peripheral status cards, two quick-test panels and a grouped action bar.
 
 The home screen should not show a large wall of live medical data. Its job is to help the operator begin the correct task quickly.
 
@@ -819,7 +824,7 @@ Build the app in coherent stages so a usable patient workflow exists before ever
 
 This specification is aligned with the current AMAR project documentation and the owner's UI description:
 
-- `IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md` — primary system plan, updated physical architecture, patient/session workflow, sender/gateway path, measurement constraints, speech/document/AI pipeline, and safety/privacy requirements.
+- `AMAR_MASTER_PROJECT_DOCUMENT_v2.md` — primary system plan, updated physical architecture, patient/session workflow, sender/gateway path, measurement constraints, speech/document/AI pipeline, and safety/privacy requirements.
 - `IMPLEMENTATION_STATUS.md` — current workstream implementation status and outstanding validation.
 - `PROTOTYPE_ARCHITECTURE_2026-11-16.md` — detachable control unit, Pi 5 main processor, ESP32 scale/height station, and local Wi-Fi/Bluetooth responsibilities.
 - `Raspberry_Pi_5_Sensor_Wiring_Guide.docx` — documented prototype wiring; not a declaration that all listed sensors are final or medically validated.

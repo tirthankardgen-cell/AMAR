@@ -1,7 +1,7 @@
 # Implementation status against the master plan
 
 **Updated 15 December 2026.** Main plan
-[AMAR — Automated Medical Assessment & Recording](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md),
+[AMAR — Automated Medical Assessment & Recording](AMAR_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
 This index maps the master to the software releases and dated bench results.
@@ -28,9 +28,9 @@ No camera original has been produced, so the camera-to-cloud image chain
 remains a field check. Records: [gateway validation](../../Receiver_v2/VALIDATION.md)
 and [sender validation](../../Sender_v2/VALIDATION.md).
 
-**AMAR identity — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. On 12 December 2026 the AMAR source was synchronized to both available Pis: Module 1 restarted on the rebranded service, and Module 2 switched to release `b97f0c439746e7b31032` and rendered the AMAR home screen on the physical 1024 × 600 panel with the Pi 5 link connected. The latest touch and sensor acceptance remains the 11 December bench run. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](IMMORTALS_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
+**AMAR identity — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. On 12 December 2026 the AMAR source was synchronized to both available Pis: Module 1 restarted on the rebranded service, and Module 2 switched to release `b97f0c439746e7b31032` and rendered the AMAR home screen on the physical 1024 × 600 panel with the Pi 5 link connected. The latest touch and sensor acceptance remains the 11 December bench run. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](AMAR_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
 
-**Public web origin, 12 December 2026 — Done and verified.** The production home links all four portals. The home and Public Health pages publish canonical and social URLs on the new host. Firebase Authentication authorizes the host, and a signed-out Chrome session followed AMAR Clinical's Google sign-in to Google Accounts. The production Storage bucket returned the new origin on GET and PUT preflights. [AMAR Connect](https://amar-connect.vercel.app/) · [Hosting settings](../../Immortals-dashboard/docs/STAFF_ACCESS.md#hosted-pilot-and-cutover) · [Verification record](../development/development.md)
+**Public web origin, 12 December 2026 — Done and verified.** The production home links all four portals. The home and Public Health pages publish canonical and social URLs on the new host. Firebase Authentication authorizes the host, and a signed-out Chrome session followed AMAR Clinical's Google sign-in to Google Accounts. The production Storage bucket returned the new origin on GET and PUT preflights. [AMAR Connect](https://amar-connect.vercel.app/) · [Hosting settings](../../AMAR-Connect/docs/STAFF_ACCESS.md#hosted-pilot-and-cutover) · [Verification record](../development/development.md)
 
 ## Workstreams
 
@@ -39,8 +39,8 @@ and [sender validation](../../Sender_v2/VALIDATION.md).
 | Stage A: reliable sensor monitor | [Sender v2](../../Sender_v2/README.md), [preserved sensor/Zigbee baseline](../../Sender/project.md), [sender validation](../../Sender_v2/VALIDATION.md) | Implemented but not fully verified | Complete real sensor/signal acceptance, safe ECG verification, retained sensor inventory, touchscreen/startup and sustained operation |
 | Stage B: patient workflow and local recordings | [Module 2 kiosk](../../Module2_Tab/README.md), [Sender v2](../../Sender_v2/README.md), [patient contract tests](../../Sender_v2/tests/test_patient_flow.py), [patient wire protocol](../../Sender_v2/ZIGBEE_PROTOCOL.md) | Implemented but not fully verified | Complete field acceptance for patient choice/registration, stable recording, immutable context, outages, queue limits, restart and operator usability |
 | Stage C: gateway, radio and cloud | [Gateway v2](../../Receiver_v2/README.md), [gateway sync tests](../../Receiver_v2/tests/test_gateway_sync.py), [gateway validation](../../Receiver_v2/VALIDATION.md) | Implemented but not fully verified | Complete combined radio/internet/power-loss and restart checks, acknowledgement semantics, patient isolation, two-way directory/history/image synchronization with cloud-profile corrections and tombstoned deletions, durable recovery and measured latency |
-| Stage C: website and patient views | [Website](https://github.com/tirthankardgen-cell/Immortals-dashboard/blob/main/README.md), the [patient views, PDF and Firestore contract](../../Immortals-dashboard/docs/PATIENT_HISTORY.md), and its tests | Implemented but not fully verified | Verify physical operator/GPS capture and receiver original-image transfer in the field. The dashboard supports profile correction, operator attribution and Storage images. Integrated model generation and field acceptance remain open. Staff access commissioning is tracked below |
-| Stage C: website landing page and staff access | [Website release and access architecture, 11 December](IMMORTALS_WEBSITE_ARCHITECTURE.md) | Implemented but not fully verified | The public home and private dashboard are deployed. The existing Blaze project hosts isolated staging. Hosted checks exercised MFA, administration, doctor approval, operator intake and correction, per-patient grants, private images, full-history PDF and revocation. Production rules are active and all 11 existing records were retained. The designated admin account has an enrolled phone. Real staff verification, patient authorization, physical gateway commissioning and field acceptance are open. [Staff runbook](../../Immortals-dashboard/docs/STAFF_ACCESS.md) |
+| Stage C: website and patient views | [Website](https://github.com/tirthankardgen-cell/AMAR-Connect/blob/main/README.md), the [patient views, PDF and Firestore contract](../../AMAR-Connect/docs/PATIENT_HISTORY.md), and its tests | Implemented but not fully verified | Verify physical operator/GPS capture and receiver original-image transfer in the field. The dashboard supports profile correction, operator attribution and Storage images. Integrated model generation and field acceptance remain open. Staff access commissioning is tracked below |
+| Stage C: website landing page and staff access | [Website release and access architecture, 11 December](AMAR_WEBSITE_ARCHITECTURE.md) | Implemented but not fully verified | The public home and private dashboard are deployed. The existing Blaze project hosts isolated staging. Hosted checks exercised MFA, administration, doctor approval, operator intake and correction, per-patient grants, private images, full-history PDF and revocation. Production rules are active and all 11 existing records were retained. The designated admin account has an enrolled phone. Real staff verification, patient authorization, physical gateway commissioning and field acceptance are open. [Staff runbook](../../AMAR-Connect/docs/STAFF_ACCESS.md) |
 | Stage D: physical product integration | [Module wiring and bench status](../hardware/README.md), master Sections 4 and 15. Module 3 produced raw bridge and LiDAR readings on USB. BLE reconnect and a USB speech microphone have separate bench evidence. | In progress | Finish the four-cell mount, calibrate weight and height, and verify battery and dock operation. Tab integration, BP, GPS/camera, ECG electrical isolation and enclosure ingress testing remain open. |
 | Stage E: standalone speech testing | [Speech tester](../../Speech_Test_Phase3/README.md), [Pi validation report](../../Speech_Test_Phase3/VALIDATION.md) | Implemented but not fully verified | Real live speakers, overlap/noise, sustained sensor/radio/thermal checks and English coverage required by the full plan |
 | Stage E: patient-linked speech synchronization | Module 1 session-bound text captures, durable v3 delivery, gateway projection to Firestore, speaker-labelled website/PDF and emulator replay checks | In progress | Connect the offline ASR producer to real patient sessions and exercise device-to-cloud delivery, language quality and field acceptance |
@@ -123,6 +123,13 @@ acceptance is established by this document adoption.
   but the fitted buzzer type, PWM volume, acoustic distinctness and microphone
   bleed have not been checked.
   [Sound feedback plan](../planning/MODULE2_TAB_AUDIBLE_FEEDBACK_PLAN.md)
+  On 16 December 2026 the tab source gained a redesigned home screen (two primary
+  actions, taskbar language selector and Main unit/GPS/Cloud state, local greeting
+  and clock, local-save footer), a five-second minimum startup splash that waits
+  for initialization, and a redesigned Tab Hardware page (five peripheral status
+  cards, two quick-test panels, a grouped action bar). An offscreen 1024 × 600
+  render and the full `kiosk_flow` run cover them; the mounted panel, the physical
+  buzzer, camera and MLX90614 have not been re-checked against this build.
   Body temperature, automatic capture, directory pruning and the 15 December tab
   release are **Implemented but not fully verified**. The tab, the Module 0
   dashboard and AMAR Connect display the MLX90614 reading as **Body temperature**
@@ -240,7 +247,7 @@ acceptance is established by this document adoption.
   Bluetooth scale with four load cells and a telescopic LiDAR height stand.
   Pi 5 remains in the suitcase for main inference, GPS, Zigbee and other retained
   wired sensors. Scale battery target is eight hours and two magnetic pogo-pin
-  sets are requested. See [master Section 3.4](IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md)
+  sets are requested. See [master Section 3.4](AMAR_MASTER_PROJECT_DOCUMENT_v2.md)
   and [dated hardware notes](../../archive/documentation/2026-12-09/hardware/PROTOTYPE_ARCHITECTURE_2026-11-16.md).
   The owned Pi 5, Zigbee module, solar panel, main battery and Waveshare 7-inch
   touchscreen are excluded from new purchase totals. Reuse the display in the

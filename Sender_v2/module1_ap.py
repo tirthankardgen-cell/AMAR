@@ -8,8 +8,8 @@ import subprocess
 import time
 
 AP = 'imm-ap0'
-STATE = Path('/run/immortals-module1-ap')
-ETC = Path('/etc/immortals-module1')
+STATE = Path('/run/amar-module1-ap')
+ETC = Path('/etc/amar-module1')
 
 
 def command(*args, check=True):

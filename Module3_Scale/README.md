@@ -9,7 +9,7 @@ testing is paused while the platform mount is being made. [Wiring and power](../
    library by Pololu. The compiled target uses ESP32 Arduino core 2.0.17 and
    VL53L0X 1.3.1. WiFi, Wire and Preferences are included with the board core.
    The sketch includes the HX711 reader.
-2. Open [ImmortalsScale.ino](firmware/ImmortalsScale/ImmortalsScale.ino).
+2. Open [AMARScale.ino](firmware/AMARScale/AMARScale.ino).
    For a classic ESP32-WROOM DevKit, choose **ESP32 Dev Module**, select its
    COM port and confirm the target. For the current B-wired board use the
    B/32 compile and upload commands below.
@@ -23,8 +23,8 @@ From the repository root, build for the current wiring and upload from the
 same build directory. Substitute the actual USB port if it differs from COM7.
 
 ```powershell
-arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all --build-property "compiler.cpp.extra_flags=-DIMMORTALS_HX711_INPUT_B=1" --build-path .work/cache/module3-scale-b32-build Module3_Scale/firmware/ImmortalsScale
-arduino-cli upload -p COM7 --fqbn esp32:esp32:esp32 --input-dir .work/cache/module3-scale-b32-build Module3_Scale/firmware/ImmortalsScale
+arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all --build-property "compiler.cpp.extra_flags=-DAMAR_HX711_INPUT_B=1" --build-path .work/cache/module3-scale-b32-build Module3_Scale/firmware/AMARScale
+arduino-cli upload -p COM7 --fqbn esp32:esp32:esp32 --input-dir .work/cache/module3-scale-b32-build Module3_Scale/firmware/AMARScale
 ```
 
 The serial boot message for this station is `HX711 input=B gain=32`.

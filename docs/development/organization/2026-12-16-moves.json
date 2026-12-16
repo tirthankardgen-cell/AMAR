@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "state": "verified",
+  "recorded_at": "2026-12-16T20:39:46+05:30",
+  "baseline_commit": "367f8fe15c9776d7244f7558256d11f574e6544d",
+  "checksum": "SHA-256 of file bytes",
+  "summary": "Loose root planning, enclosure CAD/print and UI reference files placed under docs/.",
+  "moves": [
+    {
+      "source": "AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md",
+      "target": "docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md",
+      "category": "planning",
+      "sha256": "e4a37b4e83411552d391e26d9710e782e6f0eece3add63fb9331e14ef5f996a5",
+      "bytes": 48933,
+      "note": "Proposed Module 1 to Module 0 dual-connectivity implementation plan dated 16 December 2026; placed with active cross-component planning documents."
+    },
+    {
+      "source": "MAIN CASE.stl",
+      "target": "docs/hardware/cad/MAIN CASE.stl",
+      "category": "hardware-cad",
+      "sha256": "352b408ec4b42e7852e78f819a5133d60c845992a9af1b088aeb6a222e1aa95c",
+      "bytes": 124684,
+      "note": "Re-exported enclosure case STL; placed with the enclosure CAD/print exports."
+    },
+    {
+      "source": "RING.stl",
+      "target": "docs/hardware/cad/RING.stl",
+      "category": "hardware-cad",
+      "sha256": "c6cf57a7b83d7854bb8b986619f3735e8f8cba287c704766a7697ab5a967f715",
+      "bytes": 34284,
+      "note": "Re-exported enclosure ring STL; placed with the enclosure CAD/print exports."
+    },
+    {
+      "source": "case3.gcode",
+      "target": "docs/hardware/cad/case3.gcode",
+      "category": "hardware-cad",
+      "sha256": "245d06572c1b7eda8417bdf5e15b587984c72ad16963cd37fc3ea1a5688e2ca4",
+      "bytes": 1167413,
+      "note": "Slicer project referencing MAIN CASE.stl; kept beside the STL exports."
+    },
+    {
+      "source": "AMAR Screening Kiosk Dashboard.png",
+      "target": "docs/planning/ui/AMAR Screening Kiosk Dashboard.png",
+      "category": "ui-reference",
+      "sha256": "2df3049c57b9e1c56562a775dd38ac03d5f6b5402e9ddc62c86cf4c26bb993ba",
+      "bytes": 1052077,
+      "note": "Supplied Module 2 home-screen reference render; kept beside the UI workflow specification."
+    },
+    {
+      "source": "AMAR⁺ Medical Loading Screen.png",
+      "target": "docs/planning/ui/AMAR⁺ Medical Loading Screen.png",
+      "category": "ui-reference",
+      "sha256": "984770d114243f78448695601ef868500cfd374decef005dd1860a57afe407e6",
+      "bytes": 1133601,
+      "note": "Supplied Module 2 startup-splash reference render; kept beside the UI workflow specification."
+    },
+    {
+      "source": "Tab Hardware Diagnostics Dashboard.png",
+      "target": "docs/planning/ui/Tab Hardware Diagnostics Dashboard.png",
+      "category": "ui-reference",
+      "sha256": "9c1850e09313aa35f5e6cf29b128f06ca6c42a445db1258dae056af36c9ba650",
+      "bytes": 1027281,
+      "note": "Supplied Module 2 Tab Hardware reference render; kept beside the UI workflow specification."
+    }
+  ],
+  "replaced_tracked_exports": [
+    {
+      "previous_tracked_path": "MAIN CASE(LOAD CELL).stl",
+      "superseding_path": "docs/hardware/cad/MAIN CASE.stl",
+      "previous_sha256": "a97dcba9ecd6c770ac19d289c2e32f4bae85c3869b03341f16a89750477e3f70",
+      "previous_bytes": 124884,
+      "superseding_sha256": "352b408ec4b42e7852e78f819a5133d60c845992a9af1b088aeb6a222e1aa95c",
+      "superseding_bytes": 124684,
+      "note": "Bytes differ from the previously tracked load-cell STL; recovered from Git history if the older export is needed."
+    },
+    {
+      "previous_tracked_path": "CASE RING(LOAD CELL).stl",
+      "superseding_path": "docs/hardware/cad/RING.stl",
+      "previous_sha256": "bd0bad12333ca6beec05fb18ee92c936c39a202c5f73d4a28ac0f99337dd4dc8",
+      "previous_bytes": 34684,
+      "superseding_sha256": "c6cf57a7b83d7854bb8b986619f3735e8f8cba287c704766a7697ab5a967f715",
+      "superseding_bytes": 34284,
+      "note": "Bytes differ from the previously tracked load-cell STL; recovered from Git history if the older export is needed."
+    }
+  ]
+}

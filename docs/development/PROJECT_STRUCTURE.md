@@ -1,18 +1,18 @@
 # Project structure and development guide
 
-The [master project plan](../planning/IMMORTALS_MASTER_PROJECT_DOCUMENT_v2.md) governs
+The [master project plan](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) governs
 the project. Folder conventions below preserve its established source roots
 and deployment boundaries.
 
 ```text
-Immortals/
+AMAR/
 ├── README.md                              project entry point
 ├── AGENTS.md                              project-wide working guidance
 ├── .gitmodules                            independent website repository mapping
 ├── .gitattributes                         binary preservation of PDF/Office documents
 ├── Sender_v2/                             current sender application
 ├── Receiver_v2/                           current receiver gateway
-├── Immortals-dashboard/                               standalone website Git repository
+├── AMAR-Connect/                               standalone website Git repository
 ├── Speech_Test_Phase3/                     standalone offline speech tester
 ├── Module2_Tab/                            Zero 2 W touchscreen app, kiosk and sync
 ├── Module2_Camera/                         Module 2 ESP32-CAM firmware and UART protocol
@@ -36,14 +36,14 @@ Immortals/
 | Local component | Documented deployment | Role |
 |---|---|---|
 | `Sender_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` | Module 1 Raspberry Pi 5 main unit, offline patient workflow and Zigbee sender |
-| `Receiver_v2/` | `/home/pi/Desktop/Immortals_Receiver_v2` | Receiver gateway and Firebase uploader |
+| `Receiver_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` | Module 0 receiver gateway and Firebase uploader |
 | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` | Standalone local speech tester |
 | `Module3_Scale/` | ESP32 DevKit flash | Module 3 ESP32 weight and height station |
 | `Module2_Camera/` | ESP32-CAM flash | Module 2 camera board: JPEG stills and flash LED over the tab's GPIO UART |
-| `Module2_Tab/` | `/home/pi/Desktop/Immortals_Tab` | Module 2 touchscreen kiosk and recoverable local encounter drafts |
+| `Module2_Tab/` | `/home/pi/Desktop/AMAR_Tab` | Module 2 touchscreen kiosk and recoverable local encounter drafts |
 | `Sender/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved sensor/Zigbee release |
 | `Receiver/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved receiver release |
-| `Immortals-dashboard/` | Its own Git repository/Vercel root | Cloud patient dashboard |
+| `AMAR-Connect/` | Its own Git repository/Vercel root | Cloud patient dashboard |
 
 Component `main.py`, launchers, service files, configs, requirements, tests,
 documentation and `sync.py` remain beside their application. Use each component's
@@ -52,7 +52,10 @@ The receiver v2 service is `immortals-receiver-v2.service`. Source synchronizati
 is available from [sender v2 sync](../../Sender_v2/sync.py) and
 [gateway v2 sync](../../Receiver_v2/sync.py).
 
-The Pi 5 boots `immortals-module1.service` from the existing sender checkout.
+The Pi 5 boots `immortals-module1.service` from the existing sender checkout;
+the source unit is `amar-module1.service` and installed names stay as recorded in the
+[15 December access-point entry](development.md#2026-12-15---stabilize-the-module-1-access-point-and-deploy-the-current-tab-release)
+until the next deliberate redeployment.
 The [Module 1 guide](../../Sender_v2/MODULE1.md) describes its headless entry
 point, private tab AP, accessory protocol and gateway delivery.
 
@@ -62,7 +65,7 @@ Module 2 runs the [touchscreen kiosk](../../Module2_Tab/README.md). Its
 From a computer on the same local network, connect to Module 2 with `ssh pi@module2.local`.
 At the password prompt, use the Module 2 entry in the project laptop's private `.work/PI_ACCESS.md`.
 
-The [10 December move record](organization/2026-12-10-dashboard-move.md) records the dashboard rename. The root `.gitmodules` maps `Immortals-dashboard/` to its standalone GitHub repository. A
+The [10 December move record](organization/2026-12-10-dashboard-move.md) records the dashboard rename. The root `.gitmodules` maps `AMAR-Connect/` to its standalone GitHub repository. A
 complete fresh checkout uses `git clone --recurse-submodules`; an existing clone
 can run `git submodule update --init --recursive`. Keep the recorded website
 commit and its independent Git/Vercel root together when publishing changes.
@@ -86,6 +89,8 @@ components; future integration follows the [master/status mapping](../planning/I
 | Cross-component specification or status | `docs/planning/` |
 | Architecture drawings and diagrams | `docs/architecture/` |
 | Wiring, hardware references | `docs/hardware/` |
+| Enclosure CAD, STL exports and slicer project files | `docs/hardware/cad/` |
+| Supplied UI reference renders | `docs/planning/ui/` |
 | Current patent research and principal's handoff | `docs/research/patents/` |
 | Current purchase workbook and print checklist | `docs/hardware/bom/` |
 | Distinct superseded BOM research | `docs/hardware/bom/history/` |
@@ -104,7 +109,7 @@ Private local material and generated evidence are excluded by the root
 `.gitignore`, except the archive/evidence indexes and the two explicitly tracked
 16 November BOM validation summaries, the 2025 project report and the tracked
 December documentation archive. The [20 November move record](organization/2026-11-20-legacy-report-move.json)
-records the original report. `Immortals-dashboard/.gitignore` governs its separate repository.
+records the original report. `AMAR-Connect/.gitignore` governs its separate repository.
 Keep runtime patient databases/results and gateway credentials on their intended
 devices and outside source synchronization.
 
@@ -152,5 +157,8 @@ structure/link checks use the command without `--record`.
 The [documentation index](../README.md) links active module guides, procurement,
 research and software manuals. The [9 December move record](organization/2026-12-09-moves.json)
 maps the retired guides, relocated research files and local photographs.
+The [16 December organization record](organization/2026-12-16-moves.json) maps the loose root
+implementation plan, enclosure CAD exports, slicer project and supplied UI reference renders
+into `docs/planning/` and `docs/hardware/cad/`.
 Earlier consolidation is recorded in the [17 November manifest](organization/2026-11-17-moves.json).
 Append each new change to [development.md](development.md).
