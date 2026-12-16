@@ -40,27 +40,27 @@
     },
     {
       "source": "AMAR Screening Kiosk Dashboard.png",
-      "target": "docs/planning/ui/AMAR Screening Kiosk Dashboard.png",
+      "target": "docs/planning/ui/module2-tab/kiosk-dashboard.png",
       "category": "ui-reference",
       "sha256": "2df3049c57b9e1c56562a775dd38ac03d5f6b5402e9ddc62c86cf4c26bb993ba",
       "bytes": 1052077,
-      "note": "Supplied Module 2 home-screen reference render; kept beside the UI workflow specification."
+      "note": "Supplied Module 2 kiosk home-screen reference; renamed and nested under the Module 2 UI folder in the same session. See 2026-12-16-ui-brand-moves.json."
     },
     {
       "source": "AMAR⁺ Medical Loading Screen.png",
-      "target": "docs/planning/ui/AMAR⁺ Medical Loading Screen.png",
+      "target": "docs/planning/ui/module2-tab/loading-screen.png",
       "category": "ui-reference",
       "sha256": "984770d114243f78448695601ef868500cfd374decef005dd1860a57afe407e6",
       "bytes": 1133601,
-      "note": "Supplied Module 2 startup-splash reference render; kept beside the UI workflow specification."
+      "note": "Supplied Module 2 startup-splash reference; renamed and nested under the Module 2 UI folder in the same session. See 2026-12-16-ui-brand-moves.json."
     },
     {
       "source": "Tab Hardware Diagnostics Dashboard.png",
-      "target": "docs/planning/ui/Tab Hardware Diagnostics Dashboard.png",
+      "target": "docs/planning/ui/module2-tab/hardware-diagnostics.png",
       "category": "ui-reference",
       "sha256": "9c1850e09313aa35f5e6cf29b128f06ca6c42a445db1258dae056af36c9ba650",
       "bytes": 1027281,
-      "note": "Supplied Module 2 Tab Hardware reference render; kept beside the UI workflow specification."
+      "note": "Supplied Module 2 Tab Hardware diagnostics reference; renamed and nested under the Module 2 UI folder in the same session. See 2026-12-16-ui-brand-moves.json."
     }
   ],
   "replaced_tracked_exports": [

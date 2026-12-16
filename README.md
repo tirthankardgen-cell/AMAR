@@ -1,6 +1,6 @@
 # AMAR — Automated Medical Assessment & Recording
 
-<img src="AMAR%2B%20Medical%20Technology%20Logo.png" alt="AMAR logo" width="420">
+<img src="docs/planning/ui/brand/amar-wordmark.png" alt="AMAR logo" width="420">
 
 AMAR is an offline-first Raspberry Pi system for multilingual health screening and patient monitoring. The sender records encounters locally. A separate receiver gateway queues uploads to Firebase when connectivity returns.
 
@@ -31,4 +31,4 @@ python -B tools/project/check_workspace.py
 ./tools/project/run_checks.ps1
 ```
 
-The [documentation index](docs/README.md) covers the hardware, interface contracts, component manuals and patent research. The [structure guide](docs/development/PROJECT_STRUCTURE.md) lists active source roots, deployment paths and preserved releases. Record changes in the [development log](docs/development/development.md).
+The [documentation index](docs/README.md) covers the hardware, interface contracts, component manuals and patent research. The [repository map](docs/development/REPOSITORY_MAP.md) lists every tracked file, its location and its purpose. The [structure guide](docs/development/PROJECT_STRUCTURE.md) lists active source roots, deployment paths and preserved releases. Record changes in the [development log](docs/development/development.md).

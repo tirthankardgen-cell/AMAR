@@ -7,7 +7,8 @@ component test dependencies are used. Website checks use its existing Node
 
 | Tool | Purpose |
 |---|---|
-| `check_workspace.py` | Verify component entry points and local documentation links; optionally verify a dated organization manifest by SHA-256 |
+| `check_workspace.py` | Verify component entry points, local documentation links and that every tracked file has a row in the repository map; optionally verify a dated organization manifest by SHA-256 |
+| `build_repo_map.py` | Generate `docs/development/REPOSITORY_MAP.md` (every tracked file and purpose); `--check` fails when it is stale |
 | `run_checks.ps1` | Run workspace navigation, independent Python test suites and the website's existing lint/type/test/build command |
 | `build_pi5_pin_map.py` | Draw the Module 1 physical header, BCM numbers and circuit connections from its pin table |
 | `build_wiring_pdf.py` | Regenerate the printable module wiring manual from the three Markdown sources in `docs/hardware/` |
@@ -17,6 +18,17 @@ component test dependencies are used. Website checks use its existing Node
 python -B tools/project/check_workspace.py
 ./tools/project/run_checks.ps1
 ```
+
+When you add, rename or remove files, give each tracked file a purpose in
+`tools/project/build_repo_map.py` and regenerate the map:
+
+```powershell
+python -B tools/project/build_repo_map.py
+python -B tools/project/build_repo_map.py --check
+```
+
+`check_workspace.py` reports any tracked parent or website file missing from
+`docs/development/REPOSITORY_MAP.md`.
 
 Optional recorded-snapshot validation:
 

@@ -7,11 +7,13 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parents[2]
 MASTER = "docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md"
+REPO_MAP = "docs/development/REPOSITORY_MAP.md"
 COMPONENT_ENTRYPOINTS = (
     "Sender/main.py",
     "Receiver/main.py",
@@ -56,6 +58,33 @@ def document_text(path: Path) -> str:
         else:
             output.append(line)
     return "\n".join(output)
+
+
+def check_repository_map(errors: list[str]) -> dict:
+    """Every tracked file must have a row in docs/development/REPOSITORY_MAP.md."""
+    path = workspace_path(REPO_MAP)
+    if not path.is_file():
+        errors.append(f"Missing repository map: {REPO_MAP}")
+        return {}
+    listed = set(re.findall(r"^\|\s*`([^`\n]+)`\s*\|", path.read_text(encoding="utf-8-sig"), re.M))
+    tracked: set[str] = set()
+    for directory, prefix in ((ROOT, ""), (ROOT / "AMAR-Connect", "AMAR-Connect/")):
+        try:
+            result = subprocess.run(
+                ["git", "-c", "core.quotepath=false", "ls-files", "-z"],
+                cwd=directory,
+                capture_output=True,
+                check=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            errors.append(f"Could not list tracked files for the repository map: {exc}")
+            return {}
+        tracked.update(prefix + name for name in result.stdout.decode("utf-8").split("\0") if name)
+    missing = sorted(tracked - listed)
+    for name in missing:
+        errors.append(f"Tracked file missing from {REPO_MAP}: {name}")
+    return {"repository_map_files_checked": len(tracked)}
 
 
 def check_links(errors: list[str]) -> dict:
@@ -162,6 +191,7 @@ def main() -> int:
             errors.append(f"Missing required project path: {name}")
     statistics = {"components_checked": len(COMPONENT_ENTRYPOINTS)}
     statistics.update(check_links(errors))
+    statistics.update(check_repository_map(errors))
     if args.record:
         try:
             statistics.update(check_record(args.record, errors))

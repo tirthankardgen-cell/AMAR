@@ -1,0 +1,58 @@
+{
+  "schema_version": 2,
+  "state": "verified",
+  "recorded_at": "2026-12-16T22:20:47+05:30",
+  "baseline_commit": "8dcd349c6a73856b10ca282e14b90d6acbe47cce",
+  "checksum": "SHA-256 of file bytes",
+  "summary": "UI reference renders nested into a module-named folder and the three root brand source PNGs moved into docs/planning/ui/brand/.",
+  "moves": [
+    {
+      "source": "docs/planning/ui/AMAR Screening Kiosk Dashboard.png",
+      "target": "docs/planning/ui/module2-tab/kiosk-dashboard.png",
+      "category": "ui-reference",
+      "sha256": "2df3049c57b9e1c56562a775dd38ac03d5f6b5402e9ddc62c86cf4c26bb993ba",
+      "bytes": 1052077,
+      "note": "Renamed and moved into the module-named folder for Module 2 UI references."
+    },
+    {
+      "source": "docs/planning/ui/AMAR⁺ Medical Loading Screen.png",
+      "target": "docs/planning/ui/module2-tab/loading-screen.png",
+      "category": "ui-reference",
+      "sha256": "984770d114243f78448695601ef868500cfd374decef005dd1860a57afe407e6",
+      "bytes": 1133601,
+      "note": "Renamed and moved into the module-named folder for Module 2 UI references."
+    },
+    {
+      "source": "docs/planning/ui/Tab Hardware Diagnostics Dashboard.png",
+      "target": "docs/planning/ui/module2-tab/hardware-diagnostics.png",
+      "category": "ui-reference",
+      "sha256": "9c1850e09313aa35f5e6cf29b128f06ca6c42a445db1258dae056af36c9ba650",
+      "bytes": 1027281,
+      "note": "Renamed and moved into the module-named folder for Module 2 UI references."
+    },
+    {
+      "source": "AMAR+ Medical Technology Logo.png",
+      "target": "docs/planning/ui/brand/amar-wordmark.png",
+      "category": "brand-artwork",
+      "sha256": "a80a674aed81369d98c6448b31ffa9ac91d654432136959017b743fbb892fd2e",
+      "bytes": 1010871,
+      "note": "Brand source artwork; moved out of the repository root into the brand artwork folder and renamed for its role."
+    },
+    {
+      "source": "AMAR Medical Logo with ECG Accent.png",
+      "target": "docs/planning/ui/brand/amar-lockup-ecg.png",
+      "category": "brand-artwork",
+      "sha256": "19e1e137e76ad6eb440b68fe59a42896eefedf7f8bad01102c8e1cb3794b41ac",
+      "bytes": 1024550,
+      "note": "Brand source artwork; moved out of the repository root into the brand artwork folder and renamed for its role."
+    },
+    {
+      "source": "amar-favicon.png",
+      "target": "docs/planning/ui/brand/amar-app-icon.png",
+      "category": "brand-artwork",
+      "sha256": "c975a7d2b1a159a73dd951f79e0bd2bb781505f658e04c127f9ed20a5f966758",
+      "bytes": 506050,
+      "note": "Brand source app icon; moved out of the repository root into the brand artwork folder and renamed for its role."
+    }
+  ]
+}

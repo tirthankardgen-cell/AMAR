@@ -1,5 +1,10 @@
 # AMAR project guidance
 
+Use the [repository map](docs/development/REPOSITORY_MAP.md) to locate any file and
+its purpose before searching the repository; it lists every tracked file in the
+parent repo and the `AMAR-Connect` website. Regenerate it with
+`python -B tools/project/build_repo_map.py` when adding, moving or removing files.
+
 ## Main project plan
 
 Read the [AMAR master project document](docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md)
