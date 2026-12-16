@@ -76,3 +76,22 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
   arriving late does not replace it.
 - No camera capture has produced a real original yet, so the tab-to-gateway image
   chain is proven in code and transport only.
+
+## Offline speech integration — 16 December 2026
+
+- Local model-free validation only: `Sender_v2/tests` (73 tests, 4 platform
+  skips) includes the new speech tests, which use a fake `_serve` worker and
+  never import ONNX Runtime or Sherpa. `Speech_Test_Phase3` tests remain 21
+  passing. `python -B tools/project/check_workspace.py` passes.
+- The new source module is `Sender_v2/module1_speech.py` with configured
+  `speech` settings in `module1_config.json`. Original stereo/mono 16 kHz audio
+  stays unchanged; validated transcript captures are derived draft events with
+  deterministic IDs, linked to their source audio and released by `send`/`sync`.
+  `discard` and gateway deletion cancel jobs and remove per-session speaker
+  registries.
+- Not validated on the Pi, against the real IndicConformer/Sherpa models, from
+  the physical tab microphone, through Zigbee to the gateway/Firestore, or in the
+  field. The installed model covers Hindi/Bengali only; English remains an open
+  master-plan requirement. `source-sha256.json` was not edited; synchronize the
+  sender source and keep the speech tester's existing environment/models in place
+  before expecting live inference.

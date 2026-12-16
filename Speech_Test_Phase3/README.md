@@ -191,6 +191,23 @@ This tester stores local test recordings without patient association. Patient
 selection, vitals, Zigbee, Firebase, and website integration remain separate work.
 See `VALIDATION.md` for actual Pi results and remaining live-person tests.
 
+## Module 1 integration (16 December 2026)
+
+Module 1's `Sender_v2/module1_speech.py` can invoke this tester privately as
+`speech_test.py _serve <temp-dir> <threads>`, using the same model files and
+`.venv` in `/home/pi/Desktop/Immortals_Speech_Test_Phase3`. Module 1 keeps the
+original microphone chunk unchanged, converts stereo/mono 16 kHz WAV to mono in
+a private temporary folder, passes `session`, `language`, `speakers`, `threshold`,
+`threads` and a session-scoped `speaker_registry`, and validates the resulting
+`transcript.json`. The standalone tester's CLI, models and source manifest are
+unchanged, and it still stores local test recordings without patient association.
+
+The integrated path supports only this tester's Hindi/Bengali (`auto`, `hi`,
+`bn`) capability; English remains unsupported. Module 1 model-free tests use a
+fake worker; real Pi inference through Module 1, device microphone input and
+gateway/website delivery are not yet verified. See
+[Module 1 documentation](../Sender_v2/MODULE1.md#offline-speech-processing--16-december-2026).
+
 ## Folder cleanup and laptop/Pi synchronization
 
 Obsolete Whisper models, conversions, build folders, and old validation artifacts

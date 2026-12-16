@@ -1,6 +1,6 @@
 # Implementation status against the master plan
 
-**Updated 15 December 2026.** Main plan
+**Updated 16 December 2026.** Main plan
 [AMAR — Automated Medical Assessment & Recording](AMAR_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
@@ -43,7 +43,7 @@ and [sender validation](../../Sender_v2/VALIDATION.md).
 | Stage C: website landing page and staff access | [Website release and access architecture, 11 December](AMAR_WEBSITE_ARCHITECTURE.md) | Implemented but not fully verified | The public home and private dashboard are deployed. The existing Blaze project hosts isolated staging. Hosted checks exercised MFA, administration, doctor approval, operator intake and correction, per-patient grants, private images, full-history PDF and revocation. Production rules are active and all 11 existing records were retained. The designated admin account has an enrolled phone. Real staff verification, patient authorization, physical gateway commissioning and field acceptance are open. [Staff runbook](../../AMAR-Connect/docs/STAFF_ACCESS.md) |
 | Stage D: physical product integration | [Module wiring and bench status](../hardware/README.md), master Sections 4 and 15. Module 3 produced raw bridge and LiDAR readings on USB. BLE reconnect and a USB speech microphone have separate bench evidence. | In progress | Finish the four-cell mount, calibrate weight and height, and verify battery and dock operation. Tab integration, BP, GPS/camera, ECG electrical isolation and enclosure ingress testing remain open. |
 | Stage E: standalone speech testing | [Speech tester](../../Speech_Test_Phase3/README.md), [Pi validation report](../../Speech_Test_Phase3/VALIDATION.md) | Implemented but not fully verified | Real live speakers, overlap/noise, sustained sensor/radio/thermal checks and English coverage required by the full plan |
-| Stage E: patient-linked speech synchronization | Module 1 session-bound text captures, durable v3 delivery, gateway projection to Firestore, speaker-labelled website/PDF and emulator replay checks | In progress | Connect the offline ASR producer to real patient sessions and exercise device-to-cloud delivery, language quality and field acceptance |
+| Stage E: patient-linked speech synchronization | Module 1 session-bound text captures, durable v3 delivery, gateway projection to Firestore, speaker-labelled website/PDF and emulator replay checks. Local Module 1 source now queues microphone audio for the existing Speech_Test_Phase3 worker, validates speaker-labelled transcript batches and links derived draft events to their source audio ([sender speech tests](../../Sender_v2/tests/test_module1_speech.py), [Module 1 guide](../../Sender_v2/MODULE1.md#offline-speech-processing--16-december-2026)) | Implemented but not fully verified | Deploy Module 1 and confirm the speech component environment/models on the Pi; exercise real Hindi/Bengali inference from physical tab microphone audio through `send`/`sync` to the gateway and Firestore; record latency/thermal/field quality. English and other master-target languages are not implemented; current local tests use a model-free fake worker |
 | Stage F: documents, offline VLM and Qwen summaries | Master Section 14 and the dashboard report contract | In progress | Browser image storage and presentation are implemented. Commission the physical camera/SFTP/gateway image path. Offline VLM/LLM generation, model benchmarks and clinical review acceptance remain open |
 | Field release acceptance | Master Sections 13 and 14.7 | Implemented but not fully verified | Full offline camp simulation and the combined hardware/software/data/field checks across the agreed scope |
 
@@ -231,8 +231,14 @@ acceptance is established by this document adoption.
 - **Speech languages and model:** Bengali, Hindi and English remain initial integrated targets. The 20 November roadmap also covers a multilingual app and staged Indian/local-language/dialect/accent expansion (master Section 14.8).
   Its expanded sections require model selection by actual Pi benchmarks. The
   standalone tester currently uses IndicConformer INT8 and Sherpa-ONNX for Hindi
-  and Bengali, with native/Roman display. It is local testing evidence, not an
-  integrated multilingual patient release. Whisper references remain dated
+  and Bengali, with native/Roman display. On 16 December 2026 Module 1 source
+  gained a persistent offline speech queue that invokes that tester as an
+  isolated `_serve` worker and saves conservative, session-linked transcript
+  events with draft/release semantics; its status is **Implemented but not
+  fully verified** because only model-free laptop tests have run, real Pi/tab
+  inference and end-to-end delivery are unverified, and English remains
+  unsupported. It is local testing/implementation
+  evidence, not an integrated multilingual patient release. Whisper references remain dated
   candidates/earlier plans; the organization keeps the installed tester intact.
 - **Sensor retention:** the master prioritizes patient measurements and marks
   DHT22/BMP180 as removal candidates. The current code retains those prototype

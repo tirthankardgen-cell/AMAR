@@ -11,6 +11,16 @@ AMAR is intended for health checkups in remote places. The touch-only sender
 collects readings near the patient without an internet connection. Zigbee carries
 patient records to a separate gateway. Only the gateway has Firebase access.
 
+The headless Module 1 service now also runs the offline speech queue: microphone
+audio captured by Module 2 remains an ordinary original audio capture and draft
+event, while a separate bounded worker invokes the existing
+[Speech_Test_Phase3](../Speech_Test_Phase3/README.md) models in their own Python
+environment and saves conservative, patient/session-linked transcript events.
+See [MODULE1.md](MODULE1.md#offline-speech-processing--16-december-2026) for the
+queue, draft/release behavior and configuration. It currently supports the
+installed Hindi/Bengali model only; English is not implemented, and Module 1
+inference on the Pi is not yet verified.
+
 ## Operator flow
 
 **ECG available: ON/OFF** is on the main and monitoring screens. Turn it OFF
@@ -158,6 +168,7 @@ Both releases use the same hardware-owner lock and must not run together.
 - `patient_common.py`: shared v3 schema, framing and SQLite storage.
 - `module1.py`: tab command surface, session/capture store, directory merge and history projection.
 - `module1_links.py`: TLS tab links and the gateway SFTP media worker.
+- `module1_speech.py`: persistent offline speech queue and isolated speech-tester worker for Module 1 audio captures.
 - `module1_sensors.py`: ESP32 scale/height station and sensor acquisition.
 - `zigbee_config.json`: existing serial/radio configuration.
 - `sync.py`: source-only synchronization and SHA-256 verification.

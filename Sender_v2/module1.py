@@ -20,6 +20,7 @@ import main as sensors_v2
 from patient_common import merge, operator_name, patient_key, profile, validate_clinical_capture
 from module1_sensors import Acquisition
 from module1_links import INLINE_MEDIA, Links, Media
+from module1_speech import SpeechManager
 from patient_common import date, frames, identifier, utc_now
 from patient_sender import PatientSender
 
@@ -105,6 +106,17 @@ class Controller:
                 CREATE TABLE IF NOT EXISTS m1_history(patient TEXT NOT NULL, submission TEXT PRIMARY KEY,
                     session TEXT, kind TEXT NOT NULL, captured TEXT NOT NULL, info TEXT NOT NULL);
                 CREATE INDEX IF NOT EXISTS m1_history_patient ON m1_history(patient,captured);
+                CREATE TABLE IF NOT EXISTS m1_speech(id TEXT PRIMARY KEY, session TEXT NOT NULL,
+                    patient TEXT NOT NULL, captured TEXT NOT NULL, stream TEXT, chunk INTEGER,
+                    language TEXT NOT NULL DEFAULT '', media TEXT NOT NULL, status TEXT NOT NULL,
+                    detail TEXT NOT NULL DEFAULT '', attempts INTEGER NOT NULL DEFAULT 0,
+                    result TEXT NOT NULL DEFAULT '{}', updated TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS m1_speech_status ON m1_speech(status,id);
+                CREATE INDEX IF NOT EXISTS m1_speech_session ON m1_speech(session,captured);
+                CREATE TABLE IF NOT EXISTS m1_speech_events(audio TEXT NOT NULL,
+                    transcript TEXT PRIMARY KEY, session TEXT NOT NULL);
+                CREATE INDEX IF NOT EXISTS m1_speech_events_audio ON m1_speech_events(audio);
+                CREATE INDEX IF NOT EXISTS m1_speech_events_session ON m1_speech_events(session);
             ''')
             self.db.create_function('casefold', 1, str.casefold)
             if 'operator' not in {row[1] for row in self.db.execute('PRAGMA table_info(m1_sessions)')}:
@@ -118,6 +130,8 @@ class Controller:
                 for (data,) in self.db.execute('SELECT data FROM m1_directory'):
                     self.store.mark_sync(json.loads(data))
         self.media.recover(self.db)
+        self.speech = SpeechManager(self, getattr(acquisition, 'cfg', {}))
+        self.speech.recover()
         self.start_mono = self.acq.begin()
         self.stable = []
         self.last_links = {}
@@ -144,6 +158,7 @@ class Controller:
                 context = self.current()
                 response = dict(session=context, radio=self.radio.status(), links=dict(self.last_links))
                 response['station'] = self.acq.station_status()
+                response['speech'] = self.speech.summary()
                 response['sync'] = dict(
                     directory=self.store.sync_counts(),
                     cursor=self.store.setting('directory_cursor', 0),
@@ -177,6 +192,13 @@ class Controller:
                         for s, ses, k, t, info in self.db.execute(
                             'SELECT submission,session,kind,captured,info FROM m1_history WHERE patient=? '
                             'ORDER BY captured DESC LIMIT 20 OFFSET ?', (patient, self.offset(req)))]
+            if op == 'speech':
+                if req.get('session_id') is None and req.get('patient_id') is None:
+                    return dict(summary=self.speech.summary(), jobs=[])
+                self.context(req)
+                session = identifier(req.get('session_id'))
+                return dict(summary=self.speech.summary(),
+                            jobs=self.speech.jobs(session, self.offset(req)))
             if op in ('receipt', 'read'):
                 key = identifier(req.get('submission_id'))
                 result = self.store.receipt(key)
@@ -220,9 +242,12 @@ class Controller:
                         (self.media.directory/name).unlink(missing_ok=True)
                     except OSError:
                         logging.warning('Deferred discarded original cleanup until media recovery')
+                self.speech.drop_session(req.get('session_id'))
             if op in ('open', 'close', 'again') or op == 'discard' and not self.current():
                 self.start_mono = self.acq.begin()
                 self.stable.clear()
+            if op == 'close':
+                self.speech.prune_registries()
             return reply
 
     @staticmethod
@@ -264,11 +289,19 @@ class Controller:
         An encounter for that patient is closed so the tab cannot open it.
         """
         with self.store.transaction():
+            sessions = [row[0] for row in self.db.execute('SELECT id FROM m1_sessions WHERE patient=?', (patient,))]
+            self.db.execute(
+                'DELETE FROM m1_speech_events WHERE session IN '
+                '(SELECT id FROM m1_sessions WHERE patient=?) OR audio IN '
+                '(SELECT id FROM m1_speech WHERE patient=?)', (patient, patient))
+            self.db.execute('DELETE FROM m1_speech WHERE patient=?', (patient,))
             self.db.execute('UPDATE m1_sessions SET ended=? WHERE patient=? AND ended IS NULL',
                             (utc_now(), patient))
             self.db.execute('DELETE FROM m1_profile_edits WHERE patient=?', (patient,))
             self.db.execute('DELETE FROM m1_history WHERE patient=?', (patient,))
             self.db.execute('DELETE FROM m1_discards WHERE patient=?', (patient,))
+        for session in sessions:
+            self.speech.drop_session(session)
 
     def project_history(self, patient, records):
         """Keep only the patient's latest gateway clinical event.
@@ -358,6 +391,10 @@ class Controller:
             if state in ('draft', 'rejected'):
                 self.store.set_state(target, 'pending', 'Waiting for gateway')
             self.db.execute("UPDATE m1_media SET state='pending' WHERE id=? AND state='draft'", (target,))
+            for (transcript,) in self.db.execute(
+                    'SELECT transcript FROM m1_speech_events WHERE audio=?', (target,)).fetchall():
+                if self.store.receipt(transcript)['state'] in ('draft', 'rejected'):
+                    self.store.set_state(transcript, 'pending', 'Waiting for gateway')
             return dict(submission_id=target, state=self.store.receipt(target)['state'])
         if op == 'sync':
             cursor = self.db.execute("UPDATE outbox SET state='pending', detail='Waiting for gateway' WHERE state IN ('draft','rejected')")
@@ -381,6 +418,8 @@ class Controller:
             self.db.execute('UPDATE m1_sessions SET ended=coalesce(ended,?) WHERE id=?', (utc_now(), sid))
             return dict(session_id=sid, discarded=False)
         self.db.execute('INSERT OR IGNORE INTO m1_discards VALUES(?,?)', (sid, patient))
+        self.db.execute('DELETE FROM m1_speech_events WHERE session=?', (sid,))
+        self.db.execute('DELETE FROM m1_speech WHERE session=?', (sid,))
         self.db.execute('DELETE FROM outbox WHERE id IN ('+captures+')', (sid,))
         self.db.execute('DELETE FROM m1_media WHERE id IN ('+captures+')', (sid,))
         self.db.execute('DELETE FROM m1_captures WHERE session=?', (sid,))
@@ -407,7 +446,7 @@ class Controller:
         reading.update(module1=snap['module1'], module3=snap['module3'])
         return reading
 
-    def enqueue(self, key, context, reading, kind, info, operator=None):
+    def enqueue(self, key, context, reading, kind, info, operator=None, state='draft'):
         # The source, sequence and timestamp are frozen in the original v3 envelope.
         patient_id, session, started = context
         patient = json.loads(self.db.execute('SELECT data FROM patients WHERE id=?', (patient_id,)).fetchone()[0])
@@ -423,10 +462,10 @@ class Controller:
             info = dict(info, operator=operator)
         message['reading'] = reading
         frames(message)
-        self.store.enqueue(message, state='draft')
+        self.store.enqueue(message, state=state)
         self.db.execute('INSERT INTO m1_captures VALUES(?,?,?,?,?)',
                         (key, session, kind, date(reading['timestamp']).astimezone(timezone.utc).isoformat(), compact(info)))
-        return dict(submission_id=key, state='draft')
+        return dict(submission_id=key, state=state)
 
     def record(self, key, current, snapshot=None, operator=None):
         session = current['session_id']
@@ -434,6 +473,14 @@ class Controller:
         reply = self.enqueue(key, (current['patient_id'], session, current['started_at']), reading, 'record', {}, operator)
         self.db.execute('UPDATE m1_sessions SET recording=? WHERE id=?', (key, session))
         return reply
+
+    def detached_reading(self, stamp):
+        """A detached capture describes its original session, never today's sensor buffers."""
+        snapshot = self.acq.snapshot(float('inf'), traces=False)
+        snapshot.update(timestamp=stamp, module1={}, module3={})
+        for name in snapshot['sensors']:
+            snapshot['sensors'][name] = dict(status='Not sampled for this tab event', values={}, age_seconds=0)
+        return self.wire_reading(snapshot)
 
     def capture(self, key, req):
         patient, started, ended = self.context(req)
@@ -483,7 +530,10 @@ class Controller:
             reading['module2']['original_file'] = name
             if data['size'] <= INLINE_MEDIA:
                 reading['module2']['original_base64'] = base64.b64encode((self.media.directory/name).read_bytes()).decode('ascii')
-        return self.enqueue(key, (patient, req['session_id'], started), reading, kind, data, req.get('operator', req.get('operator_name', data.get('operator') or data.get('operator_name'))))
+        reply = self.enqueue(key, (patient, req['session_id'], started), reading, kind, data, req.get('operator', req.get('operator_name', data.get('operator') or data.get('operator_name'))))
+        if kind == 'audio':
+            self.speech.queue_audio(key, req['session_id'], patient, stamp, data)
+        return reply
 
     def auto_record(self):
         while not self.acq.stop.wait(.5):
@@ -540,6 +590,10 @@ def main():
         links = Links(app, args.private, cfg)
         for sig in (signal.SIGTERM, signal.SIGINT):
             signal.signal(sig, lambda *_: acq.stop.set())
+        speech_thread = None
+        if app.speech.enabled:
+            speech_thread = threading.Thread(target=app.speech.run, name='speech', daemon=True)
+            speech_thread.start()
         for name, target in [('zigbee', radio.run), ('auto-record', app.auto_record),
                              ('gateway-originals', lambda:media.forward(app)),
                              ('wifi', lambda:links.serve('wifi')), ('bluetooth', lambda:links.serve('bluetooth'))]:
@@ -547,6 +601,10 @@ def main():
         acq.start()
         logging.info('Module 1 ready for tab connections and sensor acquisition')
         acq.stop.wait()
+        app.speech.stop()
+        if speech_thread is not None:
+            speech_thread.join(5)
+        app.speech.close_worker()
 
 
 if __name__ == '__main__':

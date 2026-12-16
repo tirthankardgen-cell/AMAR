@@ -10,6 +10,16 @@
   "gpio_chip": 0,
   "pressure_input_enabled": false,
   "battery_divider_enabled": false,
-  "gateway_sftp": "immortals-media@module0.local"
+  "gateway_sftp": "immortals-media@module0.local",
+  "speech": {
+    "enabled": true,
+    "root": "/home/pi/Desktop/Immortals_Speech_Test_Phase3",
+    "python": "/home/pi/Desktop/Immortals_Speech_Test_Phase3/.venv/bin/python",
+    "threads": 2,
+    "timeout_seconds": 120,
+    "startup_timeout_seconds": 120,
+    "max_attempts": 3,
+    "max_queue": 128
+  }
 }
 
