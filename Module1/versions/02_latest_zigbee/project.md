@@ -15,7 +15,7 @@ The current stage includes local sensing, display, and an independently controll
 | Location | Purpose |
 |---|---|
 | `/home/pi/Desktop/Immortals_Monitor` | The only active sensor project folder on the Pi desktop |
-| `D:\PROJECTS\Immortals\Sender` | Matching source copy on the laptop |
+| `D:\PROJECTS\Immortals\Module1` | Matching source copy on the laptop |
 | `main.py` | Complete application: drivers, calculation, scheduling, graphs and dashboard |
 | `pi5_sensor_monitor.py` | Compatibility entry point that starts `main.py` |
 | `reference/pi5_sensor_monitor.py` | Unchanged copy of the updated script originally in the Pi Downloads folder; retained as reference, not the current app |

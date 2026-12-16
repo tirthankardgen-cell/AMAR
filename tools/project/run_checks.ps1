@@ -55,18 +55,18 @@ try {
             })
         }
         else {
-            Invoke-ProjectCheck 'Module 1 baseline tests' (Join-Path $projectRoot 'Sender') {
+            Invoke-ProjectCheck 'Module 1 baseline tests' (Join-Path $projectRoot 'Module1') {
                 & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
             } 'sender'
         }
     }
-    Invoke-ProjectCheck 'Module 0 baseline tests' (Join-Path $projectRoot 'Receiver') {
+    Invoke-ProjectCheck 'Module 0 baseline tests' (Join-Path $projectRoot 'Module0') {
         & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
     } 'receiver'
-    Invoke-ProjectCheck 'Patient v2 cross-module tests' (Join-Path $projectRoot 'Sender_v2') {
+    Invoke-ProjectCheck 'Patient v2 cross-module tests' (Join-Path $projectRoot 'Module1_v2') {
         & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
     } 'patient'
-    Invoke-ProjectCheck 'Module 0 gateway sync tests' (Join-Path $projectRoot 'Receiver_v2') {
+    Invoke-ProjectCheck 'Module 0 gateway sync tests' (Join-Path $projectRoot 'Module0_v2') {
         & $pythonPath -B -m unittest discover -s tests -p 'test_*.py' -v
     } 'gateway'
     Invoke-ProjectCheck 'Module 2 offline tab workflows' (Join-Path $projectRoot 'Module2_Tab') {

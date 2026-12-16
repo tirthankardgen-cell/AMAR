@@ -44,8 +44,8 @@ govern module wiring. Dated originals live in the [archive](archive/README.md).
 ## File placement
 
 Use the [project structure guide](docs/development/PROJECT_STRUCTURE.md).
-Keep the established component roots `Sender`, `Receiver`, `Sender_v2`,
-`Receiver_v2`, `AMAR-Connect`, `Speech_Test_Phase3`, `Module2_Tab`, and `Module3_Scale`; the master documents their
+Keep the established component roots `Module1`, `Module0`, `Module1_v2`,
+`Module0_v2`, `AMAR-Connect`, `Speech_Test_Phase3`, `Module2_Tab`, and `Module3_Scale`; the master documents their
 source and deployment locations. Keep `AMAR-Connect/.git` and its standalone
 deployment root intact. Component launchers, tests, configs, and sync scripts
 stay with their component.

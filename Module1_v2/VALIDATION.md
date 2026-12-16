@@ -61,7 +61,7 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
   while the stored registration copy kept its original name, and a gateway deletion
   removed the patient and left a tombstone. The deletion survived a further
   restart. See the gateway validation record
-  ([`Receiver_v2/VALIDATION.md`](../Receiver_v2/VALIDATION.md)) for the same run
+  ([`Module0_v2/VALIDATION.md`](../Module0_v2/VALIDATION.md)) for the same run
   from the other side.
 - The gateway original-media link is provisioned: `gateway_sftp` is
   `immortals-media@module0.local`, the pinned host key is
@@ -79,11 +79,11 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
 
 ## Offline speech integration — 16 December 2026
 
-- Local model-free validation only: `Sender_v2/tests` (73 tests, 4 platform
+- Local model-free validation only: `Module1_v2/tests` (73 tests, 4 platform
   skips) includes the new speech tests, which use a fake `_serve` worker and
   never import ONNX Runtime or Sherpa. `Speech_Test_Phase3` tests remain 21
   passing. `python -B tools/project/check_workspace.py` passes.
-- The new source module is `Sender_v2/module1_speech.py` with configured
+- The new source module is `Module1_v2/module1_speech.py` with configured
   `speech` settings in `module1_config.json`. Original stereo/mono 16 kHz audio
   stays unchanged; validated transcript captures are derived draft events with
   deterministic IDs, linked to their source audio and released by `send`/`sync`.

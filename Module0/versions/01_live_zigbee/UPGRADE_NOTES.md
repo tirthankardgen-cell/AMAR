@@ -1,7 +1,7 @@
 # Live Zigbee upgrade - 11 November 2026
 
-The laptop keeps `D:\PROJECTS\Immortals\Sender` and
-`D:\PROJECTS\Immortals\Receiver`. Each synchronizes only to its respective Pi.
+The laptop keeps `D:\PROJECTS\Immortals\Module1` and
+`D:\PROJECTS\Immortals\Module0`. Each synchronizes only to its respective Pi.
 Sender deploys to `/home/pi/Desktop/Immortals_Monitor`; receiver deploys to
 `/home/pi/Desktop/Immortals_Receiver`. Existing Pi paths and startup entries stay
 valid. Login information stays in laptop-only `.work/PI_ACCESS.md`.
@@ -85,10 +85,10 @@ Install `paramiko` in the laptop Python if needed: `python -m pip install parami
 From `D:\PROJECTS\Immortals`, run:
 
 ```powershell
-python Sender/sync.py --push
-python Receiver/sync.py --push
-python Sender/sync.py
-python Receiver/sync.py
+python Module1/sync.py --push
+python Module0/sync.py --push
+python Module1/sync.py
+python Module0/sync.py
 ```
 
 The first two copy source; the last two verify SHA-256 hashes without writing.
@@ -96,15 +96,15 @@ Credentials come from `PI_SSH_PASSWORD` or a hidden password prompt. SSH host
 keys are pinned to the previously verified devices. Logs, live readings, saved
 settings, lock files, and platform-specific virtual environments are excluded.
 Source writes use temporary files and atomic rename; no remote files are deleted.
-`Sender/sync.py --push` refreshes version 02 from the active root source;
+`Module1/sync.py --push` refreshes version 02 from the active root source;
 version 01 and the independent version 03 are preserved.
 
 For continuous one-way synchronization while editing, run the relevant command
 in a laptop terminal and leave it open:
 
 ```powershell
-python Sender/sync.py --watch
-python Receiver/sync.py --watch
+python Module1/sync.py --watch
+python Module0/sync.py --watch
 ```
 
 Stop with Ctrl+C. A disconnect stops this watcher visibly; rerun after reconnect.

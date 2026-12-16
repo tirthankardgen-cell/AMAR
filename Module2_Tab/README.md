@@ -49,7 +49,7 @@ The installer backs up each changed configuration file under `/var/backups/amar-
 
 ## Local interfaces and commissioning
 
-The Wi-Fi client uses Module 1's authenticated TLS API. A technician provisions the main unit's public `tab.crt` and private pairing `tab.token` into `~/.config/amar-tab/` and joins the Module 1 access point. The default endpoint is `10.73.1.1:8741` with certificate name `module1`. Optional `connection.json` fields are `host`, `port`, `server_name` and a paired `bluetooth_address` for an RFCOMM control fallback. Independent workers handle status, control and original media. [Module 1 protocol](../Sender_v2/MODULE1.md)
+The Wi-Fi client uses Module 1's authenticated TLS API. A technician provisions the main unit's public `tab.crt` and private pairing `tab.token` into `~/.config/amar-tab/` and joins the Module 1 access point. The default endpoint is `10.73.1.1:8741` with certificate name `module1`. Optional `connection.json` fields are `host`, `port`, `server_name` and a paired `bluetooth_address` for an RFCOMM control fallback. Independent workers handle status, control and original media. [Module 1 protocol](../Module1_v2/MODULE1.md)
 
 Module 1 issues permanent patient IDs and acknowledges sessions. Reconciliation matches the original registration request. If the main unit accepts a later session start, captures preceding that start remain recoverable on the tab with their original identity and timestamps. Fully offline, already-closed visits remain local drafts pending historical-session reconciliation. No current-patient substitution is performed.
 

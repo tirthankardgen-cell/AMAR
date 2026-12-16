@@ -272,6 +272,7 @@ EXPLICIT = {
     "docs/development/organization/2026-12-16-moves.json": "Move record for the 16 December 2026 consolidation of loose root planning, CAD and UI files (targets updated after the same-day UI/brand nesting); also records the two superseded STL exports.",
     "docs/development/organization/2026-12-16-ui-brand-moves.json": "Move record for nesting the Module 2 UI renders into docs/planning/ui/module2-tab/ and moving the three brand source PNGs out of the root into docs/planning/ui/brand/.",
     "docs/development/organization/2026-12-16-module2-ui-additional-moves.json": "Move record for the two additional supplied Module 2 camera-reference renders renamed to role-based names in docs/planning/ui/module2-tab/.",
+    "docs/development/organization/2026-12-16-module-root-renames.json": "Move record for renaming the component roots Sender, Receiver, Sender_v2 and Receiver_v2 to Module1, Module0, Module1_v2 and Module0_v2.",
     "docs/hardware/README.md": "Hardware guide index: module status table, printable wiring guides, CAD/bench links and BOM pointer.",
     "docs/hardware/MODULE1_MAIN_WIRING.md": "Module 1 (Pi 5 main unit) wiring, pin map, power/sensor connections and build notes.",
     "docs/hardware/MODULE2_TAB_WIRING.md": "Module 2 (Pi Zero 2 W touchscreen tab) display, touch, camera, microphone, sensor and power wiring.",
@@ -313,48 +314,48 @@ EXPLICIT = {
     "docs/research/patents/IMMORTALS_PATENT_SEARCH_NOTE_2026-11-20.pdf": "Print copy of the principal's patent-search note.",
     "docs/research/patents/IMMORTALS_PATENT_SEARCH_NOTE_FOR_PRINCIPAL_2026-11-20.docx": "Editable principal handoff note (abstract, keywords, proposed innovation).",
     # Module 1 v2
-    "Sender_v2/README.md": "Module 1 v2 overview: operator flow, ECG availability handling, release notes and file roles.",
-    "Sender_v2/MODULE1.md": "Module 1 headless service guide: connections (AP, Bluetooth, Module 3 BLE, gateway SFTP), TLS tab protocol operations and module configuration.",
-    "Sender_v2/VALIDATION.md": "Recorded Module 1 v2 validation evidence, targets, dates and remaining gaps.",
-    "Sender_v2/main.py": "Desktop Module 1 v2 entry point (live sensor dashboard window); retained for rollback while the Pi boots the headless Module 1 service.",
-    "Sender_v2/module1.py": "Headless Module 1 application: owns both module links, sensor acquisition and Zigbee outbox; tab command surface, patient store, capture/session state, directory merge and history projection.",
-    "Sender_v2/module1_ap.py": "Private 2.4 GHz tab access-point helper kept alongside the Pi's development Wi-Fi station; follows the station channel.",
-    "Sender_v2/module1_links.py": "Authenticated TLS tab connection handlers and durable original audio/image delivery worker to the gateway SFTP inbox.",
-    "Sender_v2/module1_sensors.py": "Acquisition for the suitcase wiring: ADS1115 ECG, MAX30102/HR, MLX90614, Module 3 BLE scale station and other sensors; bounded workers, no actuator outputs.",
-    "Sender_v2/module1_speech.py": "Offline speech queue and isolated Speech_Test_Phase3 worker for Module 1 audio captures (added 16 December 2026; derived transcript drafts, retries, cancellation).",
-    "Sender_v2/module1_config.json": "Module 1 runtime configuration: GPIO/sensor flags, BLE station address, gateway SFTP target and the speech worker section when enabled.",
-    "Sender_v2/amar-module1.service": "Systemd unit source for the headless Module 1 service; the installed Pi unit keeps its recorded name until deliberately redeployed.",
-    "Sender_v2/amar-module1-ap.service": "Systemd unit source for the tab access-point helper; installed name remains as recorded until redeployment.",
-    "Sender_v2/patient_common.py": "Shared patient submission protocol v3: framing/CRC, identifiers, schema validation, durable bounded SQLite storage and profile merge helpers (no hardware imports).",
-    "Sender_v2/patient_sender.py": "Manual snapshot submission worker: hands eligible patient snapshots to the Zigbee outbox without making sensor/UI workers wait on radio delivery.",
-    "Sender_v2/patient_ui.py": "Touch-only Module 1 v2 patient selection, registration, recording and delivery popup UI.",
-    "Sender_v2/touch_theme.py": "Native X11 rounded window and locally captured blurred modal backdrop styling for the touch UI.",
-    "Sender_v2/pi5_sensor_monitor.py": "Compatibility launcher that starts main.py for the original command name.",
-    "Sender_v2/sync.py": "Source-only synchronization of the Module 1 v2 tree to its Pi, verifying source hashes; runtime data and environments stay local.",
-    "Sender_v2/source-sha256.json": "Manifest of the last synchronized deployed source snapshot; update only after an actual Pi source sync.",
-    "Sender_v2/requirements.txt": "Python dependency list for Module 1 v2.",
-    "Sender_v2/zigbee_config.json": "XBee serial port, Module 1/gateway radio addresses, baud and packet timing configuration for Module 1 v2.",
-    "Sender_v2/ZIGBEE_PROTOCOL.md": "Zigbee packet contract, controls, v2/v3 framing and Module 1/gateway behavior.",
-    "Sender_v2/tests/test_ecg_processing.py": "Model/hardware-free ECG signal qualification tests with simulated ADC data.",
-    "Sender_v2/tests/test_module1.py": "Module 1 bench substitutes and tests: no radio, hardware access or patient database.",
-    "Sender_v2/tests/test_patient_flow.py": "Cross-module patient flow contracts: immutable captures, durability, ACK, outage recovery, WAV/transcript batches and fake speech worker integration.",
-    "Sender_v2/tests/test_module1_speech.py": "Module 1 offline speech queue tests (enqueue, labels, retries/timeouts, cancel/restart cleanup, disabled mode; fake subprocess).",
+    "Module1_v2/README.md": "Module 1 v2 overview: operator flow, ECG availability handling, release notes and file roles.",
+    "Module1_v2/MODULE1.md": "Module 1 headless service guide: connections (AP, Bluetooth, Module 3 BLE, gateway SFTP), TLS tab protocol operations and module configuration.",
+    "Module1_v2/VALIDATION.md": "Recorded Module 1 v2 validation evidence, targets, dates and remaining gaps.",
+    "Module1_v2/main.py": "Desktop Module 1 v2 entry point (live sensor dashboard window); retained for rollback while the Pi boots the headless Module 1 service.",
+    "Module1_v2/module1.py": "Headless Module 1 application: owns both module links, sensor acquisition and Zigbee outbox; tab command surface, patient store, capture/session state, directory merge and history projection.",
+    "Module1_v2/module1_ap.py": "Private 2.4 GHz tab access-point helper kept alongside the Pi's development Wi-Fi station; follows the station channel.",
+    "Module1_v2/module1_links.py": "Authenticated TLS tab connection handlers and durable original audio/image delivery worker to the gateway SFTP inbox.",
+    "Module1_v2/module1_sensors.py": "Acquisition for the suitcase wiring: ADS1115 ECG, MAX30102/HR, MLX90614, Module 3 BLE scale station and other sensors; bounded workers, no actuator outputs.",
+    "Module1_v2/module1_speech.py": "Offline speech queue and isolated Speech_Test_Phase3 worker for Module 1 audio captures (added 16 December 2026; derived transcript drafts, retries, cancellation).",
+    "Module1_v2/module1_config.json": "Module 1 runtime configuration: GPIO/sensor flags, BLE station address, gateway SFTP target and the speech worker section when enabled.",
+    "Module1_v2/amar-module1.service": "Systemd unit source for the headless Module 1 service; the installed Pi unit keeps its recorded name until deliberately redeployed.",
+    "Module1_v2/amar-module1-ap.service": "Systemd unit source for the tab access-point helper; installed name remains as recorded until redeployment.",
+    "Module1_v2/patient_common.py": "Shared patient submission protocol v3: framing/CRC, identifiers, schema validation, durable bounded SQLite storage and profile merge helpers (no hardware imports).",
+    "Module1_v2/patient_sender.py": "Manual snapshot submission worker: hands eligible patient snapshots to the Zigbee outbox without making sensor/UI workers wait on radio delivery.",
+    "Module1_v2/patient_ui.py": "Touch-only Module 1 v2 patient selection, registration, recording and delivery popup UI.",
+    "Module1_v2/touch_theme.py": "Native X11 rounded window and locally captured blurred modal backdrop styling for the touch UI.",
+    "Module1_v2/pi5_sensor_monitor.py": "Compatibility launcher that starts main.py for the original command name.",
+    "Module1_v2/sync.py": "Source-only synchronization of the Module 1 v2 tree to its Pi, verifying source hashes; runtime data and environments stay local.",
+    "Module1_v2/source-sha256.json": "Manifest of the last synchronized deployed source snapshot; update only after an actual Pi source sync.",
+    "Module1_v2/requirements.txt": "Python dependency list for Module 1 v2.",
+    "Module1_v2/zigbee_config.json": "XBee serial port, Module 1/gateway radio addresses, baud and packet timing configuration for Module 1 v2.",
+    "Module1_v2/ZIGBEE_PROTOCOL.md": "Zigbee packet contract, controls, v2/v3 framing and Module 1/gateway behavior.",
+    "Module1_v2/tests/test_ecg_processing.py": "Model/hardware-free ECG signal qualification tests with simulated ADC data.",
+    "Module1_v2/tests/test_module1.py": "Module 1 bench substitutes and tests: no radio, hardware access or patient database.",
+    "Module1_v2/tests/test_patient_flow.py": "Cross-module patient flow contracts: immutable captures, durability, ACK, outage recovery, WAV/transcript batches and fake speech worker integration.",
+    "Module1_v2/tests/test_module1_speech.py": "Module 1 offline speech queue tests (enqueue, labels, retries/timeouts, cancel/restart cleanup, disabled mode; fake subprocess).",
     # Module 0 gateway v2
-    "Receiver_v2/README.md": "Module 0 gateway v2 guide: deployment paths, Firebase ownership, gateway responsibilities, synchronization and service details.",
-    "Receiver_v2/VALIDATION.md": "Recorded Module 0 gateway v2 validation evidence and open gaps.",
-    "Receiver_v2/ZIGBEE_PROTOCOL.md": "Gateway-side copy of the Zigbee packet/protocol contract used by the Module 0 gateway v2.",
-    "Receiver_v2/main.py": "Module 0 gateway v2 entry point: Zigbee receive path, read-only LAN dashboard and gateway supervisor.",
-    "Receiver_v2/receiver.py": "Compatibility launcher for the original receiver.py command on the Module 0 gateway Pi.",
-    "Receiver_v2/patient_common.py": "Shared patient submission protocol v3 and durable bounded SQLite storage for the gateway role (copy of the shared module, no hardware imports).",
-    "Receiver_v2/patient_gateway.py": "Durable patient submissions and independent Firebase/Firestore worker: directory, history and image synchronization in both directions.",
-    "Receiver_v2/patient_images.py": "Moves patient-bound image originals from the gateway SFTP inbox into Firebase Storage.",
-    "Receiver_v2/dashboard.html": "Read-only LAN dashboard page served by the Module 0 gateway.",
-    "Receiver_v2/immortals-receiver-v2.service": "Systemd unit for the Module 0 gateway v2 service on the Module 0 Pi.",
-    "Receiver_v2/receiver_config.json": "Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, SFTP inbox and Firebase credential path.",
-    "Receiver_v2/sync.py": "Source-only synchronization of the Module 0 gateway v2 tree to its gateway Pi.",
-    "Receiver_v2/source-sha256.json": "Manifest of the last synchronized deployed Module 0 gateway v2 source snapshot.",
-    "Receiver_v2/requirements.txt": "Python dependency list for Module 0 gateway v2.",
-    "Receiver_v2/tests/test_gateway_sync.py": "Module 0 gateway synchronization tests using substitutes (directory, history, images, staff corrections, deletion, cursors).",
+    "Module0_v2/README.md": "Module 0 gateway v2 guide: deployment paths, Firebase ownership, gateway responsibilities, synchronization and service details.",
+    "Module0_v2/VALIDATION.md": "Recorded Module 0 gateway v2 validation evidence and open gaps.",
+    "Module0_v2/ZIGBEE_PROTOCOL.md": "Gateway-side copy of the Zigbee packet/protocol contract used by the Module 0 gateway v2.",
+    "Module0_v2/main.py": "Module 0 gateway v2 entry point: Zigbee receive path, read-only LAN dashboard and gateway supervisor.",
+    "Module0_v2/receiver.py": "Compatibility launcher for the original receiver.py command on the Module 0 gateway Pi.",
+    "Module0_v2/patient_common.py": "Shared patient submission protocol v3 and durable bounded SQLite storage for the gateway role (copy of the shared module, no hardware imports).",
+    "Module0_v2/patient_gateway.py": "Durable patient submissions and independent Firebase/Firestore worker: directory, history and image synchronization in both directions.",
+    "Module0_v2/patient_images.py": "Moves patient-bound image originals from the gateway SFTP inbox into Firebase Storage.",
+    "Module0_v2/dashboard.html": "Read-only LAN dashboard page served by the Module 0 gateway.",
+    "Module0_v2/immortals-receiver-v2.service": "Systemd unit for the Module 0 gateway v2 service on the Module 0 Pi.",
+    "Module0_v2/receiver_config.json": "Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, SFTP inbox and Firebase credential path.",
+    "Module0_v2/sync.py": "Source-only synchronization of the Module 0 gateway v2 tree to its gateway Pi.",
+    "Module0_v2/source-sha256.json": "Manifest of the last synchronized deployed Module 0 gateway v2 source snapshot.",
+    "Module0_v2/requirements.txt": "Python dependency list for Module 0 gateway v2.",
+    "Module0_v2/tests/test_gateway_sync.py": "Module 0 gateway synchronization tests using substitutes (directory, history, images, staff corrections, deletion, cursors).",
     # Module2_Tab
     "Module2_Tab/README.md": "Module 2 touchscreen app guide: screens, offline workflow, kiosk/hardware setup, diagnostics, i18n and check commands.",
     "Module2_Tab/app.py": "GTK 3 kiosk application shell: startup splash, state store, link/hardware polling and screen navigation.",
@@ -419,38 +420,38 @@ EXPLICIT = {
     "Speech_Test_Phase3/requirements.txt": "Python dependency list for the speech tester environment.",
     "Speech_Test_Phase3/source-sha256.json": "Manifest of the last synchronized deployed speech tester source snapshot.",
     # Preserved Module 1 baseline
-    "Sender/project.md": "Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI).",
-    "Sender/UPGRADE_NOTES.md": "Owner-requested version folder, synchronization and radio baud notes for the preserved Module 1 baseline release.",
-    "Sender/UI_UPDATE_NOTES.md": "11 November 2026 Module 1 baseline UI update notes (patient header, vitals, environmental cards).",
-    "Sender/ZIGBEE_PROTOCOL.md": "Preserved Module 1 baseline Zigbee protocol description.",
-    "Sender/main.py": "Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio).",
-    "Sender/pi5_sensor_monitor.py": "Compatibility launcher that starts main.py under the original script name.",
-    "Sender/reference/pi5_sensor_monitor.py": "Unchanged original supplied reference copy of the sensor monitor script.",
-    "Sender/Start Monitor.desktop": "Desktop launcher for the preserved Module 1 monitor on the Pi.",
-    "Sender/sync.py": "Source-only synchronization helper for the preserved Module 1 baseline release.",
-    "Sender/source-sha256.json": "Manifest of the deployed preserved Module 1 source snapshot.",
-    "Sender/requirements.txt": "Python dependency list for the preserved Module 1 baseline release.",
-    "Sender/zigbee_config.json": "Module 1 baseline XBee serial/radio address and timing configuration.",
-    "Sender/tests/test_monitor.py": "Deterministic acceptance checks for the Module 1 monitor; never a substitute for finger/hardware testing.",
-    "Sender/tests/test_zigbee.py": "Module 1 baseline Zigbee contract and concurrency checks without radio or sensors.",
-    "Sender/xbee_project/sender.py": "Preserved original Digi XBee addressed script for the Module 1 baseline.",
-    "Sender/xbee_project/sender_broadcast.py": "Preserved original broadcast XBee script.",
-    "Sender/xbee_project/requirements.txt": "Python dependency list for the original XBee scripts.",
+    "Module1/project.md": "Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI).",
+    "Module1/UPGRADE_NOTES.md": "Owner-requested version folder, synchronization and radio baud notes for the preserved Module 1 baseline release.",
+    "Module1/UI_UPDATE_NOTES.md": "11 November 2026 Module 1 baseline UI update notes (patient header, vitals, environmental cards).",
+    "Module1/ZIGBEE_PROTOCOL.md": "Preserved Module 1 baseline Zigbee protocol description.",
+    "Module1/main.py": "Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio).",
+    "Module1/pi5_sensor_monitor.py": "Compatibility launcher that starts main.py under the original script name.",
+    "Module1/reference/pi5_sensor_monitor.py": "Unchanged original supplied reference copy of the sensor monitor script.",
+    "Module1/Start Monitor.desktop": "Desktop launcher for the preserved Module 1 monitor on the Pi.",
+    "Module1/sync.py": "Source-only synchronization helper for the preserved Module 1 baseline release.",
+    "Module1/source-sha256.json": "Manifest of the deployed preserved Module 1 source snapshot.",
+    "Module1/requirements.txt": "Python dependency list for the preserved Module 1 baseline release.",
+    "Module1/zigbee_config.json": "Module 1 baseline XBee serial/radio address and timing configuration.",
+    "Module1/tests/test_monitor.py": "Deterministic acceptance checks for the Module 1 monitor; never a substitute for finger/hardware testing.",
+    "Module1/tests/test_zigbee.py": "Module 1 baseline Zigbee contract and concurrency checks without radio or sensors.",
+    "Module1/xbee_project/sender.py": "Preserved original Digi XBee addressed script for the Module 1 baseline.",
+    "Module1/xbee_project/sender_broadcast.py": "Preserved original broadcast XBee script.",
+    "Module1/xbee_project/requirements.txt": "Python dependency list for the original XBee scripts.",
     # Preserved Module 0 baseline
-    "Receiver/project.md": "Preserved original Module 0 baseline release notes and deployment locations.",
-    "Receiver/UPGRADE_NOTES.md": "Version folder, synchronization and baud notes for the preserved Module 0 baseline release.",
-    "Receiver/ZIGBEE_PROTOCOL.md": "Preserved Module 0 baseline Zigbee protocol description.",
-    "Receiver/main.py": "Preserved Zigbee gateway and read-only LAN dashboard application.",
-    "Receiver/receiver.py": "Compatibility launcher for the original receiver.py command.",
-    "Receiver/dashboard.html": "Read-only LAN dashboard page for the preserved Module 0 baseline.",
-    "Receiver/reference/receiver.py": "Unchanged original supplied reference copy of the gateway script.",
-    "Receiver/amar-receiver.service": "Service unit for the preserved Module 0 baseline release.",
-    "Receiver/sync.py": "Source-only synchronization helper for the preserved Module 0 baseline release.",
-    "Receiver/source-sha256.json": "Manifest of the deployed preserved Module 0 source snapshot.",
-    "Receiver/requirements.txt": "Python dependency list for the preserved Module 0 baseline release.",
-    "Receiver/receiver_config.json": "Preserved Module 0 serial/radio/dashboard configuration.",
-    "Receiver/tests/test_live.py": "Live gateway stream/restart/expiry regression tests.",
-    "Receiver/tests/test_receiver.py": "Gateway packet assembly, CRC and payload regression tests.",
+    "Module0/project.md": "Preserved original Module 0 baseline release notes and deployment locations.",
+    "Module0/UPGRADE_NOTES.md": "Version folder, synchronization and baud notes for the preserved Module 0 baseline release.",
+    "Module0/ZIGBEE_PROTOCOL.md": "Preserved Module 0 baseline Zigbee protocol description.",
+    "Module0/main.py": "Preserved Zigbee gateway and read-only LAN dashboard application.",
+    "Module0/receiver.py": "Compatibility launcher for the original receiver.py command.",
+    "Module0/dashboard.html": "Read-only LAN dashboard page for the preserved Module 0 baseline.",
+    "Module0/reference/receiver.py": "Unchanged original supplied reference copy of the gateway script.",
+    "Module0/amar-receiver.service": "Service unit for the preserved Module 0 baseline release.",
+    "Module0/sync.py": "Source-only synchronization helper for the preserved Module 0 baseline release.",
+    "Module0/source-sha256.json": "Manifest of the deployed preserved Module 0 source snapshot.",
+    "Module0/requirements.txt": "Python dependency list for the preserved Module 0 baseline release.",
+    "Module0/receiver_config.json": "Preserved Module 0 serial/radio/dashboard configuration.",
+    "Module0/tests/test_live.py": "Live gateway stream/restart/expiry regression tests.",
+    "Module0/tests/test_receiver.py": "Gateway packet assembly, CRC and payload regression tests.",
     # tools
     "tools/project/README.md": "Workspace tool guide: checker, test runner, wiring PDF/pin-map builders, screenshot capture and repository-map generator.",
     "tools/project/build_repo_map.py": "Generates docs/development/REPOSITORY_MAP.md (and checks it is current) from the tracked file list and the purpose entries in this script.",
@@ -608,20 +609,20 @@ EXPLICIT = {
 
 
 def description(path: str) -> str:
-    if path.startswith("Sender/versions/"):
+    if path.startswith("Module1/versions/"):
         parts = path.split("/")
         names = {
             "01_sensor_only": "Original sensor-only snapshot",
             "02_latest_zigbee": "Sensor/Zigbee release snapshot",
             "03_next_upgrade": "Upgrade-ready snapshot",
         }
-        base = "Sender/" + "/".join(parts[3:])
+        base = "Module1/" + "/".join(parts[3:])
         return f"{names[parts[2]]} — {EXPLICIT[base]}"
-    if path.startswith("Receiver/versions/01_live_zigbee/"):
+    if path.startswith("Module0/versions/01_live_zigbee/"):
         name = path.split("/", 3)[3]
         if name == "immortals-receiver.service":
             return "Module 0 live-Zigbee release snapshot — systemd unit for the gateway service under its installed name."
-        return f"Module 0 live-Zigbee release snapshot — {EXPLICIT['Receiver/' + name]}"
+        return f"Module 0 live-Zigbee release snapshot — {EXPLICIT['Module0/' + name]}"
     if path in EXPLICIT:
         return EXPLICIT[path]
     if path.startswith("artifacts/screenshots/module2/"):
@@ -634,9 +635,9 @@ def description(path: str) -> str:
 
 
 AREA_ORDER = [
-    ("Sender_v2", "## Module 1 main unit — `Sender_v2/`",
+    ("Module1_v2", "## Module 1 main unit — `Module1_v2/`",
      "Headless Module 1 Pi 5 service (`module1.py`) owns patient sessions, sensor acquisition, tab TLS/Bluetooth links, Module 3 BLE and the Zigbee outbox. The older desktop dashboard (`main.py`) remains for rollback."),
-    ("Receiver_v2", "## Module 0 gateway — `Receiver_v2/`",
+    ("Module0_v2", "## Module 0 gateway — `Module0_v2/`",
      "Gateway Pi 5 receives Zigbee records, stores durable v3 submissions and is the only component with Firebase/Firestore credentials and cloud upload."),
     ("Module2_Tab", "## Module 2 touchscreen tab — `Module2_Tab/`",
      "Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and delivery to Module 1; bundled fonts, icons, locales and kiosk configuration."),
@@ -646,10 +647,10 @@ AREA_ORDER = [
      "ESP32 firmware for four load cells (HX711) and VL53L0X height with serial/BLE/Wi-Fi telemetry."),
     ("Speech_Test_Phase3", "## Offline speech tester — `Speech_Test_Phase3/`",
      "Standalone Hindi/Bengali IndicConformer + Sherpa-ONNX tester and recorded validation evidence. Module 1 can invoke its `_serve` worker."),
-    ("Sender", "## Preserved Module 1 baseline — `Sender/`",
-     "Dated baseline/version snapshots kept for rollback; active development belongs in `Sender_v2/`."),
-    ("Receiver", "## Preserved Module 0 baseline — `Receiver/`",
-     "Dated baseline/version snapshots kept for rollback; active development belongs in `Receiver_v2/`."),
+    ("Module1", "## Preserved Module 1 baseline — `Module1/`",
+     "Dated baseline/version snapshots kept for rollback; active development belongs in `Module1_v2/`."),
+    ("Module0", "## Preserved Module 0 baseline — `Module0/`",
+     "Dated baseline/version snapshots kept for rollback; active development belongs in `Module0_v2/`."),
     ("docs", "## Documentation — `docs/`",
      "Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplied UI/brand references, structure guidance and dated move records."),
     ("tools", "## Workspace tools — `tools/project/`",
@@ -678,8 +679,8 @@ def build_markdown() -> str:
     # New files present in the working tree before their own commit is created.
     pending = [
         path for path in (
-            "Sender_v2/module1_speech.py",
-            "Sender_v2/tests/test_module1_speech.py",
+            "Module1_v2/module1_speech.py",
+            "Module1_v2/tests/test_module1_speech.py",
         )
         if path not in parent_files and (ROOT / path).is_file()
     ]
@@ -709,21 +710,21 @@ def build_markdown() -> str:
     lines.append("")
     lines.append("| Role | Code root | Documented deployment / target |")
     lines.append("|---|---|---|")
-    lines.append("| Module 1 — Pi 5 main unit | `Sender_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` (headless `module1.py`; installed service name stays as recorded in the structure guide) |")
+    lines.append("| Module 1 — Pi 5 main unit | `Module1_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` (headless `module1.py`; installed service name stays as recorded in the structure guide) |")
     lines.append("| Module 2 — Pi Zero 2 W touchscreen tab | `Module2_Tab/` | `/home/pi/Desktop/AMAR_Tab` |")
     lines.append("| Module 2 camera | `Module2_Camera/` | ESP32-CAM flash |")
     lines.append("| Module 3 — ESP32 weight/height station | `Module3_Scale/` | ESP32 DevKit flash |")
-    lines.append("| Module 0 — gateway | `Receiver_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` (`immortals-receiver-v2.service`) |")
+    lines.append("| Module 0 — gateway | `Module0_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` (`immortals-receiver-v2.service`) |")
     lines.append("| Offline speech tester | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` |")
     lines.append("| Website / cloud dashboard (submodule) | `AMAR-Connect/` | Own Git repository + Vercel project root |")
-    lines.append("| Preserved earlier releases | `Sender/`, `Receiver/` | Recorded Pi desktop folders; rollback only |")
+    lines.append("| Preserved earlier releases | `Module1/`, `Module0/` | Recorded Pi desktop folders; rollback only |")
     lines.append("| Passwords, backups, caches | `.work/` (local only, ignored) | Never committed |")
     lines.append("")
     lines.append(ROOT_INTRO)
     lines.append("")
     lines.append(
         "> [!IMPORTANT]\n"
-        "> **Only the gateway (`Receiver_v2/`) talks to Firebase.** Module 1 and Module 2 "
+        "> **Only the gateway (`Module0_v2/`) talks to Firebase.** Module 1 and Module 2 "
         "are offline-first. Preserve patient/session IDs, capture times, nulls, quality labels and "
         "idempotent retries. Do not commit `.work/`, credentials, runtime databases, patient data or "
         "unlisted captures."

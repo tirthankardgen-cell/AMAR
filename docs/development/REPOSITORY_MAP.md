@@ -15,20 +15,20 @@ This is the first file for an AI agent or new contributor to read before searchi
 
 | Role | Code root | Documented deployment / target |
 |---|---|---|
-| Module 1 — Pi 5 main unit | `Sender_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` (headless `module1.py`; installed service name stays as recorded in the structure guide) |
+| Module 1 — Pi 5 main unit | `Module1_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` (headless `module1.py`; installed service name stays as recorded in the structure guide) |
 | Module 2 — Pi Zero 2 W touchscreen tab | `Module2_Tab/` | `/home/pi/Desktop/AMAR_Tab` |
 | Module 2 camera | `Module2_Camera/` | ESP32-CAM flash |
 | Module 3 — ESP32 weight/height station | `Module3_Scale/` | ESP32 DevKit flash |
-| Module 0 — gateway | `Receiver_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` (`immortals-receiver-v2.service`) |
+| Module 0 — gateway | `Module0_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` (`immortals-receiver-v2.service`) |
 | Offline speech tester | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` |
 | Website / cloud dashboard (submodule) | `AMAR-Connect/` | Own Git repository + Vercel project root |
-| Preserved earlier releases | `Sender/`, `Receiver/` | Recorded Pi desktop folders; rollback only |
+| Preserved earlier releases | `Module1/`, `Module0/` | Recorded Pi desktop folders; rollback only |
 | Passwords, backups, caches | `.work/` (local only, ignored) | Never committed |
 
 Read `docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md` for requirements and `AGENTS.md` for working rules before changing code. The repository map below tells you where every tracked file lives and why it exists.
 
 > [!IMPORTANT]
-> **Only the gateway (`Receiver_v2/`) talks to Firebase.** Module 1 and Module 2 are offline-first. Preserve patient/session IDs, capture times, nulls, quality labels and idempotent retries. Do not commit `.work/`, credentials, runtime databases, patient data or unlisted captures.
+> **Only the gateway (`Module0_v2/`) talks to Firebase.** Module 1 and Module 2 are offline-first. Preserve patient/session IDs, capture times, nulls, quality labels and idempotent retries. Do not commit `.work/`, credentials, runtime databases, patient data or unlisted captures.
 
 ## Repository root
 
@@ -41,60 +41,60 @@ Read `docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md` for requirements and `AG
 | `AMAR-Connect` | Gitlink recording the standalone website commit checked out under AMAR-Connect/ (its own Git repository; see the AMAR-Connect section). |
 | `README.md` | Project entry point: module responsibilities, hardware/software links, clone-with-submodule command, workspace checks, and documentation links. |
 
-## Module 1 main unit — `Sender_v2/`
+## Module 1 main unit — `Module1_v2/`
 
 Headless Module 1 Pi 5 service (`module1.py`) owns patient sessions, sensor acquisition, tab TLS/Bluetooth links, Module 3 BLE and the Zigbee outbox. The older desktop dashboard (`main.py`) remains for rollback.
 
 | Path | Purpose |
 |---|---|
-| `Sender_v2/MODULE1.md` | Module 1 headless service guide: connections (AP, Bluetooth, Module 3 BLE, gateway SFTP), TLS tab protocol operations and module configuration. |
-| `Sender_v2/README.md` | Module 1 v2 overview: operator flow, ECG availability handling, release notes and file roles. |
-| `Sender_v2/VALIDATION.md` | Recorded Module 1 v2 validation evidence, targets, dates and remaining gaps. |
-| `Sender_v2/ZIGBEE_PROTOCOL.md` | Zigbee packet contract, controls, v2/v3 framing and Module 1/gateway behavior. |
-| `Sender_v2/amar-module1-ap.service` | Systemd unit source for the tab access-point helper; installed name remains as recorded until redeployment. |
-| `Sender_v2/amar-module1.service` | Systemd unit source for the headless Module 1 service; the installed Pi unit keeps its recorded name until deliberately redeployed. |
-| `Sender_v2/main.py` | Desktop Module 1 v2 entry point (live sensor dashboard window); retained for rollback while the Pi boots the headless Module 1 service. |
-| `Sender_v2/module1.py` | Headless Module 1 application: owns both module links, sensor acquisition and Zigbee outbox; tab command surface, patient store, capture/session state, directory merge and history projection. |
-| `Sender_v2/module1_ap.py` | Private 2.4 GHz tab access-point helper kept alongside the Pi's development Wi-Fi station; follows the station channel. |
-| `Sender_v2/module1_config.json` | Module 1 runtime configuration: GPIO/sensor flags, BLE station address, gateway SFTP target and the speech worker section when enabled. |
-| `Sender_v2/module1_links.py` | Authenticated TLS tab connection handlers and durable original audio/image delivery worker to the gateway SFTP inbox. |
-| `Sender_v2/module1_sensors.py` | Acquisition for the suitcase wiring: ADS1115 ECG, MAX30102/HR, MLX90614, Module 3 BLE scale station and other sensors; bounded workers, no actuator outputs. |
-| `Sender_v2/module1_speech.py` | Offline speech queue and isolated Speech_Test_Phase3 worker for Module 1 audio captures (added 16 December 2026; derived transcript drafts, retries, cancellation). |
-| `Sender_v2/patient_common.py` | Shared patient submission protocol v3: framing/CRC, identifiers, schema validation, durable bounded SQLite storage and profile merge helpers (no hardware imports). |
-| `Sender_v2/patient_sender.py` | Manual snapshot submission worker: hands eligible patient snapshots to the Zigbee outbox without making sensor/UI workers wait on radio delivery. |
-| `Sender_v2/patient_ui.py` | Touch-only Module 1 v2 patient selection, registration, recording and delivery popup UI. |
-| `Sender_v2/pi5_sensor_monitor.py` | Compatibility launcher that starts main.py for the original command name. |
-| `Sender_v2/requirements.txt` | Python dependency list for Module 1 v2. |
-| `Sender_v2/source-sha256.json` | Manifest of the last synchronized deployed source snapshot; update only after an actual Pi source sync. |
-| `Sender_v2/sync.py` | Source-only synchronization of the Module 1 v2 tree to its Pi, verifying source hashes; runtime data and environments stay local. |
-| `Sender_v2/tests/test_ecg_processing.py` | Model/hardware-free ECG signal qualification tests with simulated ADC data. |
-| `Sender_v2/tests/test_module1.py` | Module 1 bench substitutes and tests: no radio, hardware access or patient database. |
-| `Sender_v2/tests/test_module1_speech.py` | Module 1 offline speech queue tests (enqueue, labels, retries/timeouts, cancel/restart cleanup, disabled mode; fake subprocess). |
-| `Sender_v2/tests/test_patient_flow.py` | Cross-module patient flow contracts: immutable captures, durability, ACK, outage recovery, WAV/transcript batches and fake speech worker integration. |
-| `Sender_v2/touch_theme.py` | Native X11 rounded window and locally captured blurred modal backdrop styling for the touch UI. |
-| `Sender_v2/zigbee_config.json` | XBee serial port, Module 1/gateway radio addresses, baud and packet timing configuration for Module 1 v2. |
+| `Module1_v2/MODULE1.md` | Module 1 headless service guide: connections (AP, Bluetooth, Module 3 BLE, gateway SFTP), TLS tab protocol operations and module configuration. |
+| `Module1_v2/README.md` | Module 1 v2 overview: operator flow, ECG availability handling, release notes and file roles. |
+| `Module1_v2/VALIDATION.md` | Recorded Module 1 v2 validation evidence, targets, dates and remaining gaps. |
+| `Module1_v2/ZIGBEE_PROTOCOL.md` | Zigbee packet contract, controls, v2/v3 framing and Module 1/gateway behavior. |
+| `Module1_v2/amar-module1-ap.service` | Systemd unit source for the tab access-point helper; installed name remains as recorded until redeployment. |
+| `Module1_v2/amar-module1.service` | Systemd unit source for the headless Module 1 service; the installed Pi unit keeps its recorded name until deliberately redeployed. |
+| `Module1_v2/main.py` | Desktop Module 1 v2 entry point (live sensor dashboard window); retained for rollback while the Pi boots the headless Module 1 service. |
+| `Module1_v2/module1.py` | Headless Module 1 application: owns both module links, sensor acquisition and Zigbee outbox; tab command surface, patient store, capture/session state, directory merge and history projection. |
+| `Module1_v2/module1_ap.py` | Private 2.4 GHz tab access-point helper kept alongside the Pi's development Wi-Fi station; follows the station channel. |
+| `Module1_v2/module1_config.json` | Module 1 runtime configuration: GPIO/sensor flags, BLE station address, gateway SFTP target and the speech worker section when enabled. |
+| `Module1_v2/module1_links.py` | Authenticated TLS tab connection handlers and durable original audio/image delivery worker to the gateway SFTP inbox. |
+| `Module1_v2/module1_sensors.py` | Acquisition for the suitcase wiring: ADS1115 ECG, MAX30102/HR, MLX90614, Module 3 BLE scale station and other sensors; bounded workers, no actuator outputs. |
+| `Module1_v2/module1_speech.py` | Offline speech queue and isolated Speech_Test_Phase3 worker for Module 1 audio captures (added 16 December 2026; derived transcript drafts, retries, cancellation). |
+| `Module1_v2/patient_common.py` | Shared patient submission protocol v3: framing/CRC, identifiers, schema validation, durable bounded SQLite storage and profile merge helpers (no hardware imports). |
+| `Module1_v2/patient_sender.py` | Manual snapshot submission worker: hands eligible patient snapshots to the Zigbee outbox without making sensor/UI workers wait on radio delivery. |
+| `Module1_v2/patient_ui.py` | Touch-only Module 1 v2 patient selection, registration, recording and delivery popup UI. |
+| `Module1_v2/pi5_sensor_monitor.py` | Compatibility launcher that starts main.py for the original command name. |
+| `Module1_v2/requirements.txt` | Python dependency list for Module 1 v2. |
+| `Module1_v2/source-sha256.json` | Manifest of the last synchronized deployed source snapshot; update only after an actual Pi source sync. |
+| `Module1_v2/sync.py` | Source-only synchronization of the Module 1 v2 tree to its Pi, verifying source hashes; runtime data and environments stay local. |
+| `Module1_v2/tests/test_ecg_processing.py` | Model/hardware-free ECG signal qualification tests with simulated ADC data. |
+| `Module1_v2/tests/test_module1.py` | Module 1 bench substitutes and tests: no radio, hardware access or patient database. |
+| `Module1_v2/tests/test_module1_speech.py` | Module 1 offline speech queue tests (enqueue, labels, retries/timeouts, cancel/restart cleanup, disabled mode; fake subprocess). |
+| `Module1_v2/tests/test_patient_flow.py` | Cross-module patient flow contracts: immutable captures, durability, ACK, outage recovery, WAV/transcript batches and fake speech worker integration. |
+| `Module1_v2/touch_theme.py` | Native X11 rounded window and locally captured blurred modal backdrop styling for the touch UI. |
+| `Module1_v2/zigbee_config.json` | XBee serial port, Module 1/gateway radio addresses, baud and packet timing configuration for Module 1 v2. |
 
-## Module 0 gateway — `Receiver_v2/`
+## Module 0 gateway — `Module0_v2/`
 
 Gateway Pi 5 receives Zigbee records, stores durable v3 submissions and is the only component with Firebase/Firestore credentials and cloud upload.
 
 | Path | Purpose |
 |---|---|
-| `Receiver_v2/README.md` | Module 0 gateway v2 guide: deployment paths, Firebase ownership, gateway responsibilities, synchronization and service details. |
-| `Receiver_v2/VALIDATION.md` | Recorded Module 0 gateway v2 validation evidence and open gaps. |
-| `Receiver_v2/ZIGBEE_PROTOCOL.md` | Gateway-side copy of the Zigbee packet/protocol contract used by the Module 0 gateway v2. |
-| `Receiver_v2/dashboard.html` | Read-only LAN dashboard page served by the Module 0 gateway. |
-| `Receiver_v2/immortals-receiver-v2.service` | Systemd unit for the Module 0 gateway v2 service on the Module 0 Pi. |
-| `Receiver_v2/main.py` | Module 0 gateway v2 entry point: Zigbee receive path, read-only LAN dashboard and gateway supervisor. |
-| `Receiver_v2/patient_common.py` | Shared patient submission protocol v3 and durable bounded SQLite storage for the gateway role (copy of the shared module, no hardware imports). |
-| `Receiver_v2/patient_gateway.py` | Durable patient submissions and independent Firebase/Firestore worker: directory, history and image synchronization in both directions. |
-| `Receiver_v2/patient_images.py` | Moves patient-bound image originals from the gateway SFTP inbox into Firebase Storage. |
-| `Receiver_v2/receiver.py` | Compatibility launcher for the original receiver.py command on the Module 0 gateway Pi. |
-| `Receiver_v2/receiver_config.json` | Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, SFTP inbox and Firebase credential path. |
-| `Receiver_v2/requirements.txt` | Python dependency list for Module 0 gateway v2. |
-| `Receiver_v2/source-sha256.json` | Manifest of the last synchronized deployed Module 0 gateway v2 source snapshot. |
-| `Receiver_v2/sync.py` | Source-only synchronization of the Module 0 gateway v2 tree to its gateway Pi. |
-| `Receiver_v2/tests/test_gateway_sync.py` | Module 0 gateway synchronization tests using substitutes (directory, history, images, staff corrections, deletion, cursors). |
+| `Module0_v2/README.md` | Module 0 gateway v2 guide: deployment paths, Firebase ownership, gateway responsibilities, synchronization and service details. |
+| `Module0_v2/VALIDATION.md` | Recorded Module 0 gateway v2 validation evidence and open gaps. |
+| `Module0_v2/ZIGBEE_PROTOCOL.md` | Gateway-side copy of the Zigbee packet/protocol contract used by the Module 0 gateway v2. |
+| `Module0_v2/dashboard.html` | Read-only LAN dashboard page served by the Module 0 gateway. |
+| `Module0_v2/immortals-receiver-v2.service` | Systemd unit for the Module 0 gateway v2 service on the Module 0 Pi. |
+| `Module0_v2/main.py` | Module 0 gateway v2 entry point: Zigbee receive path, read-only LAN dashboard and gateway supervisor. |
+| `Module0_v2/patient_common.py` | Shared patient submission protocol v3 and durable bounded SQLite storage for the gateway role (copy of the shared module, no hardware imports). |
+| `Module0_v2/patient_gateway.py` | Durable patient submissions and independent Firebase/Firestore worker: directory, history and image synchronization in both directions. |
+| `Module0_v2/patient_images.py` | Moves patient-bound image originals from the gateway SFTP inbox into Firebase Storage. |
+| `Module0_v2/receiver.py` | Compatibility launcher for the original receiver.py command on the Module 0 gateway Pi. |
+| `Module0_v2/receiver_config.json` | Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, SFTP inbox and Firebase credential path. |
+| `Module0_v2/requirements.txt` | Python dependency list for Module 0 gateway v2. |
+| `Module0_v2/source-sha256.json` | Manifest of the last synchronized deployed Module 0 gateway v2 source snapshot. |
+| `Module0_v2/sync.py` | Source-only synchronization of the Module 0 gateway v2 tree to its gateway Pi. |
+| `Module0_v2/tests/test_gateway_sync.py` | Module 0 gateway synchronization tests using substitutes (directory, history, images, staff corrections, deletion, cursors). |
 
 ## Module 2 touchscreen tab — `Module2_Tab/`
 
@@ -328,80 +328,80 @@ Standalone Hindi/Bengali IndicConformer + Sherpa-ONNX tester and recorded valida
 | `Speech_Test_Phase3/validation_indic/20261112-161935/silence/transcript_native.txt` | Recorded validation evidence (12 Nov 2026 16:19:35 run): silence/noise handling case — native-script transcript text. |
 | `Speech_Test_Phase3/validation_indic/20261112-161935/silence/transcript_roman.txt` | Recorded validation evidence (12 Nov 2026 16:19:35 run): silence/noise handling case — romanized transcript text. |
 
-## Preserved Module 1 baseline — `Sender/`
+## Preserved Module 1 baseline — `Module1/`
 
-Dated baseline/version snapshots kept for rollback; active development belongs in `Sender_v2/`.
-
-| Path | Purpose |
-|---|---|
-| `Sender/Start Monitor.desktop` | Desktop launcher for the preserved Module 1 monitor on the Pi. |
-| `Sender/UI_UPDATE_NOTES.md` | 11 November 2026 Module 1 baseline UI update notes (patient header, vitals, environmental cards). |
-| `Sender/UPGRADE_NOTES.md` | Owner-requested version folder, synchronization and radio baud notes for the preserved Module 1 baseline release. |
-| `Sender/ZIGBEE_PROTOCOL.md` | Preserved Module 1 baseline Zigbee protocol description. |
-| `Sender/main.py` | Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio). |
-| `Sender/pi5_sensor_monitor.py` | Compatibility launcher that starts main.py under the original script name. |
-| `Sender/project.md` | Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI). |
-| `Sender/reference/pi5_sensor_monitor.py` | Unchanged original supplied reference copy of the sensor monitor script. |
-| `Sender/requirements.txt` | Python dependency list for the preserved Module 1 baseline release. |
-| `Sender/source-sha256.json` | Manifest of the deployed preserved Module 1 source snapshot. |
-| `Sender/sync.py` | Source-only synchronization helper for the preserved Module 1 baseline release. |
-| `Sender/tests/test_monitor.py` | Deterministic acceptance checks for the Module 1 monitor; never a substitute for finger/hardware testing. |
-| `Sender/tests/test_zigbee.py` | Module 1 baseline Zigbee contract and concurrency checks without radio or sensors. |
-| `Sender/versions/01_sensor_only/Start Monitor.desktop` | Original sensor-only snapshot — Desktop launcher for the preserved Module 1 monitor on the Pi. |
-| `Sender/versions/01_sensor_only/main.py` | Original sensor-only snapshot — Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio). |
-| `Sender/versions/01_sensor_only/pi5_sensor_monitor.py` | Original sensor-only snapshot — Compatibility launcher that starts main.py under the original script name. |
-| `Sender/versions/01_sensor_only/project.md` | Original sensor-only snapshot — Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI). |
-| `Sender/versions/01_sensor_only/requirements.txt` | Original sensor-only snapshot — Python dependency list for the preserved Module 1 baseline release. |
-| `Sender/versions/02_latest_zigbee/UI_UPDATE_NOTES.md` | Sensor/Zigbee release snapshot — 11 November 2026 Module 1 baseline UI update notes (patient header, vitals, environmental cards). |
-| `Sender/versions/02_latest_zigbee/UPGRADE_NOTES.md` | Sensor/Zigbee release snapshot — Owner-requested version folder, synchronization and radio baud notes for the preserved Module 1 baseline release. |
-| `Sender/versions/02_latest_zigbee/ZIGBEE_PROTOCOL.md` | Sensor/Zigbee release snapshot — Preserved Module 1 baseline Zigbee protocol description. |
-| `Sender/versions/02_latest_zigbee/main.py` | Sensor/Zigbee release snapshot — Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio). |
-| `Sender/versions/02_latest_zigbee/pi5_sensor_monitor.py` | Sensor/Zigbee release snapshot — Compatibility launcher that starts main.py under the original script name. |
-| `Sender/versions/02_latest_zigbee/project.md` | Sensor/Zigbee release snapshot — Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI). |
-| `Sender/versions/02_latest_zigbee/requirements.txt` | Sensor/Zigbee release snapshot — Python dependency list for the preserved Module 1 baseline release. |
-| `Sender/versions/02_latest_zigbee/sync.py` | Sensor/Zigbee release snapshot — Source-only synchronization helper for the preserved Module 1 baseline release. |
-| `Sender/versions/02_latest_zigbee/zigbee_config.json` | Sensor/Zigbee release snapshot — Module 1 baseline XBee serial/radio address and timing configuration. |
-| `Sender/versions/03_next_upgrade/ZIGBEE_PROTOCOL.md` | Upgrade-ready snapshot — Preserved Module 1 baseline Zigbee protocol description. |
-| `Sender/versions/03_next_upgrade/main.py` | Upgrade-ready snapshot — Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio). |
-| `Sender/versions/03_next_upgrade/pi5_sensor_monitor.py` | Upgrade-ready snapshot — Compatibility launcher that starts main.py under the original script name. |
-| `Sender/versions/03_next_upgrade/project.md` | Upgrade-ready snapshot — Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI). |
-| `Sender/versions/03_next_upgrade/requirements.txt` | Upgrade-ready snapshot — Python dependency list for the preserved Module 1 baseline release. |
-| `Sender/versions/03_next_upgrade/zigbee_config.json` | Upgrade-ready snapshot — Module 1 baseline XBee serial/radio address and timing configuration. |
-| `Sender/xbee_project/requirements.txt` | Python dependency list for the original XBee scripts. |
-| `Sender/xbee_project/sender.py` | Preserved original Digi XBee addressed script for the Module 1 baseline. |
-| `Sender/xbee_project/sender_broadcast.py` | Preserved original broadcast XBee script. |
-| `Sender/zigbee_config.json` | Module 1 baseline XBee serial/radio address and timing configuration. |
-
-## Preserved Module 0 baseline — `Receiver/`
-
-Dated baseline/version snapshots kept for rollback; active development belongs in `Receiver_v2/`.
+Dated baseline/version snapshots kept for rollback; active development belongs in `Module1_v2/`.
 
 | Path | Purpose |
 |---|---|
-| `Receiver/UPGRADE_NOTES.md` | Version folder, synchronization and baud notes for the preserved Module 0 baseline release. |
-| `Receiver/ZIGBEE_PROTOCOL.md` | Preserved Module 0 baseline Zigbee protocol description. |
-| `Receiver/amar-receiver.service` | Service unit for the preserved Module 0 baseline release. |
-| `Receiver/dashboard.html` | Read-only LAN dashboard page for the preserved Module 0 baseline. |
-| `Receiver/main.py` | Preserved Zigbee gateway and read-only LAN dashboard application. |
-| `Receiver/project.md` | Preserved original Module 0 baseline release notes and deployment locations. |
-| `Receiver/receiver.py` | Compatibility launcher for the original receiver.py command. |
-| `Receiver/receiver_config.json` | Preserved Module 0 serial/radio/dashboard configuration. |
-| `Receiver/reference/receiver.py` | Unchanged original supplied reference copy of the gateway script. |
-| `Receiver/requirements.txt` | Python dependency list for the preserved Module 0 baseline release. |
-| `Receiver/source-sha256.json` | Manifest of the deployed preserved Module 0 source snapshot. |
-| `Receiver/sync.py` | Source-only synchronization helper for the preserved Module 0 baseline release. |
-| `Receiver/tests/test_live.py` | Live gateway stream/restart/expiry regression tests. |
-| `Receiver/tests/test_receiver.py` | Gateway packet assembly, CRC and payload regression tests. |
-| `Receiver/versions/01_live_zigbee/UPGRADE_NOTES.md` | Module 0 live-Zigbee release snapshot — Version folder, synchronization and baud notes for the preserved Module 0 baseline release. |
-| `Receiver/versions/01_live_zigbee/ZIGBEE_PROTOCOL.md` | Module 0 live-Zigbee release snapshot — Preserved Module 0 baseline Zigbee protocol description. |
-| `Receiver/versions/01_live_zigbee/dashboard.html` | Module 0 live-Zigbee release snapshot — Read-only LAN dashboard page for the preserved Module 0 baseline. |
-| `Receiver/versions/01_live_zigbee/immortals-receiver.service` | Module 0 live-Zigbee release snapshot — systemd unit for the gateway service under its installed name. |
-| `Receiver/versions/01_live_zigbee/main.py` | Module 0 live-Zigbee release snapshot — Preserved Zigbee gateway and read-only LAN dashboard application. |
-| `Receiver/versions/01_live_zigbee/project.md` | Module 0 live-Zigbee release snapshot — Preserved original Module 0 baseline release notes and deployment locations. |
-| `Receiver/versions/01_live_zigbee/receiver.py` | Module 0 live-Zigbee release snapshot — Compatibility launcher for the original receiver.py command. |
-| `Receiver/versions/01_live_zigbee/receiver_config.json` | Module 0 live-Zigbee release snapshot — Preserved Module 0 serial/radio/dashboard configuration. |
-| `Receiver/versions/01_live_zigbee/requirements.txt` | Module 0 live-Zigbee release snapshot — Python dependency list for the preserved Module 0 baseline release. |
-| `Receiver/versions/01_live_zigbee/sync.py` | Module 0 live-Zigbee release snapshot — Source-only synchronization helper for the preserved Module 0 baseline release. |
+| `Module1/Start Monitor.desktop` | Desktop launcher for the preserved Module 1 monitor on the Pi. |
+| `Module1/UI_UPDATE_NOTES.md` | 11 November 2026 Module 1 baseline UI update notes (patient header, vitals, environmental cards). |
+| `Module1/UPGRADE_NOTES.md` | Owner-requested version folder, synchronization and radio baud notes for the preserved Module 1 baseline release. |
+| `Module1/ZIGBEE_PROTOCOL.md` | Preserved Module 1 baseline Zigbee protocol description. |
+| `Module1/main.py` | Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio). |
+| `Module1/pi5_sensor_monitor.py` | Compatibility launcher that starts main.py under the original script name. |
+| `Module1/project.md` | Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI). |
+| `Module1/reference/pi5_sensor_monitor.py` | Unchanged original supplied reference copy of the sensor monitor script. |
+| `Module1/requirements.txt` | Python dependency list for the preserved Module 1 baseline release. |
+| `Module1/source-sha256.json` | Manifest of the deployed preserved Module 1 source snapshot. |
+| `Module1/sync.py` | Source-only synchronization helper for the preserved Module 1 baseline release. |
+| `Module1/tests/test_monitor.py` | Deterministic acceptance checks for the Module 1 monitor; never a substitute for finger/hardware testing. |
+| `Module1/tests/test_zigbee.py` | Module 1 baseline Zigbee contract and concurrency checks without radio or sensors. |
+| `Module1/versions/01_sensor_only/Start Monitor.desktop` | Original sensor-only snapshot — Desktop launcher for the preserved Module 1 monitor on the Pi. |
+| `Module1/versions/01_sensor_only/main.py` | Original sensor-only snapshot — Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio). |
+| `Module1/versions/01_sensor_only/pi5_sensor_monitor.py` | Original sensor-only snapshot — Compatibility launcher that starts main.py under the original script name. |
+| `Module1/versions/01_sensor_only/project.md` | Original sensor-only snapshot — Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI). |
+| `Module1/versions/01_sensor_only/requirements.txt` | Original sensor-only snapshot — Python dependency list for the preserved Module 1 baseline release. |
+| `Module1/versions/02_latest_zigbee/UI_UPDATE_NOTES.md` | Sensor/Zigbee release snapshot — 11 November 2026 Module 1 baseline UI update notes (patient header, vitals, environmental cards). |
+| `Module1/versions/02_latest_zigbee/UPGRADE_NOTES.md` | Sensor/Zigbee release snapshot — Owner-requested version folder, synchronization and radio baud notes for the preserved Module 1 baseline release. |
+| `Module1/versions/02_latest_zigbee/ZIGBEE_PROTOCOL.md` | Sensor/Zigbee release snapshot — Preserved Module 1 baseline Zigbee protocol description. |
+| `Module1/versions/02_latest_zigbee/main.py` | Sensor/Zigbee release snapshot — Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio). |
+| `Module1/versions/02_latest_zigbee/pi5_sensor_monitor.py` | Sensor/Zigbee release snapshot — Compatibility launcher that starts main.py under the original script name. |
+| `Module1/versions/02_latest_zigbee/project.md` | Sensor/Zigbee release snapshot — Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI). |
+| `Module1/versions/02_latest_zigbee/requirements.txt` | Sensor/Zigbee release snapshot — Python dependency list for the preserved Module 1 baseline release. |
+| `Module1/versions/02_latest_zigbee/sync.py` | Sensor/Zigbee release snapshot — Source-only synchronization helper for the preserved Module 1 baseline release. |
+| `Module1/versions/02_latest_zigbee/zigbee_config.json` | Sensor/Zigbee release snapshot — Module 1 baseline XBee serial/radio address and timing configuration. |
+| `Module1/versions/03_next_upgrade/ZIGBEE_PROTOCOL.md` | Upgrade-ready snapshot — Preserved Module 1 baseline Zigbee protocol description. |
+| `Module1/versions/03_next_upgrade/main.py` | Upgrade-ready snapshot — Preserved live sensor dashboard application for Raspberry Pi 5 (AD8232/ADS1115 ECG, MAX30102, BMP180, DHT22, MLX90614, UI and Zigbee radio). |
+| `Module1/versions/03_next_upgrade/pi5_sensor_monitor.py` | Upgrade-ready snapshot — Compatibility launcher that starts main.py under the original script name. |
+| `Module1/versions/03_next_upgrade/project.md` | Upgrade-ready snapshot — Preserved original Module 1 baseline release notes and locations (sensor handling, Zigbee send, historical UI). |
+| `Module1/versions/03_next_upgrade/requirements.txt` | Upgrade-ready snapshot — Python dependency list for the preserved Module 1 baseline release. |
+| `Module1/versions/03_next_upgrade/zigbee_config.json` | Upgrade-ready snapshot — Module 1 baseline XBee serial/radio address and timing configuration. |
+| `Module1/xbee_project/requirements.txt` | Python dependency list for the original XBee scripts. |
+| `Module1/xbee_project/sender.py` | Preserved original Digi XBee addressed script for the Module 1 baseline. |
+| `Module1/xbee_project/sender_broadcast.py` | Preserved original broadcast XBee script. |
+| `Module1/zigbee_config.json` | Module 1 baseline XBee serial/radio address and timing configuration. |
+
+## Preserved Module 0 baseline — `Module0/`
+
+Dated baseline/version snapshots kept for rollback; active development belongs in `Module0_v2/`.
+
+| Path | Purpose |
+|---|---|
+| `Module0/UPGRADE_NOTES.md` | Version folder, synchronization and baud notes for the preserved Module 0 baseline release. |
+| `Module0/ZIGBEE_PROTOCOL.md` | Preserved Module 0 baseline Zigbee protocol description. |
+| `Module0/amar-receiver.service` | Service unit for the preserved Module 0 baseline release. |
+| `Module0/dashboard.html` | Read-only LAN dashboard page for the preserved Module 0 baseline. |
+| `Module0/main.py` | Preserved Zigbee gateway and read-only LAN dashboard application. |
+| `Module0/project.md` | Preserved original Module 0 baseline release notes and deployment locations. |
+| `Module0/receiver.py` | Compatibility launcher for the original receiver.py command. |
+| `Module0/receiver_config.json` | Preserved Module 0 serial/radio/dashboard configuration. |
+| `Module0/reference/receiver.py` | Unchanged original supplied reference copy of the gateway script. |
+| `Module0/requirements.txt` | Python dependency list for the preserved Module 0 baseline release. |
+| `Module0/source-sha256.json` | Manifest of the deployed preserved Module 0 source snapshot. |
+| `Module0/sync.py` | Source-only synchronization helper for the preserved Module 0 baseline release. |
+| `Module0/tests/test_live.py` | Live gateway stream/restart/expiry regression tests. |
+| `Module0/tests/test_receiver.py` | Gateway packet assembly, CRC and payload regression tests. |
+| `Module0/versions/01_live_zigbee/UPGRADE_NOTES.md` | Module 0 live-Zigbee release snapshot — Version folder, synchronization and baud notes for the preserved Module 0 baseline release. |
+| `Module0/versions/01_live_zigbee/ZIGBEE_PROTOCOL.md` | Module 0 live-Zigbee release snapshot — Preserved Module 0 baseline Zigbee protocol description. |
+| `Module0/versions/01_live_zigbee/dashboard.html` | Module 0 live-Zigbee release snapshot — Read-only LAN dashboard page for the preserved Module 0 baseline. |
+| `Module0/versions/01_live_zigbee/immortals-receiver.service` | Module 0 live-Zigbee release snapshot — systemd unit for the gateway service under its installed name. |
+| `Module0/versions/01_live_zigbee/main.py` | Module 0 live-Zigbee release snapshot — Preserved Zigbee gateway and read-only LAN dashboard application. |
+| `Module0/versions/01_live_zigbee/project.md` | Module 0 live-Zigbee release snapshot — Preserved original Module 0 baseline release notes and deployment locations. |
+| `Module0/versions/01_live_zigbee/receiver.py` | Module 0 live-Zigbee release snapshot — Compatibility launcher for the original receiver.py command. |
+| `Module0/versions/01_live_zigbee/receiver_config.json` | Module 0 live-Zigbee release snapshot — Preserved Module 0 serial/radio/dashboard configuration. |
+| `Module0/versions/01_live_zigbee/requirements.txt` | Module 0 live-Zigbee release snapshot — Python dependency list for the preserved Module 0 baseline release. |
+| `Module0/versions/01_live_zigbee/sync.py` | Module 0 live-Zigbee release snapshot — Source-only synchronization helper for the preserved Module 0 baseline release. |
 
 ## Documentation — `docs/`
 
@@ -421,6 +421,7 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/development/organization/2026-11-20-legacy-report-move.json` | Move record for relocating the 2025 legacy project report into archive/references/. |
 | `docs/development/organization/2026-12-09-moves.json` | Move record mapping retired guides, relocated research files and local bench photos from the 9 December 2026 organization. |
 | `docs/development/organization/2026-12-10-dashboard-move.md` | Record of the 10 December 2026 dashboard/website folder rename. |
+| `docs/development/organization/2026-12-16-module-root-renames.json` | Move record for renaming the component roots Sender, Receiver, Sender_v2 and Receiver_v2 to Module1, Module0, Module1_v2 and Module0_v2. |
 | `docs/development/organization/2026-12-16-module2-ui-additional-moves.json` | Move record for the two additional supplied Module 2 camera-reference renders renamed to role-based names in docs/planning/ui/module2-tab/. |
 | `docs/development/organization/2026-12-16-moves.json` | Move record for the 16 December 2026 consolidation of loose root planning, CAD and UI files (targets updated after the same-day UI/brand nesting); also records the two superseded STL exports. |
 | `docs/development/organization/2026-12-16-ui-brand-moves.json` | Move record for nesting the Module 2 UI renders into docs/planning/ui/module2-tab/ and moving the three brand source PNGs out of the root into docs/planning/ui/brand/. |

@@ -8,8 +8,8 @@ from pathlib import Path,PurePosixPath
 import paramiko
 ROOT=Path(__file__).resolve().parent
 HOST,REMOTE,PIN={
- 'Sender_v2':('192.168.137.88','/home/pi/Desktop/Immortals_Monitor_v2','451ef3f32e84752ed6a654d74e5e684c'),
- 'Receiver_v2':('immortals-recv.local','/home/pi/Desktop/AMAR_Receiver_v2','c089f27e5237d13e6418f6bb45279457')
+ 'Module1_v2':('192.168.137.88','/home/pi/Desktop/Immortals_Monitor_v2','451ef3f32e84752ed6a654d74e5e684c'),
+ 'Module0_v2':('immortals-recv.local','/home/pi/Desktop/AMAR_Receiver_v2','c089f27e5237d13e6418f6bb45279457')
 }[ROOT.name]
 EXCLUDED={'__pycache__','.venv','venv','logs','module1-media','settings.json','latest_readings.json','last_packet.json','source-sha256.json'}
 

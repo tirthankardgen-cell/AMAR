@@ -12,15 +12,15 @@ import paramiko
 ROOT=Path(__file__).resolve().parent
 ROLE=ROOT.name
 HOST,REMOTE,PIN={
-    'Sender':('192.168.137.88','/home/pi/Desktop/Immortals_Monitor','451ef3f32e84752ed6a654d74e5e684c'),
-    'Receiver':('immortals-recv.local','/home/pi/Desktop/Immortals_Receiver','c089f27e5237d13e6418f6bb45279457')
+    'Module1':('192.168.137.88','/home/pi/Desktop/Immortals_Monitor','451ef3f32e84752ed6a654d74e5e684c'),
+    'Module0':('immortals-recv.local','/home/pi/Desktop/Immortals_Receiver','c089f27e5237d13e6418f6bb45279457')
 }[ROLE]
 EXCLUDED={'__pycache__','.venv','venv','logs','settings.json','latest_readings.json',
           'last_packet.json','source-sha256.json','.receiver.lock'}
 
 
 def sources(refresh=False):
-    if ROLE=='Sender' and refresh:
+    if ROLE=='Module1' and refresh:
         latest=ROOT/'versions/02_latest_zigbee'
         latest.mkdir(parents=True,exist_ok=True)
         for name in ('main.py','pi5_sensor_monitor.py','requirements.txt','zigbee_config.json','ZIGBEE_PROTOCOL.md'):

@@ -8,10 +8,10 @@ AMAR is an offline-first Raspberry Pi system for multilingual health screening a
 
 | Hardware | Responsibility | Build and implementation |
 |---|---|---|
-| Module 1 — Raspberry Pi 5 main unit | Owns patient sessions, acquisition, module connections and the Zigbee outbox. Hosts the planned offline inference workflow. | [Main-unit wiring](docs/hardware/MODULE1_MAIN_WIRING.md) and [headless Module 1](Sender_v2/MODULE1.md) |
+| Module 1 — Raspberry Pi 5 main unit | Owns patient sessions, acquisition, module connections and the Zigbee outbox. Hosts the planned offline inference workflow. | [Main-unit wiring](docs/hardware/MODULE1_MAIN_WIRING.md) and [headless Module 1](Module1_v2/MODULE1.md) |
 | Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Fullscreen operator kiosk with offline registration, encounter drafts, guided measurements and review. | [Touchscreen app](Module2_Tab/README.md), [Pi screenshots](artifacts/screenshots/module2/2026-12-10/README.md) and [tab wiring](docs/hardware/MODULE2_TAB_WIRING.md) |
 | Module 3 — ESP32 weight and height station | Four load cells, HX711 and VL53L0X. Bench firmware streams over USB and BLE. Weight calibration awaits the mount. | [Station wiring](docs/hardware/MODULE3_SCALE_WIRING.md) and [ESP32 firmware](Module3_Scale/README.md) |
-| Module 0 — gateway | Receives Zigbee records from the AMAR Field Unit (Modules 1–3), persists them and owns Firebase uploads. | [Gateway guide](Receiver_v2/README.md) |
+| Module 0 — gateway | Receives Zigbee records from the AMAR Field Unit (Modules 1–3), persists them and owns Firebase uploads. | [Gateway guide](Module0_v2/README.md) |
 | AMAR Connect | Continuous patient directory, full encounter histories, ECG strips, transcripts and PDF reports. Independent Git/Vercel checkout in `AMAR-Connect/`. | [Open AMAR Connect](https://amar-connect.vercel.app/) · [Website guide](https://github.com/tirthankardgen-cell/AMAR-Connect/blob/main/README.md) |
 
 The [master project plan](docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) defines requirements and acceptance. The [implementation status](docs/planning/IMPLEMENTATION_STATUS.md) identifies what has been demonstrated. Start a build with the [hardware guides](docs/hardware/README.md) and [current stock inventory](docs/hardware/bom/Inventory.md).

@@ -485,7 +485,7 @@ The current wiring guide includes DHT22 and BMP180, but these are prototype/envi
 
 The supplied goal file specifies preserving prior versions and keeping the runnable Module 1 project on the Module 1 Pi under `/home/pi/Desktop/Immortals_Monitor` for the earlier sensor-monitor stage. Later v2 notes specify separate v2 deployment folders:
 
-- Laptop: `Sender_v2` and `Receiver_v2` inside the existing project parent folder.
+- Laptop: `Module1_v2` and `Module0_v2` inside the existing project parent folder.
 - Module 1 Pi v2: `/home/pi/Desktop/Immortals_Monitor_v2`.
 - Module 2 kiosk, owner update 10 December 2026. The laptop sources are in [Module2_Tab](../../Module2_Tab/README.md) and the Zero 2 W launches the matching release at `/home/pi/Desktop/Immortals_Tab`. The operator UI follows the dashboard theme and supports English plus all 22 scheduled Indian languages. The current release scope is the tab UI and offline workflow. The display uses mini-HDMI with touch on a separate USB data connection. [Workflow brief](AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md) · [Pi screen gallery](../../artifacts/screenshots/module2/2026-12-10/README.md)
 - Module 0 Pi v2: `/home/pi/Desktop/Immortals_Receiver_v2`.
@@ -493,7 +493,7 @@ The supplied goal file specifies preserving prior versions and keeping the runna
 - Laptop-only access notes were requested under `.work/PI_ACCESS.md`; keep credentials out of public project documentation and source control.
 - Keep original versions and backups. Retain the legacy sensor-only source, the latest verified Zigbee release, and an independent next-upgrade copy.
 - Synchronize source copies between laptop and the corresponding Pi and verify hashes. Do not copy platform-specific virtual environments between systems.
-- The source documents refer to `Sender/project.md`, `Receiver/project.md`, `Receiver/UPGRADE_NOTES.md`, `Receiver/ZIGBEE_PROTOCOL.md`, `Sender/UI_UPDATE_NOTES.md`, `Sender_v2/README.md`, `Receiver_v2/README.md`, and `Sender_v2/ZIGBEE_PROTOCOL.md` as detailed implementation references. These files were not among the three source documents consolidated here, so their contents are not independently reproduced unless present in the supplied upgrade plan.
+- The source documents refer to `Module1/project.md`, `Module0/project.md`, `Module0/UPGRADE_NOTES.md`, `Module0/ZIGBEE_PROTOCOL.md`, `Module1/UI_UPDATE_NOTES.md`, `Module1_v2/README.md`, `Module0_v2/README.md`, and `Module1_v2/ZIGBEE_PROTOCOL.md` as detailed implementation references. These files were not among the three source documents consolidated here, so their contents are not independently reproduced unless present in the supplied upgrade plan.
 
 ## 12. Implementation roadmap
 
@@ -770,7 +770,7 @@ User requirements, including follow-up instructions:
 
 ## Patient-recording v2 stage — 12 November 2026
 
-- Preserve existing versions. Create `Sender_v2` and `Receiver_v2` inside the
+- Preserve existing versions. Create `Module1_v2` and `Module0_v2` inside the
   current laptop parent folder and separate v2 folders on the correct Pis.
 - Design for health checkups in remote places: Module 1 has no internet/Firebase
   connection; only the gateway has Firebase access. Bidirectional Zigbee carries
@@ -915,11 +915,11 @@ restart. A separate `patient_uuid` remains available internally. This supersedes
 the earlier proposal to use UUIDs as the primary/displayed patient ID. Duplicate
 names remain distinct. Submission and monitoring-session IDs are separate UUIDs.
 
-The laptop parent folder is unchanged. New releases are in `Sender_v2` and
-`Receiver_v2`; deployed folders are `/home/pi/Desktop/Immortals_Monitor_v2` and
+The laptop parent folder is unchanged. New releases are in `Module1_v2` and
+`Module0_v2`; deployed folders are `/home/pi/Desktop/Immortals_Monitor_v2` and
 `/home/pi/Desktop/Immortals_Receiver_v2`. Original versions are preserved. See
-[Module 1 v2](Sender_v2/README.md), [Module 0 gateway v2](Receiver_v2/README.md), and
-[patient protocol](Sender_v2/ZIGBEE_PROTOCOL.md).
+[Module 1 v2](Module1_v2/README.md), [Module 0 gateway v2](Module0_v2/README.md), and
+[patient protocol](Module1_v2/ZIGBEE_PROTOCOL.md).
 
 Persistent outboxes retain patient association and original capture times.
 Gateway acceptance means durable local storage; Firebase completion is a
@@ -968,9 +968,9 @@ The current source and release notes describe:
 - **Current transport:** a live Zigbee protocol with independent acquisition,
   radio, and display workers, plus explicit freshness and signal-quality handling.
 
-See [Module 1 project](Sender/project.md), [Module 0 project](Receiver/project.md),
-[current release notes](Receiver/UPGRADE_NOTES.md), and
-[current Zigbee protocol](Receiver/ZIGBEE_PROTOCOL.md) for the existing implementation.
+See [Module 1 project](Module1/project.md), [Module 0 project](Module0/project.md),
+[current release notes](Module0/UPGRADE_NOTES.md), and
+[current Zigbee protocol](Module0/ZIGBEE_PROTOCOL.md) for the existing implementation.
 
 ## Phase 1 — Patient UI, Firebase gateway, and website
 
@@ -991,7 +991,7 @@ environmental cards along the right edge. It uses Demo Patient / DEMO-001
 placeholders. The MLX90614 surface measurement appears under patient vitals as
 body temperature, explicitly labelled infrared surface. This deployed layout
 increment precedes the patient-selection/registration and Firebase work below.
-See [Module 1 UI release notes](Sender/UI_UPDATE_NOTES.md) for verification.
+See [Module 1 UI release notes](Module1/UI_UPDATE_NOTES.md) for verification.
 
 ### 1. Target architecture
 
@@ -1388,7 +1388,7 @@ and sensor readings.
 ### 6. Implementation and deployment sequence
 
 1. Start from the verified Phase 1 Module 1/Module 0 data contract. Use the independent
-   `Sender/versions/03_next_upgrade` workspace for Module 1 upgrade development and
+   `Module1/versions/03_next_upgrade` workspace for Module 1 upgrade development and
    refresh its baseline to Phase 1 before adding speech features. The patient UI
    changes themselves are delivered in Phase 1.
 2. Connect and verify the external microphone on the Module 1 Pi.
@@ -1646,7 +1646,7 @@ Validation completed for this update: 11 model/profile tests and 9 Firestore
 emulator tests passed, including simultaneous registration, public access,
 atomic counters, rejected edits, and deletion isolation. Lint, type checking,
 and the production build passed. A real browser created a temporary patient
-without sign-in, verified its Sender_v2-style ID, deleted it, and confirmed
+without sign-in, verified its Module1_v2-style ID, deleted it, and confirmed
 Firestore returned 404. Desktop viewport checks passed at 1280×600 and
 1440×800; mobile width was checked at 390 pixels. The 1200×630 sharing image,
 page metadata, icons, and manifest were also checked.

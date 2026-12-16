@@ -153,7 +153,7 @@ Pi power enters through USB-C, the boot card uses the microSD slot and the XBee 
 | CP2102 to Module 1 XBee on the carrier | TXD to XBee DIN, XBee DOUT to RXD, common GND. These traces are already on a fitted carrier. Attach its matching antenna. Leave the Pi header UARTs available for GPS and isolated ECG. |
 | Module 1 antenna to gateway antenna | Over Zigbee to the second XBee on the separately powered gateway USB/CP2102 carrier. Both serial configurations use 115200 baud. On battery, send a dummy record and observe a durable gateway acknowledgement at the Pi 5. |
 
-Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. ECG-derived rate belongs to the ECG source. [Module 1 ECG and sensor workers](../../Sender_v2/main.py) · [Module 1 radio configuration](../../Sender_v2/zigbee_config.json) · [Gateway radio configuration](../../Receiver_v2/receiver_config.json)
+Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. ECG-derived rate belongs to the ECG source. [Module 1 ECG and sensor workers](../../Module1_v2/main.py) · [Module 1 radio configuration](../../Module1_v2/zigbee_config.json) · [Gateway radio configuration](../../Module0_v2/receiver_config.json)
 
 ## Earlier sensors still polled by Module 1 v2
 
@@ -163,7 +163,7 @@ Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. 
 | DHT22 (room temperature/humidity) | VCC to pin 1, GND to pin 6, DATA to pin 7 / GPIO4. A bare sensor needs a 4.7–10 kΩ pull-up from DATA to 3.3 V. Check for a fitted pull-up on a breakout. Leave NC open. No stock row. |
 | HW-691 / MLX90614 (surface temperature) | On the earlier main unit, compatible VIN to pin 1, GND to pin 6, SDA to pin 3, SCL to pin 5. Expected 0x5A. The proposed build places the inventoried GY-906 on Module 2. |
 
-The current automatic recording gate expects these groups. Changing which sensors are fitted requires matching software and a recording test with the actual sensor set. [Master sensor baseline](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Module 1 v2](../../Sender_v2/README.md)
+The current automatic recording gate expects these groups. Changing which sensors are fitted requires matching software and a recording test with the actual sensor set. [Master sensor baseline](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Module 1 v2](../../Module1_v2/README.md)
 
 ## Proposed GPS and accessory links
 

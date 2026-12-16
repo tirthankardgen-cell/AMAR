@@ -14,7 +14,7 @@ import unittest
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT/'Receiver_v2'))
+sys.path.insert(0, str(ROOT/'Module0_v2'))
 from patient_common import Store, event, merge, profile, utc_now
 from patient_gateway import PatientGateway, cloud_profile
 

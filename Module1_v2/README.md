@@ -4,7 +4,7 @@
 It reuses Module 1's sensor processing, patient store and Zigbee protocol.
 The desktop release described below is preserved for rollback.
 
-Updated 12 November 2026. This is the new Module 1 release. The original `Sender`
+Updated 12 November 2026. This is the new Module 1 release. The preserved Module 1 baseline folder `Module1`
 folder and the deployed `/home/pi/Desktop/Immortals_Monitor` remain preserved.
 
 AMAR is intended for health checkups in remote places. The touch-only Module 1
@@ -134,7 +134,7 @@ the rest of the directory keeps moving.
 
 ## Files and deployment
 
-Laptop: `D:\PROJECTS\Immortals\Sender_v2`
+Laptop: `D:\PROJECTS\Immortals\Module1_v2`
 
 Pi: `/home/pi/Desktop/Immortals_Monitor_v2`
 

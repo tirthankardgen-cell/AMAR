@@ -15,9 +15,9 @@ from unittest.mock import patch
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
-GATEWAY = ROOT/'Receiver_v2'
+GATEWAY = ROOT/'Module0_v2'
 sys.path.insert(0,str(GATEWAY))
-sys.path.insert(0,str(ROOT/'Sender_v2'))
+sys.path.insert(0,str(ROOT/'Module1_v2'))
 from patient_common import Store, Assembler, frames, event, profile, utc_now
 from patient_sender import PatientSender
 try:

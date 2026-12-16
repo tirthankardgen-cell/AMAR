@@ -1,8 +1,8 @@
 > Current live-transport release - 11 November 2026: see [UPGRADE_NOTES.md](UPGRADE_NOTES.md) for the owner-requested version folders, source synchronization, baud settings and final verification. Both modules and apps use 115200 baud; live v2 batches replace full-wave snapshots. Historical 9600-baud/5-second/60-second figures below describe earlier stages, not the active release. The current protocol is [ZIGBEE_PROTOCOL.md](ZIGBEE_PROTOCOL.md).
 
-# Immortals Zigbee receiver
+# AMAR Zigbee receiver
 
-The receiver Pi collects wireless sensor snapshots from the Immortals sender Pi,
+The receiver Pi collects wireless sensor snapshots from the AMAR sender Pi,
 validates and reconstructs them, and serves a read-only dashboard to the laptop.
 No sensors are acquired on this Pi, and no receiver software is installed on the
 sender Pi. The original terminal receiver is preserved under `reference/`.
@@ -17,7 +17,7 @@ sender Pi. The original terminal receiver is preserved under `reference/`.
 | JSON API | <http://immortals-recv.local:8080/api/readings> |
 | Receiver project | `/home/pi/Desktop/Immortals_Receiver` |
 | Receiver runtime | `/home/pi/Desktop/Immortals_Receiver/.venv/bin/python` |
-| Laptop source | `D:\PROJECTS\Immortals\Receiver` |
+| Laptop source | `D:\PROJECTS\Immortals\Module0` |
 | Boot service | `immortals-receiver.service` |
 | Sender project | `/home/pi/Desktop/Immortals_Monitor` on the other Pi |
 | Sender SSH | `ssh pi@192.168.137.88` (laptop hotspot) |

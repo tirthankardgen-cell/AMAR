@@ -26,7 +26,7 @@ The changes are confined to `Dashboard` in `main.py`. Sensor acquisition,
 processing, source freshness, Zigbee payloads, worker scheduling, and startup are
 identical to the pre-update code by AST comparison.
 
-The laptop source is `D:\PROJECTS\Immortals\Sender`; the sender Pi runs
+The laptop source is `D:\PROJECTS\Immortals\Module1`; the sender Pi runs
 `/home/pi/Desktop/Immortals_Monitor/main.py` through the existing desktop startup.
 `versions/02_latest_zigbee/main.py` is refreshed from the active root by `sync.py`.
 The sensor-only version and independent `03_next_upgrade` baseline are retained.

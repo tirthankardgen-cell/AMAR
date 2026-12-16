@@ -550,11 +550,11 @@ class HubTests(unittest.TestCase):
             self.assertTrue(all(not sensor['values'] for sensor in event['reading']['sensors'].values()))
             self.assertEqual(event['reading']['module2']['event_id'], event['request_id'])
 
-    @unittest.skipUnless((BASE.parent/'Receiver_v2'/'main.py').is_file(), 'Gateway source is separate on the Pi')
+    @unittest.skipUnless((BASE.parent/'Module0_v2'/'main.py').is_file(), 'Gateway source is separate on the Pi')
     def test_unchanged_gateway_durably_accepts_record_and_extension(self):
-        sys.path.insert(0, str(BASE.parent/'Receiver_v2'))
+        sys.path.insert(0, str(BASE.parent/'Module0_v2'))
         from patient_gateway import PatientGateway
-        spec = importlib.util.spec_from_file_location('module1_test_receiver', BASE.parent/'Receiver_v2'/'main.py')
+        spec = importlib.util.spec_from_file_location('module1_test_receiver', BASE.parent/'Module0_v2'/'main.py')
         receiver = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(receiver)
         ctx = self.session()

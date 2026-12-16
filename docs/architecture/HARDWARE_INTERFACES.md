@@ -2,10 +2,10 @@
 
 | Endpoint | Ownership | Transport and implementation |
 |---|---|---|
-| Module 1 — Raspberry Pi 5 main unit | Patient ID, session, vitals, event identity and durable Module 1 outbox | The headless service sends immutable v3 records over Zigbee, owns the tab Wi-Fi AP and receives scale BLE. [Module 1 contract](../../Sender_v2/MODULE1.md) |
+| Module 1 — Raspberry Pi 5 main unit | Patient ID, session, vitals, event identity and durable Module 1 outbox | The headless service sends immutable v3 records over Zigbee, owns the tab Wi-Fi AP and receives scale BLE. [Module 1 contract](../../Module1_v2/MODULE1.md) |
 | Module 2 — Raspberry Pi Zero 2 W touchscreen tab | Captures images, stereo audio, notes and surface temperature for the selected patient | Module 1 serves authenticated Wi-Fi media and display requests and Bluetooth RFCOMM control. Tab client implementation and physical pairing are open. [Tab wiring](../hardware/MODULE2_TAB_WIRING.md) |
 | Module 3 — ESP32 weight and height station | Takes bridge and distance samples and publishes raw readings and quality | Module 1 subscribes to the calibrated BLE packets from the configured station. Actual Pi reception, fixture calibration and patient-bound bench capture are open. [Firmware contract](../../Module3_Scale/README.md) |
-| Module 0 gateway | Persists incoming submissions and owns Firebase credentials | Gateway acceptance follows durable local storage. Cloud completion is a separate acknowledgement. [Gateway protocol](../../Receiver_v2/ZIGBEE_PROTOCOL.md) |
+| Module 0 gateway | Persists incoming submissions and owns Firebase credentials | Gateway acceptance follows durable local storage. Cloud completion is a separate acknowledgement. [Gateway protocol](../../Module0_v2/ZIGBEE_PROTOCOL.md) |
 
 ## ECG acquisition on Module 1
 

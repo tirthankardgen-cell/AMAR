@@ -1,9 +1,9 @@
 # AMAR Module 0 gateway v2 — Zigbee/Firebase gateway
 
-Updated 15 December 2026. Laptop: `D:\PROJECTS\Immortals\Receiver_v2`.
+Updated 15 December 2026. Laptop: `D:\PROJECTS\Immortals\Module0_v2`.
 Pi: `/home/module0/Desktop/Immortals_Receiver_v2`.
 The current gateway is the Module 0 Raspberry Pi 5, reachable as `module0.local`
-(user `module0`). The original `Receiver` folder and
+(user `module0`). The preserved Module 0 baseline folder `Module0` and
 `/home/pi/Desktop/Immortals_Receiver` remain preserved. The enabled service is
 `immortals-receiver-v2.service`; the old gateway service is retained but disabled.
 The private SSH password is kept in the laptop's `.work/PI_ACCESS.md` note and is

@@ -244,8 +244,8 @@ Do not invent fixed fuse/regulator ratings before the pack, modem carrier and cu
 
 Before coding, inspect the current implementations and their README/validation records:
 
-- `Sender_v2/` — Module 1 source and protocol.
-- `Receiver_v2/` — Module 0 gateway source and protocol.
+- `Module1_v2/` — Module 1 source and protocol.
+- `Module0_v2/` — Module 0 gateway source and protocol.
 - `Module2_Tab/` — Module 2 local UI and links.
 - `Module3_Scale/` — Module 3 firmware and BLE contract.
 - `docs/hardware/MODULE1_MAIN_WIRING.md` and `docs/hardware/README.md` — current hardware assumptions.
@@ -558,7 +558,7 @@ Use explicit unknown/stale status if a source cannot be reached. Never infer “
 
 The engineering agent must work in this order, not immediately generate guessed wiring/code:
 
-1. **Inspect first:** read project master/status/log and current Sender_v2/Receiver_v2 source, deployment configs, test suites, protocol docs and live service/network state. Distinguish repo evidence from actual hardware proof.
+1. **Inspect first:** read project master/status/log and current Module1_v2/Module0_v2 source, deployment configs, test suites, protocol docs and live service/network state. Distinguish repo evidence from actual hardware proof.
 2. **Report the network prerequisite:** state whether Module 0 has a public/reachable endpoint, who controls the Ethernet router and whether direct inbound UDP is permitted. Do not mark direct LTE as proven until tested from outside the gateway LAN.
 3. **Report exact hardware choices:** identify modem/carrier SKU, SIM format, LTE bands, antenna(s), input supply and current budget. Do not guess from marketplace titles.
 4. **Produce a circuit/BOM revision:** use the actual battery and regulator specifications; show a fused/protected supply path and separate signal/data path; do not disturb the XBee circuit.
@@ -601,8 +601,8 @@ The engineering agent must work in this order, not immediately generate guessed 
 - `docs/planning/IMPLEMENTATION_STATUS.md` — dated implementation status, Module 0 service and remaining acceptance gaps.
 - `docs/hardware/MODULE1_MAIN_WIRING.md` — Module 1 battery, Pi 5, XBee, power branches and current hardware assumptions.
 - `docs/hardware/README.md` — module guide index.
-- `Sender_v2/` — Module 1 data/patient/protocol contracts, tests and validation.
-- `Receiver_v2/` — Module 0 gateway store/cloud sync, tests and validation.
+- `Module1_v2/` — Module 1 data/patient/protocol contracts, tests and validation.
+- `Module0_v2/` — Module 0 gateway store/cloud sync, tests and validation.
 - `docs/development/development.md` — append-only development decisions and test evidence.
 
 If the repository layout has changed, discover the current paths; do not create duplicate documentation folders merely to match these names.
