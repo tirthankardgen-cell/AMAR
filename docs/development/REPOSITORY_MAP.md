@@ -103,7 +103,7 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | Path | Purpose |
 |---|---|
 | `Module2_Tab/README.md` | Module 2 touchscreen app guide: screens, offline workflow, kiosk/hardware setup, diagnostics, i18n and check commands. |
-| `Module2_Tab/app.py` | GTK 3 kiosk application shell: startup splash, state store, link/hardware polling and screen navigation. |
+| `Module2_Tab/app.py` | GTK 3 kiosk application shell: startup splash, state store, link/hardware polling, screen navigation and developer kiosk exit. |
 | `Module2_Tab/encounters.py` | Touchscreen encounter, acquisition, review and delivery pages. |
 | `Module2_Tab/fonts/Manrope-Bold.ttf` | Bundled Manrope Bold font for offline kiosk headings. |
 | `Module2_Tab/fonts/Manrope-LICENSE.txt` | SIL Open Font License for the bundled Manrope fonts. |
@@ -121,23 +121,29 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/icons/chevron.svg` | SVG UI icon: navigation chevron (Lucide, bundled offline). |
 | `Module2_Tab/icons/clock.svg` | SVG UI icon: time and history (Lucide, bundled offline). |
 | `Module2_Tab/icons/cloud.svg` | SVG UI icon: cloud sync state (Lucide, bundled offline). |
+| `Module2_Tab/icons/database.svg` | SVG UI icon: local storage and system information (Lucide, bundled offline). |
 | `Module2_Tab/icons/delete.svg` | SVG UI icon: delete action (Lucide, bundled offline). |
+| `Module2_Tab/icons/file-text.svg` | SVG UI icon: document capture permission row (Lucide, bundled offline). |
 | `Module2_Tab/icons/flask.svg` | SVG UI icon: laboratory result / measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/folder-user.svg` | SVG UI icon: patient records directory (Lucide, bundled offline). |
 | `Module2_Tab/icons/gear.svg` | SVG UI icon: settings gear (Lucide, bundled offline). |
 | `Module2_Tab/icons/globe.svg` | SVG UI icon: language and network (Lucide, bundled offline). |
+| `Module2_Tab/icons/grid.svg` | SVG UI icon: camera framing grid overlay (Lucide, bundled offline). |
 | `Module2_Tab/icons/height.svg` | SVG UI icon: height measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/hr.svg` | SVG UI icon: heart-rate measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/keyboard.svg` | SVG UI icon: on-screen keyboard and language input (Lucide, bundled offline). |
 | `Module2_Tab/icons/layers.svg` | SVG UI icon: layers / summary card and system information (Lucide, bundled offline). |
 | `Module2_Tab/icons/map-pin.svg` | SVG UI icon: location and GPS state (Lucide, bundled offline). |
 | `Module2_Tab/icons/mic.svg` | SVG UI icon: microphone input (Lucide, bundled offline). |
+| `Module2_Tab/icons/minus.svg` | SVG UI icon: unavailable / neutral module status (Lucide, bundled offline). |
+| `Module2_Tab/icons/monitor-off.svg` | SVG UI icon: disconnected main-unit status with diagonal strike (Lucide, bundled offline). |
 | `Module2_Tab/icons/monitor.svg` | SVG UI icon: main-unit monitoring and display-unit status (Lucide, bundled offline). |
 | `Module2_Tab/icons/notes.svg` | SVG UI icon: operator notes (Lucide, bundled offline). |
 | `Module2_Tab/icons/play.svg` | SVG UI icon: start recording / resume (Lucide, bundled offline). |
 | `Module2_Tab/icons/records.svg` | SVG UI icon: patient records (Lucide, bundled offline). |
 | `Module2_Tab/icons/screening.svg` | SVG UI icon: start screening action (Lucide, bundled offline). |
 | `Module2_Tab/icons/settings.svg` | SVG UI icon: app settings / system settings (Lucide, bundled offline). |
+| `Module2_Tab/icons/shield-check.svg` | SVG UI icon: camera privacy assurance row (Lucide, bundled offline). |
 | `Module2_Tab/icons/shift.svg` | SVG UI icon: next/previous navigation (Lucide, bundled offline). |
 | `Module2_Tab/icons/spo2.svg` | SVG UI icon: SpO2 measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/sync.svg` | SVG UI icon: synchronization and refresh state (Lucide, bundled offline). |
@@ -146,6 +152,7 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/icons/volume-2.svg` | SVG UI icon: buzzer/audio on (Lucide, bundled offline). |
 | `Module2_Tab/icons/volume-x.svg` | SVG UI icon: buzzer/audio muted (Lucide, bundled offline). |
 | `Module2_Tab/icons/weight.svg` | SVG UI icon: weight measurement (Lucide, bundled offline). |
+| `Module2_Tab/icons/zap.svg` | SVG UI icon: camera flash control (Lucide, bundled offline). |
 | `Module2_Tab/install_kiosk.py` | Installs the Module 2 hardware/kiosk configuration with a versioned rollback directory. |
 | `Module2_Tab/instruments.py` | Display capabilities and measurement quality checks; results require a fresh source observation. |
 | `Module2_Tab/kiosk/amar-tab.desktop` | Desktop entry that launches the AMAR touchscreen kiosk through kiosk/session.sh. |
@@ -455,6 +462,7 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/planning/ui/brand/amar-app-icon.png` | Source square AMAR app icon/favicon; input to favicon, Next.js app icons and PWA icons (original: amar-favicon.png). |
 | `docs/planning/ui/brand/amar-lockup-ecg.png` | Source AMAR name lockup with ECG accent; input to brand assets and social preview (original: AMAR Medical Logo with ECG Accent.png). |
 | `docs/planning/ui/brand/amar-wordmark.png` | Source AMAR+ Medical Technology wordmark with cross; input to AMAR-Connect scripts/generate-brand-assets.mjs and the root README logo (original: AMAR+ Medical Technology Logo.png). |
+| `docs/planning/ui/module2-tab/AMAR Field Unit System Settings.png` | Supplied Module 2 Device & System Settings reference render (AMAR Field Unit panel, System Information card and bottom action bar). |
 | `docs/planning/ui/module2-tab/camera-permission.png` | Supplied Module 2 camera permission/consent screen reference render (original: AMAR Camera Permission Screen.png). |
 | `docs/planning/ui/module2-tab/hardware-diagnostics.png` | Supplied Module 2 Tab Hardware diagnostics reference render (original: Tab Hardware Diagnostics Dashboard.png). |
 | `docs/planning/ui/module2-tab/kiosk-dashboard.png` | Supplied Module 2 kiosk home-screen reference render (original: AMAR Screening Kiosk Dashboard.png). |
@@ -672,6 +680,59 @@ Tracked evidence summaries and the allowlisted Module 2 kiosk screenshot galleri
 | `artifacts/screenshots/module2/2026-12-16/weight-station-live.png` | Module 2 kiosk capture (16 December 2026) of the live weight station screen. |
 | `artifacts/screenshots/module2/2026-12-16/weight-station-offline-scrolled.png` | Module 2 kiosk capture (16 December 2026) of the scrolled offline weight station screen. |
 | `artifacts/screenshots/module2/2026-12-16/weight-station-offline.png` | Module 2 kiosk capture (16 December 2026) of the offline weight station screen. |
+| `artifacts/screenshots/module2/2026-12-17/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 17 December 2026. |
+| `artifacts/screenshots/module2/2026-12-17/ai-review.png` | Module 2 kiosk capture (17 December 2026) of the AI-assisted review/suggestions screen. |
+| `artifacts/screenshots/module2/2026-12-17/aim-light-confirm.png` | Module 2 kiosk capture (17 December 2026) of the aiming-light confirmation dialog. |
+| `artifacts/screenshots/module2/2026-12-17/camera-consent.png` | Module 2 kiosk capture (17 December 2026) of the camera subject-consent step before live preview. |
+| `artifacts/screenshots/module2/2026-12-17/camera-live.png` | Module 2 kiosk capture (17 December 2026) of the camera live preview with framing controls. |
+| `artifacts/screenshots/module2/2026-12-17/camera-permission.png` | Module 2 kiosk capture (17 December 2026) of the camera consent/permission request screen. |
+| `artifacts/screenshots/module2/2026-12-17/camera-review.png` | Module 2 kiosk capture (17 December 2026) of the captured photo review screen (Retake / Use This Photo). |
+| `artifacts/screenshots/module2/2026-12-17/checklist.png` | Module 2 kiosk capture (17 December 2026) of the test selection checklist. |
+| `artifacts/screenshots/module2/2026-12-17/choose-patient.png` | Module 2 kiosk capture (17 December 2026) of the patient search and selection screen. |
+| `artifacts/screenshots/module2/2026-12-17/conversation.png` | Module 2 kiosk capture (17 December 2026) of the speech conversation/transcript screen. |
+| `artifacts/screenshots/module2/2026-12-17/delete-encounter.png` | Module 2 kiosk capture (17 December 2026) of the delete-encounter confirmation. |
+| `artifacts/screenshots/module2/2026-12-17/device-settings.png` | Module 2 kiosk capture (17 December 2026) of the Device & System Settings screen. |
+| `artifacts/screenshots/module2/2026-12-17/documents-with-photo.png` | Module 2 kiosk capture (17 December 2026) of the documents screen after saving a captured photo. |
+| `artifacts/screenshots/module2/2026-12-17/documents.png` | Module 2 kiosk capture (17 December 2026) of the documents capture and viewing screen. |
+| `artifacts/screenshots/module2/2026-12-17/ecg-gate.png` | Module 2 kiosk capture (17 December 2026) of the ECG readiness/quality gate. |
+| `artifacts/screenshots/module2/2026-12-17/edit-patient.png` | Module 2 kiosk capture (17 December 2026) of the patient edit form. |
+| `artifacts/screenshots/module2/2026-12-17/encounter-history-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled encounter history view. |
+| `artifacts/screenshots/module2/2026-12-17/encounter-history.png` | Module 2 kiosk capture (17 December 2026) of the encounter history view. |
+| `artifacts/screenshots/module2/2026-12-17/guide-bp.png` | Module 2 kiosk capture (17 December 2026) of the blood-pressure guide card (proposed cuff test). |
+| `artifacts/screenshots/module2/2026-12-17/guide-height.png` | Module 2 kiosk capture (17 December 2026) of the height measurement guide. |
+| `artifacts/screenshots/module2/2026-12-17/guide-spo2.png` | Module 2 kiosk capture (17 December 2026) of the SpO2 measurement guide. |
+| `artifacts/screenshots/module2/2026-12-17/guide-temp.png` | Module 2 kiosk capture (17 December 2026) of the body-temperature measurement guide. |
+| `artifacts/screenshots/module2/2026-12-17/guide-weight.png` | Module 2 kiosk capture (17 December 2026) of the weight measurement guide. |
+| `artifacts/screenshots/module2/2026-12-17/guide.png` | Module 2 kiosk capture (17 December 2026) of the measurement guide page (default test overview). |
+| `artifacts/screenshots/module2/2026-12-17/home-after-visit.png` | Module 2 kiosk capture (17 December 2026) of the home screen after a completed visit. |
+| `artifacts/screenshots/module2/2026-12-17/home.png` | Module 2 kiosk capture (17 December 2026) of the home screen (10-11 December layout). |
+| `artifacts/screenshots/module2/2026-12-17/identity-and-consent.png` | Module 2 kiosk capture (17 December 2026) of the patient identity confirmation and consent. |
+| `artifacts/screenshots/module2/2026-12-17/keyboard-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled on-screen keyboard. |
+| `artifacts/screenshots/module2/2026-12-17/keyboard.png` | Module 2 kiosk capture (17 December 2026) of the on-screen keyboard. |
+| `artifacts/screenshots/module2/2026-12-17/language-picker-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled language picker. |
+| `artifacts/screenshots/module2/2026-12-17/language-picker.png` | Module 2 kiosk capture (17 December 2026) of the interface language picker. |
+| `artifacts/screenshots/module2/2026-12-17/leave-encounter.png` | Module 2 kiosk capture (17 December 2026) of the leave-encounter confirmation. |
+| `artifacts/screenshots/module2/2026-12-17/letter-keyboard-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled letter keyboard layout. |
+| `artifacts/screenshots/module2/2026-12-17/letter-keyboard.png` | Module 2 kiosk capture (17 December 2026) of the letter keyboard layout. |
+| `artifacts/screenshots/module2/2026-12-17/notes.png` | Module 2 kiosk capture (17 December 2026) of the operator notes entry screen. |
+| `artifacts/screenshots/module2/2026-12-17/patient-profile.png` | Module 2 kiosk capture (17 December 2026) of the patient profile page. |
+| `artifacts/screenshots/module2/2026-12-17/patient-records.png` | Module 2 kiosk capture (17 December 2026) of the patient records directory. |
+| `artifacts/screenshots/module2/2026-12-17/queue.png` | Module 2 kiosk capture (17 December 2026) of the saved-records queue awaiting sync. |
+| `artifacts/screenshots/module2/2026-12-17/record-again.png` | Module 2 kiosk capture (17 December 2026) of the start/record-again action screen. |
+| `artifacts/screenshots/module2/2026-12-17/recovery.png` | Module 2 kiosk capture (17 December 2026) of the unfinished encounter recovery screen. |
+| `artifacts/screenshots/module2/2026-12-17/registration.png` | Module 2 kiosk capture (17 December 2026) of the patient registration form. |
+| `artifacts/screenshots/module2/2026-12-17/review-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled encounter review screen. |
+| `artifacts/screenshots/module2/2026-12-17/review.png` | Module 2 kiosk capture (17 December 2026) of the encounter review screen. |
+| `artifacts/screenshots/module2/2026-12-17/saved.png` | Module 2 kiosk capture (17 December 2026) of the saved encounter confirmation. |
+| `artifacts/screenshots/module2/2026-12-17/settings-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled app settings screen. |
+| `artifacts/screenshots/module2/2026-12-17/settings.png` | Module 2 kiosk capture (17 December 2026) of the app settings screen. |
+| `artifacts/screenshots/module2/2026-12-17/startup.png` | Module 2 kiosk capture (17 December 2026) of the startup splash screen. |
+| `artifacts/screenshots/module2/2026-12-17/tab-hardware.png` | Module 2 kiosk capture (17 December 2026) of the Tab Hardware diagnostics page. |
+| `artifacts/screenshots/module2/2026-12-17/transcript-correction.png` | Module 2 kiosk capture (17 December 2026) of the transcript correction screen. |
+| `artifacts/screenshots/module2/2026-12-17/weight-station-live-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled live weight station screen. |
+| `artifacts/screenshots/module2/2026-12-17/weight-station-live.png` | Module 2 kiosk capture (17 December 2026) of the live weight station screen. |
+| `artifacts/screenshots/module2/2026-12-17/weight-station-offline-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled offline weight station screen. |
+| `artifacts/screenshots/module2/2026-12-17/weight-station-offline.png` | Module 2 kiosk capture (17 December 2026) of the offline weight station screen. |
 | `artifacts/validation/BOM_RESEARCH_2026-11-16.md` | Tracked 16 November 2026 BOM research validation summary. |
 | `artifacts/validation/PURCHASE_BOM_2026-11-16.md` | Tracked 16 November 2026 purchase-costing validation summary. |
 

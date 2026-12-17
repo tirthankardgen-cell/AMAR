@@ -5,6 +5,7 @@ import base64
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,11 +13,11 @@ import threading
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import App
+from app import App, STATUS_ICON_COLORS
 from instruments import Hardware
 from link import Workers, MainUnit
 from store import Store, now, uid
-from widgets import Gtk, GLib
+from widgets import Gtk, GLib, icon_pixels
 from languages import LANGUAGES
 
 
@@ -230,6 +231,69 @@ def main():
             app.window.get_size()
         )
         assert app.top.get_visible() and app.footer.get_visible()
+        assert re.search(r"\d{1,2}:\d{2} (AM|PM)$", app.home_time.get_text()), app.home_time.get_text()
+        # Header status: no dot; coloured PC/GPS/Cloud icons show real link state.
+        assert not any(
+            isinstance(w, Gtk.Label) and w.get_text() == "●"
+            for w in children(app.main_status[0])
+        )
+        assert app.main_status[1].get_text().endswith(app.t("Disconnected"))
+        assert app.main_status[2].get_pixbuf().get_pixels() == icon_pixels(
+            "monitor-off", 21, STATUS_ICON_COLORS["status-off"]
+        ).get_pixels()
+        assert app.gps_status[1].get_text().endswith(app.t("Unavailable"))
+        assert app.gps_status[2].get_pixbuf().get_pixels() == icon_pixels(
+            "map-pin", 21, STATUS_ICON_COLORS["status-off"]
+        ).get_pixels()
+        assert app.cloud_status[1].get_text().endswith(app.t("Offline"))
+        assert app.cloud_status[2].get_pixbuf().get_pixels() == icon_pixels(
+            "cloud", 21, STATUS_ICON_COLORS["status-off"]
+        ).get_pixels()
+        worker.live = dict(
+            reading=dict(module1=dict(gps=dict(status="fix"))),
+            radio=dict(status="online"),
+        )
+        worker.observed = time.monotonic()
+        app.tick()
+        settle()
+        assert app.main_status[1].get_text().endswith(app.t("Connected"))
+        assert app.main_status[2].get_pixbuf().get_pixels() == icon_pixels(
+            "monitor", 21, STATUS_ICON_COLORS["status-ok"]
+        ).get_pixels()
+        assert app.gps_status[1].get_text().endswith(app.t("Available"))
+        assert app.gps_status[2].get_pixbuf().get_pixels() == icon_pixels(
+            "map-pin", 21, STATUS_ICON_COLORS["status-ok"]
+        ).get_pixels()
+        assert app.cloud_status[1].get_text().endswith(app.t("Online"))
+        assert app.cloud_status[2].get_pixbuf().get_pixels() == icon_pixels(
+            "cloud", 21, STATUS_ICON_COLORS["status-ok"]
+        ).get_pixels()
+        worker.live, worker.observed = {}, 0
+        app.tick()
+        settle()
+        assert app.main_status[2].get_pixbuf().get_pixels() == icon_pixels(
+            "monitor-off", 21, STATUS_ICON_COLORS["status-off"]
+        ).get_pixels()
+        # Header language dropdown shows all languages and applies a selection.
+        app.language_button.clicked()
+        settle()
+        assert app.language_popover.get_visible()
+        assert len(app.language_rows) == len(LANGUAGES) == 23
+        for code, row in app.language_rows.items():
+            assert row.get_visible(), code
+            assert row.get_mapped(), code
+        app.language_list.emit("row-activated", app.language_rows["hi"])
+        settle()
+        assert app.pref["language"] == "hi"
+        assert app.lang_label.get_text().startswith("हिन्दी")
+        assert app.screen == "home"
+        app.language_button.clicked()
+        settle()
+        assert app.language_popover.get_visible()
+        app.language_list.emit("row-activated", app.language_rows["en"])
+        settle()
+        assert app.pref["language"] == "en"
+        assert app.lang_label.get_text() == "English"
         snap("home")
         click("Start Screening")
         snap("choose-patient")
@@ -576,10 +640,15 @@ def main():
             app.hw.local["storage"] = saved_storage
         app.tick()
         app.system_values["time"].set_text("stale")
-        app.tick()
-        settle()
+        settle(0.9)
         clock_text = app.system_values["time"].get_text()
-        assert clock_text != "stale" and "," in clock_text and ":" in clock_text
+        assert clock_text != "stale"
+        assert re.search(
+            r"\d{2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d{2}:\d{2} (AM|PM)$",
+            clock_text,
+        ), clock_text
+        settle(1.4)
+        assert app.system_values["time"].get_text() != clock_text, "Clock did not tick automatically"
         # Footer: Back left; the three real actions on the right.
         assert button("Back").translate_coordinates(app.window, 0, 0)[0] < 120
         for name in ("Refresh Status", "Run Diagnostics", "System Settings"):
@@ -646,6 +715,26 @@ def main():
             isinstance(w, Gtk.CheckButton) and w.get_label() == "Sound feedback"
             for w in children(app.content)
         ), "Sound feedback setting missing"
+        # Developer option: confirm, exit full-screen kiosk mode, then return.
+        expander = next(
+            w
+            for w in children(app.content)
+            if isinstance(w, Gtk.Expander) and w.get_label() == "Developer options"
+        )
+        expander.set_expanded(True)
+        settle()
+        snapshot_dialog(
+            "exit-kiosk-confirm",
+            lambda: button("Exit kiosk mode").clicked(),
+            response=2,
+        )
+        assert not app._kiosk_mode
+        assert app.window.get_decorated()
+        assert app.on_delete_event() is False
+        click("Return to kiosk mode")
+        assert app._kiosk_mode and not app.window.get_decorated()
+        assert app.on_delete_event() is True
+        viewport()
         app.go("languages")
         settle()
         snap("language-picker")

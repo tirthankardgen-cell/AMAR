@@ -52,6 +52,8 @@ The app must continue to support patient selection from the local cache, local c
 - Recover the last safe screen or an explicit “Recover unfinished session?” prompt after an unexpected restart.
 - Use the actual touchscreen dimensions and verify the layout on the deployed display. The current project target includes a 7-inch, 1024 × 600 touchscreen; confirm the exact display model and resolution during integration.
 
+**Superseding update, 17 December 2026:** the developer exit route is a collapsed **Developer options** section in **App Settings** with a confirmation-gated **Exit kiosk mode** action. It unfullscreens the app with decorated window controls until **Return to kiosk mode** is chosen and always returns to kiosk mode on the next launch, leaving the operator taskbar free of a desktop-exit button. The taskbar status icons use green for connected/available/online, amber for connecting/waiting and red for disconnected/unavailable, with a diagonal strike on the main-unit monitor when disconnected; the main-unit status dot is removed. Visible timestamps use 12-hour AM/PM time, and the taskbar language selector opens the full 23-language list and applies the chosen language immediately.
+
 ## 3. Product and interaction principles
 
 1. **One obvious next step:** every screen has one visually dominant primary action.

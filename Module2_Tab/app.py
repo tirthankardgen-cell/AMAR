@@ -30,6 +30,7 @@ from widgets import (
     icon_pixels,
     field_unit_art,
     register_font,
+    clock12,
 )
 from encounters import EncounterScreens
 from instruments import Hardware, celsius_to_fahrenheit, measurement_text
@@ -42,6 +43,11 @@ import tones
 
 VERSION = "1.0"
 STARTUP_MIN_SECONDS = 5.0
+STATUS_ICON_COLORS = {
+    "status-ok": "#46cf8b",
+    "status-wait": "#e2b45a",
+    "status-off": "#ff6b63",
+}
 LANGS = {"en": "English", "bn": "বাংলা", "hi": "हिन्दी"}
 SCALE_STATES = {
     "ready": "Ready",
@@ -60,9 +66,8 @@ def date_text(stamp):
     if not stamp:
         return "—"
     try:
-        return (
-            datetime.fromisoformat(stamp).astimezone().strftime("%d %b %Y · %H:%M:%S")
-        )
+        value = datetime.fromisoformat(stamp).astimezone()
+        return value.strftime("%d %b %Y · ") + clock12(value, seconds=True)
     except ValueError:
         return stamp
 
@@ -103,6 +108,7 @@ class App(EncounterScreens):
         self._storage_checked, self._storage_warned = 0.0, False
         register_font()
         self.set_direction()
+        self._kiosk_mode = True
         self.window = Gtk.Window(title="AMAR — Automated Medical Assessment & Recording")
         icon_path = ASSETS / "icons" / "amar-icon.png"
         self.window.set_icon_from_file(str(icon_path))
@@ -110,7 +116,8 @@ class App(EncounterScreens):
         geometry = screen.get_geometry()
         self.window.set_default_size(geometry.width, geometry.height)
         self.window.set_decorated(False)
-        self.window.connect("delete-event", lambda *_: True)
+        self.window.connect("delete-event", self.on_delete_event)
+        self.window.connect("destroy", self.on_destroy)
         self.root = box(True, 0)
         self.window.add(self.root)
         self.top = css_class(box(spacing=10), "app-header")
@@ -122,7 +129,7 @@ class App(EncounterScreens):
         self.language_button = self.build_language_button()
         self.top.pack_start(self.language_button, False, False, 0)
         self.top.pack_start(box(), True, True, 0)
-        self.main_status = self.status_item("monitor", dot=True)
+        self.main_status = self.status_item("monitor")
         self.gps_status = self.status_item("map-pin")
         self.cloud_status = self.status_item("cloud")
         for index, item in enumerate((self.main_status, self.gps_status, self.cloud_status)):
@@ -204,16 +211,11 @@ class App(EncounterScreens):
         rule.set_valign(Gtk.Align.CENTER)
         return css_class(rule, "header-divider")
 
-    def status_item(self, icon, dot=False):
-        """One compact header status: optional state dot, outline icon, label."""
+    def status_item(self, icon):
+        """One compact header status: state-coloured outline icon and label."""
         item = box(spacing=8)
         item.set_valign(Gtk.Align.CENTER)
         css_class(item, "status-item")
-        marker = None
-        if dot:
-            marker = label("●", "status-dot", False)
-            marker.set_valign(Gtk.Align.CENTER)
-            item.pack_start(marker, False, False, 0)
         image = icon_image(icon, 21, "#f3f8f7")
         image.set_valign(Gtk.Align.CENTER)
         item.pack_start(image, False, False, 0)
@@ -221,7 +223,7 @@ class App(EncounterScreens):
         caption.set_valign(Gtk.Align.CENTER)
         caption.set_ellipsize(Pango.EllipsizeMode.END)
         item.pack_start(caption, False, False, 0)
-        return item, caption, marker
+        return item, caption, image
 
     def build_language_button(self):
         """Quick selector in the taskbar; preferences keep the full picker."""
@@ -241,6 +243,7 @@ class App(EncounterScreens):
         popover = Gtk.Popover.new(button)
         popover.set_border_width(0)
         popover.set_position(Gtk.PositionType.BOTTOM)
+        css_class(popover, "language-popover")
         panel = box(True)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
@@ -257,6 +260,7 @@ class App(EncounterScreens):
             self.language_list.add(row)
         scroll.add(self.language_list)
         panel.add(scroll)
+        panel.show_all()
         popover.add(panel)
         button.set_popover(popover)
         self.language_popover = popover
@@ -312,7 +316,13 @@ class App(EncounterScreens):
             main, state = "Connecting", "status-wait"
         else:
             main, state = "Disconnected", "status-off"
-        self.set_status(self.main_status, main, self.t("Main unit") + "  ", state)
+        self.set_status(
+            self.main_status,
+            main,
+            self.t("Main unit") + "  ",
+            state,
+            "monitor-off" if state == "status-off" else "monitor",
+        )
 
         live = self.worker.live if self.worker.connected else {}
         extras = (live.get("reading") or {}).get("module1", {})
@@ -325,7 +335,13 @@ class App(EncounterScreens):
             gps_state, gps_text = "status-wait", "Waiting"
         else:
             gps_state, gps_text = "status-off", "Unavailable"
-        self.set_status(self.gps_status, gps_text, self.t("GPS") + "  ", gps_state)
+        self.set_status(
+            self.gps_status,
+            gps_text,
+            self.t("GPS") + "  ",
+            gps_state,
+            "map-pin",
+        )
 
         radio = live.get("radio") or {}
         radio_status = str(radio.get("status") or "")
@@ -344,18 +360,21 @@ class App(EncounterScreens):
             "Online" if online else "Offline",
             self.t("Cloud") + "  ",
             "status-ok" if online else "status-off",
+            "cloud",
         )
 
-    def set_status(self, item, value, prefix, state):
-        _row, caption, marker = item
+    def set_status(self, item, value, prefix, state, icon):
+        row, caption, image = item
         text = prefix + self.t(value)
         if caption.get_text() != text:
             caption.set_text(text)
-        if marker:
-            context = marker.get_style_context()
-            for name in ("status-ok", "status-wait", "status-off"):
-                context.remove_class(name)
-            context.add_class(state)
+        row_context = row.get_style_context()
+        for name in ("status-ok", "status-wait", "status-off"):
+            row_context.remove_class(name)
+        row_context.add_class(state)
+        image.set_from_pixbuf(
+            icon_pixels(icon, 21, STATUS_ICON_COLORS[state])
+        )
 
     def update_startup_status(self):
         if self.screen != "startup" or not hasattr(self, "splash_main"):
@@ -392,7 +411,7 @@ class App(EncounterScreens):
         )
         self.home_greeting.set_text(self.t(greeting))
         self.home_date.set_text(now.strftime("%d %b %Y"))
-        self.home_time.set_text(now.strftime("%H:%M"))
+        self.home_time.set_text(clock12(now))
 
     def reflow_greeting(self, _widget, allocation):
         vertical = allocation.width < 780
@@ -646,8 +665,19 @@ class App(EncounterScreens):
         self.scroll.get_vadjustment().set_value(0)
         self.tick()
 
+    def on_delete_event(self, *_):
+        """Block closing in kiosk mode; allow it after a developer exit."""
+        return bool(self._kiosk_mode)
+
+    def on_destroy(self, *_):
+        if not self._kiosk_mode:
+            Gtk.main_quit()
+        return False
+
     def fit_window(self):
         """Return the kiosk window to the display size when the layout allows."""
+        if not self._kiosk_mode:
+            return False
         screen = Gdk.Screen.get_default()
         if screen:
             size = (screen.get_width(), screen.get_height())
@@ -1436,7 +1466,8 @@ class App(EncounterScreens):
             if value.get_text() != storage_text:
                 value.set_text(storage_text)
 
-            clock_text = datetime.now().astimezone().strftime("%d %b %Y, %H:%M")
+            now = datetime.now().astimezone()
+            clock_text = now.strftime("%d %b %Y, ") + clock12(now, seconds=True)
             value = self.system_values["time"]
             if value.get_text() != clock_text:
                 value.set_text(clock_text)
@@ -2109,7 +2140,7 @@ class App(EncounterScreens):
                 try:
                     stamp = datetime.fromisoformat(last_probe[0]).astimezone()
                     self.checked_label.set_text(
-                        self.t("Last checked") + ": " + stamp.strftime("%H:%M")
+                        self.t("Last checked") + ": " + clock12(stamp)
                     )
                 except ValueError:
                     self.checked_label.set_text(self.t("Last checked"))
@@ -2240,6 +2271,80 @@ class App(EncounterScreens):
             "Each encounter requires its own recording consent. Operator accounts are reserved for a later release.",
             "small",
         )
+
+        developer = Gtk.Expander(label=self.t("Developer options"))
+        css_class(developer, "developer-options")
+        dev_body = box(True, 6)
+        dev_body.set_margin_top(6)
+        dev_body.add(
+            label(
+                self.t(
+                    "Leave full-screen kiosk mode for development. The tab returns to kiosk mode on next launch."
+                ),
+                "small",
+            )
+        )
+        self.kiosk_toggle = self.button(
+            "Exit kiosk mode" if self._kiosk_mode else "Return to kiosk mode",
+            self.toggle_kiosk_mode,
+            icon="monitor-off" if self._kiosk_mode else "monitor",
+        )
+        css_class(self.kiosk_toggle, "outline-action")
+        dev_body.add(self.kiosk_toggle)
+        developer.add(dev_body)
+        self.content.add(developer)
+
+    def toggle_kiosk_mode(self):
+        if self._kiosk_mode:
+            self.confirm(
+                "Exit kiosk mode?",
+                "Leave full-screen kiosk mode for development? Window controls are enabled until the tab restarts.",
+                [("Cancel", lambda: None), ("Exit kiosk mode", self.exit_kiosk_mode)],
+            )
+        else:
+            self.enter_kiosk_mode()
+
+    def refresh_kiosk_toggle(self):
+        button = getattr(self, "kiosk_toggle", None)
+        if button is None:
+            return
+        caption = self.t(
+            "Exit kiosk mode" if self._kiosk_mode else "Return to kiosk mode"
+        )
+        if button.get_label() != caption:
+            button.set_label(caption)
+            button.set_image(
+                icon_image(
+                    "monitor-off" if self._kiosk_mode else "monitor",
+                    22,
+                    "#37c2b5" if getattr(self, "dark", False) else "#08766d",
+                )
+            )
+            button.get_accessible().set_name(caption)
+
+    def exit_kiosk_mode(self):
+        self._kiosk_mode = False
+        self.window.unfullscreen()
+        self.window.set_decorated(True)
+        self.window.set_keep_above(False)
+        screen = Gdk.Screen.get_default()
+        if screen:
+            width = max(640, min(960, screen.get_width() - 80))
+            height = max(480, min(560, screen.get_height() - 80))
+            self.window.resize(width, height)
+            self.window.move(40, 40)
+        self.refresh_kiosk_toggle()
+        self.notice("Kiosk mode exited. Window controls are enabled.")
+
+    def enter_kiosk_mode(self):
+        self._kiosk_mode = True
+        self.window.set_decorated(False)
+        screen = Gdk.Screen.get_default()
+        if screen:
+            self.window.resize(screen.get_width(), screen.get_height())
+        self.window.fullscreen()
+        self.refresh_kiosk_toggle()
+        self.notice("Kiosk mode restored.")
 
     def page_languages(self, _):
         self.heading("Interface language")

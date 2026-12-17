@@ -15,6 +15,7 @@ from widgets import (
     box,
     bracket_corners,
     clear,
+    clock12,
     css_class,
     diagram,
     icon_image,
@@ -66,11 +67,10 @@ def fit_pixbuf(source, max_w, max_h):
 
 
 def local_time(stamp):
-    return (
-        datetime.fromisoformat(stamp).astimezone().strftime("%d %b  %H:%M:%S")
-        if stamp
-        else "—"
-    )
+    if not stamp:
+        return "—"
+    value = datetime.fromisoformat(stamp).astimezone()
+    return value.strftime("%d %b  ") + clock12(value, seconds=True)
 
 
 class EncounterScreens:

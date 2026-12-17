@@ -15,6 +15,11 @@ from gi.repository import Gdk as Gdk
 from gi.repository import GdkPixbuf, GLib, Gtk, Pango
 
 
+def clock12(value, seconds=False):
+    """Format a local datetime as 12-hour time with AM/PM."""
+    return value.strftime("%I:%M:%S %p" if seconds else "%I:%M %p").lstrip("0")
+
+
 def css_class(widget, name):
     widget.get_style_context().add_class(name)
     return widget
@@ -91,12 +96,11 @@ def palette(dark, large):
     .header-divider {{background:{header_line};min-width:1px;min-height:24px;margin:0 2px;}}
     .header-language {{background:transparent;border:1px solid {header_line};border-radius:10px;
       min-height:42px;padding:0 12px;}}
-    .header-language:hover,.header-language:active,button.header-language:active {{background:#2b3337;}}
+    .header-language:hover,.header-language:active,.header-language:checked,button.header-language:active,button.header-language:checked {{background:#2b3337;}}
     .header-language label {{font-size:0.96em;font-weight:600;color:#f3f8f7;}}
     .status-item {{padding:0 2px;}}
     .status-label {{font-size:0.94em;font-weight:600;color:#f3f8f7;}}
-    .status-dot {{font-size:0.82em;}}
-    .status-ok {{color:#46cf8b;}} .status-wait {{color:#e2b45a;}} .status-off {{color:#8b979c;}}
+    .status-ok {{color:#46cf8b;}} .status-wait {{color:#e2b45a;}} .status-off {{color:#ff6b63;}}
     .header-settings {{background:transparent;border:1px solid {header_line};border-radius:10px;
       min-width:46px;min-height:44px;padding:0;}}
     .header-settings:hover,.header-settings:active {{background:#2b3337;}}
@@ -105,7 +109,8 @@ def palette(dark, large):
     popover row {{min-height:44px;border-radius:8px;padding:0 12px;}}
     popover row:hover {{background-color:{fill};}}
     popover row.current {{background-color:{fill};}}
-    popover row.current label {{color:{teal};font-weight:700;}}
+    .language-popover label {{color:{ink};font-weight:600;}}
+    .language-popover row.current label {{color:{teal};font-weight:700;}}
     .splash-window,.splash-window scrolledwindow,.splash-window viewport {{background:#ffffff;}}
     .splash-window label {{color:#202428;}}
     .splash-status {{font-size:1.5em;font-weight:700;color:#202428;}}
@@ -178,6 +183,8 @@ def palette(dark, large):
     .footer-action {{min-height:46px;border-radius:9px;}}
     .tone-expander {{color:{muted};padding:0;min-height:0;}}
     .tone-expander label {{font-size:0.9em;color:{muted};font-weight:600;}}
+    .developer-options {{border:1px solid {line};border-radius:12px;padding:8px 12px;background:{card};}}
+    .developer-options label {{color:{ink};}}
     button, entry, combobox button {{background-image:none;box-shadow:none;text-shadow:none;
       color:{ink};background-color:{card};border:1px solid {line};border-radius:7px;
       min-height:46px;min-width:46px;padding:0px 12px;}}

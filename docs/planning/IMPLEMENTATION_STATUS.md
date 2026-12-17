@@ -157,6 +157,16 @@ acceptance is established by this document adoption.
   available on the render host, and nothing was synchronized to the tab. These
   screens remain **Implemented but not fully verified** until physical checks
   run on the tab.
+  Later on 17 December 2026 the taskbar removed the main-unit status dot and
+  switched the main-unit, GPS and cloud icons to green/amber/red state colours,
+  with a struck-through red monitor when the main unit is disconnected; the
+  header language selector was fixed to map and show all 23 language rows in its
+  popover; visible timestamps moved to 12-hour AM/PM format and System Date & Time
+  now ticks automatically; and App Settings gained a confirmation-gated
+  **Developer options → Exit kiosk mode** control with **Return to kiosk mode**.
+  The WSL2 GTK `kiosk_flow` run, Module 2 unit tests and offscreen renders cover
+  these changes; the new source is not yet synchronized to the tab and physical
+  verification remains open.
   Body temperature, automatic capture, directory pruning and the 15 December tab
   release are **Implemented but not fully verified**. The tab, the Module 0
   dashboard and AMAR Connect display the MLX90614 reading as **Body temperature**
