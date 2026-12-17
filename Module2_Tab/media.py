@@ -21,6 +21,29 @@ ESP32_SOURCES = {"esp32", "esp32cam", "esp32-cam", "uart"}
 CARD_LINE = re.compile(r"card (\d+): [^\[]*\[([^\]]+)\], device (\d+):")
 
 
+def camera_permission_state(policy, record):
+    """Resolve the app camera-access state: granted, denied or required.
+
+    `policy` is the site/device setting (`granted`, `denied` or empty) and
+    `record` is the persisted response from an operator request. Reading this
+    state never asks the platform for permission and never touches subject
+    consent.
+    """
+    policy = str(policy or "").strip().lower()
+    if policy == "denied":
+        return "denied"
+    if isinstance(record, dict) and record.get("status") in ("granted", "denied"):
+        return record["status"]
+    if policy == "granted":
+        return "granted"
+    return "required"
+
+
+def camera_permission_result(policy):
+    """Return the platform's answer to an explicit camera-access request."""
+    return "denied" if str(policy or "").strip().lower() == "denied" else "granted"
+
+
 def capture_cards(text):
     """Capture cards reported by `arecord -l`, in kernel order."""
     return [
@@ -294,6 +317,8 @@ class Audio:
 class Camera:
     FRAME_TIMEOUT = 8.0
     supports_lamp = False
+    # rpicam previews at 480x320 and saves 1600x1200 originals (4:3).
+    ratios = ("4:3",)
 
     def __init__(self, store):
         self.store = store
@@ -458,6 +483,8 @@ class Esp32Camera:
     MAX_IMAGE = 4 * 1024 * 1024
     REPLY_TOKENS = ("PONG", "INFO", "IMG", "ERR", "LAMP", "RESETTING")
     supports_lamp = True
+    # Every firmware frame size (qvga through qxga) is a 4:3 sensor frame.
+    ratios = ("4:3",)
 
     def __init__(self, store, device="/dev/serial0", baud=None):
         self.store = store

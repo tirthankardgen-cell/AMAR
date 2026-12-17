@@ -1,5 +1,11 @@
 # Module 2 AMAR tab — every screen, 16 December 2026
 
+> **Historical set.** These 16 December captures predate the 17 December 2026
+> camera permission/consent/live/review redesign and the Device & System
+> Settings redesign. `settings.png`, `device-status.png` and the camera
+> captures show the earlier UI; see the
+> [17 December 2026 render](../2026-12-17/README.md) for the redesigned screens.
+
 49 PNGs of the Module 2 touchscreen kiosk (`Module2_Tab`), captured in English at
 the panel's own 1024 × 600 resolution after the home, startup and Tab Hardware
 redesigns. The set covers the full workflow: startup splash, home before and

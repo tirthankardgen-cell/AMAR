@@ -130,6 +130,23 @@ acceptance is established by this document adoption.
   cards, two quick-test panels, a grouped action bar). An offscreen 1024 × 600
   render and the full `kiosk_flow` run cover them; the mounted panel, the physical
   buzzer, camera and MLX90614 have not been re-checked against this build.
+  On 17 December 2026 the laptop source gained the redesigned camera flow
+  (separate app camera-access permission and per-subject/document consent,
+  honest hardware/permission/error states, live framing controls, original-photo
+  review with Retake / Use This Photo, and camera release on exit) and the
+  redesigned **Device & System Settings** page (integrated AMAR Field Unit panel
+  with real module availability, System Information with live free storage,
+  device clock and version, and Back / Refresh Status / Run Diagnostics /
+  System Settings actions). Module 2 syntax checks and the 88 non-GTK unit tests
+  pass. The full GTK `kiosk_flow` run (1024 × 600 fullscreen, touch targets,
+  camera permission/consent/review, settings, 23 languages and glyph coverage)
+  passed on 17 December 2026 under WSL2 Ubuntu 26.04 with Xvfb 1024 × 600 and
+  GTK 3.24.52/PyGObject 3.56.2, and the [52 offscreen screen captures](../../artifacts/screenshots/module2/2026-12-17/README.md)
+  were rendered from the same source. The camera screens use the test-only
+  `FixtureCamera`, no physical camera, MLX90614 or other peripheral hardware was
+  available on the render host, and nothing was synchronized to the tab. These
+  screens remain **Implemented but not fully verified** until physical checks
+  run on the tab.
   Body temperature, automatic capture, directory pruning and the 15 December tab
   release are **Implemented but not fully verified**. The tab, the Module 0
   dashboard and AMAR Connect display the MLX90614 reading as **Body temperature**

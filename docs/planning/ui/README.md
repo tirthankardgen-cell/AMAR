@@ -13,6 +13,7 @@ does not need to search other folders or repositories.
 | `module2-tab/hardware-diagnostics.png` | `Tab Hardware Diagnostics Dashboard.png` | Tab Hardware diagnostics page reference for connected peripherals and bench checks. |
 | `module2-tab/camera-permission.png` | `AMAR Camera Permission Screen.png` | Camera permission/consent screen reference for the Module 2 kiosk. |
 | `module2-tab/registration-camera-interface.png` | `AMAR Registration Camera Interface.png` | Patient registration camera interface reference for the Module 2 kiosk. |
+| `module2-tab/AMAR Field Unit System Settings.png` | `AMAR Field Unit System Settings.png` | Device & System Settings layout reference for the Module 2 kiosk (one integrated AMAR Field Unit panel, System Information card and four-action bottom bar). |
 
 Implementation and design notes: [UI workflow specification](../AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md),
 [Module 2 tab guide](../../../Module2_Tab/README.md) and

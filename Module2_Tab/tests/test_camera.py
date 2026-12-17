@@ -10,7 +10,13 @@ import zlib
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from media import Camera, Esp32Camera, make_camera
+from media import (
+    Camera,
+    Esp32Camera,
+    camera_permission_result,
+    camera_permission_state,
+    make_camera,
+)
 
 
 def jpeg(size=64):
@@ -205,6 +211,32 @@ class CameraSelection(unittest.TestCase):
     def test_csi_camera_rejects_flash_requests(self):
         with self.assertRaises(OSError):
             Camera(Stub(tempfile.gettempdir())).lamp(True)
+
+    def test_both_backends_report_their_real_ratio_set(self):
+        stub = Stub(tempfile.gettempdir())
+        self.assertEqual(Camera(stub).ratios, ("4:3",))
+        self.assertEqual(Esp32Camera(stub, "COM_TEST").ratios, ("4:3",))
+
+    def test_reading_permission_state_never_requests_access(self):
+        self.assertEqual(camera_permission_state(None, {}), "required")
+        self.assertEqual(camera_permission_state("", {}), "required")
+        self.assertEqual(camera_permission_state("granted", {}), "granted")
+        self.assertEqual(
+            camera_permission_state("", {"status": "granted"}), "granted"
+        )
+        self.assertEqual(
+            camera_permission_state("", {"status": "denied"}), "denied"
+        )
+        self.assertEqual(
+            camera_permission_state("denied", {"status": "granted"}), "denied"
+        )
+        self.assertEqual(camera_permission_state(None, {"status": "weird"}), "required")
+
+    def test_explicit_permission_request_reflects_device_policy(self):
+        self.assertEqual(camera_permission_result(None), "granted")
+        self.assertEqual(camera_permission_result(""), "granted")
+        self.assertEqual(camera_permission_result("denied"), "denied")
+        self.assertEqual(camera_permission_result("DENIED"), "denied")
 
 
 if __name__ == "__main__":

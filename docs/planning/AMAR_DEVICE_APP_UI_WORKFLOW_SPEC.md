@@ -205,6 +205,8 @@ Keep the initial form short. Do not add unnecessary sensitive questions to the r
 
 ### Patient photo capture
 
+**Superseding update, 17 December 2026:** the implemented camera flow starts with an app camera-access permission step that is separate from the per-subject/per-document consent. **Not Now** or **Back** returns to the registration draft without discarding it, and the photo stays optional without a **Skip Photo** button on the camera page. The camera page asks for explicit permission to photograph before enabling **Open Camera**; preview starts only after consent. It shows honest states for unavailable hardware, disconnected camera, denied access and capture errors with an explicit retry path. Live preview uses the single rear camera with no source-flip, document-scan or gallery placeholders; supported controls (**Flash** when the backend has a lamp, **Grid**, and the real **Ratio** set) sit on the right, the shutter is bottom-right and **Back** is bottom-left. Review offers only **Retake** and **Use This Photo**. Retake deletes the rejected file and reopens preview; accepting persists the original JPEG against the patient or encounter and releases the camera when leaving the screen.
+
 - Provide **Take Photo** and **Retake** actions.
 - Show a camera preview with a visible capture button.
 - Allow **Skip Photo**; the photo must not be mandatory for registration.
@@ -400,6 +402,8 @@ Interaction:
 6. Save the original image and link it to the active patient and encounter.
 7. Show a thumbnail and capture timestamp in the encounter.
 
+**Superseding update, 17 December 2026:** **Images & Documents** uses the same permission, subject/document consent, live-preview and review component as patient photo capture. **Use This Photo** saves the original JPEG as an encounter image and returns to the documents screen; **Retake** deletes the rejected capture; all hidden or rejected captures are removed and the camera is released on leaving the screen. Category and optional note selection remain on the documents screen. Hardware absence and camera errors stay explicit and are never replaced with a simulated feed.
+
 Requirements:
 - Preserve the original image. Do not silently replace it with an enhanced or AI-processed copy.
 - If cropping, rotation, or enhancement is offered, preserve the original and save the edited version separately.
@@ -499,6 +503,15 @@ A delayed upload must not change the original measurement/capture time or cause 
 Deletion, export, and editing of sensitive patient data must follow an explicitly approved access and retention policy. Do not add unrestricted delete or export controls for operators by default.
 
 ## 6.13 Screen 12 — Device status and settings
+
+**Superseding update, 17 December 2026:** the implemented page is **Device & System Settings**, aligned to `docs/planning/ui/module2-tab/AMAR Field Unit System Settings.png`. The shared taskbar keeps the AMAR identity, language selector, real **Main unit**, **GPS** and **Cloud** state and the settings gear; the page body does not repeat GPS or cloud state and does not show internal BLE/Zigbee details, battery readings, thermal temperature, camera/microphone duplicates or placeholder metrics.
+
+The page shows the **AMAR FIELD UNIT** eyebrow, **Device & System Settings** heading and **Manage the field unit devices and application preferences.** subtitle, followed by two balanced panels that stack when the window is narrower:
+
+- **AMAR Field Unit** (pale-teal panel): a bundled vector product illustration beside the heading **AMAR Field Unit**, **Integrated screening system** and three integrated modules in one product — **Main Control (Tab)** / `Module 2 — Operator Display`, **Core Unit** / `Module 1 — Data & Peripherals`, and **Weight & Height Station** / `Module 3 — Measurements`. Each row reflects real availability only: Module 2 is **Active** while this app runs; Module 1 is **Connected** or **Offline** from the main-unit link; Module 3 is **Connected**, **Offline** or **Unavailable** from the live station state. Connected/active rows use a teal check badge; unavailable or offline rows use a neutral minus badge instead of decorative green. No capability that cannot be determined is invented.
+- **System Information** (white card): four icon rows with dividers — **Display Unit (Tab)** = `AMAR Tab v1.0`, **Local Storage** = free space from the existing storage monitor formatted in decimal GB as `NNN.N GB available` (or **Unavailable** when unreadable), **System Date & Time** = the device-local clock refreshed while the page is open, and **Application Version** = `AMAR Tab 1.0` from `app.VERSION = "1.0"`.
+
+The bottom action bar has **Back** on the left and, on the right, **Refresh Status** (signals the existing worker refresh and hardware probe), **Run Diagnostics** (opens the existing Tab Hardware page) and the prominent teal **System Settings** (opens the existing App Settings page, which now includes the **Weight & Height Station** button). The earlier battery, temperature, environmental and stale-telemetry dashboard text below is retained as historical design intent; those unsupported readings are not present on the implemented page.
 
 The Device & Settings area should have two sections: **Device Status** and **App Settings**.
 

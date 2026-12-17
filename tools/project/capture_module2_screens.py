@@ -22,9 +22,12 @@ On a Linux laptop with a virtual X server (offscreen render, no panel)::
 
 ``--capture grim`` needs a Wayland compositor, ``--capture import`` shells out to
 ImageMagick, and ``--capture pixbuf`` (the default) reads the X11 root window
-directly. Pass ``--camera-dialog-seconds`` to shorten or extend the wait for the
-camera permission dialog. Nothing here touches site data, the Pi 5 or the
-cloud: the database is a temporary directory with a fictional patient.
+directly. The camera permission, consent, live preview, review and saved-photo
+screens use the deterministic test camera fixture from
+``Module2_Tab/tests/kiosk_flow.py``; the shipped app has no fake feed. Pass
+``--camera-dialog-seconds`` to shorten or extend the wait before capturing
+modal dialogs. Nothing here touches site data, the Pi 5 or the cloud: the
+database is a temporary directory with a fictional patient.
 """
 
 import argparse
@@ -38,10 +41,12 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "Module2_Tab"))
+sys.path.insert(0, str(ROOT / "Module2_Tab" / "tests"))
 
 from app import App  # noqa: E402
 from instruments import Hardware  # noqa: E402
 from link import MainUnit, Workers  # noqa: E402
+from kiosk_flow import fixture_camera  # noqa: E402
 from store import Store, now, uid  # noqa: E402
 from widgets import GLib, Gdk, Gtk  # noqa: E402
 
@@ -66,7 +71,12 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="PNG directory")
     parser.add_argument("--capture", choices=("pixbuf", "import", "grim"), default="pixbuf")
     parser.add_argument("--output", default="HDMI-A-1", help="grim output name")
-    parser.add_argument("--camera-dialog-seconds", type=float, default=350)
+    parser.add_argument(
+        "--camera-dialog-seconds",
+        type=float,
+        default=350,
+        help="milliseconds to wait before capturing modal dialogs",
+    )
     args = parser.parse_args()
     out = args.out if args.out.is_absolute() else ROOT / args.out
 
@@ -174,8 +184,10 @@ def main():
         click("Add New Patient")
         snap("registration")
         click("Patient photo")
-        snap("patient-photo")
-        click("Skip Photo")
+        assert app.screen == "camera-permission", app.screen
+        snap("camera-permission")
+        click("Not Now")
+        assert app.screen == "register", app.screen
         full = field("Full name")
         app.keyboard.show(full, False, "en")
         settle()
@@ -224,17 +236,31 @@ def main():
         click("Images & Documents")
         snap("documents")
         click("Take Photo")
-        snap("camera-permission")
-        worker.live = dict(
-            session={"session_id": sid},
-            reading={"module3": {"weight": {"status": "waiting_for_station"}}},
-            radio={"status": "Gateway unavailable — captures stay saved"},
-        )
-        worker.observed = time.monotonic()
-        app.tick()
-        snap("camera-connected")
-        worker.observed = 0
-        click("Cancel")
+        assert app.screen == "camera-permission", app.screen
+        with fixture_camera(app, hw, store) as fake:
+            click("Allow Camera Access")
+            settle(0.3)
+            assert app.screen == "camera", app.screen
+            snap("camera-consent")
+            consent = next(
+                w
+                for w in children(app.content)
+                if isinstance(w, Gtk.CheckButton)
+                and w.get_label()
+                == "Permission to photograph this person or document"
+            )
+            consent.set_active(True)
+            settle()
+            click("Open Camera")
+            settle(0.45)
+            assert fake.frame is not None
+            snap("camera-live")
+            click("Take Photo")
+            settle(0.4)
+            snap("camera-review")
+            click("Use This Photo")
+            settle(0.3)
+            snap("documents-with-photo")
         app.show("audio", sid)
         settle()
         snap("conversation")
@@ -306,9 +332,13 @@ def main():
         snap("encounter-history")
         app.home()
 
-        # Device status, weight and height station.
+        # Device & System Settings, weight station, diagnostics and preferences.
         click("Settings")
-        snap("device-status")
+        assert app.screen == "settings", app.screen
+        snap("device-settings")
+        click("System Settings")
+        assert app.screen == "preferences", app.screen
+        snap("settings")
         click("Weight & Height Station")
         snap("weight-station-offline")
         worker.live = dict(
@@ -327,9 +357,8 @@ def main():
         app.tick()
         app.go("settings")
         settle()
-
-        # Tab hardware page and the aim-light confirmation dialog.
-        click("Tab Hardware")
+        click("Run Diagnostics")
+        assert app.screen == "hardware", app.screen
         snap("tab-hardware")
         snapshot_dialog(
             "aim-light-confirm",
@@ -337,12 +366,10 @@ def main():
             response=0,
             delay=350,
         )
-
-        # App settings and the interface language picker.
-        app.go("settings")
-        settle()
-        click("App Settings")
-        snap("settings")
+        click("Back")
+        assert app.screen == "settings", app.screen
+        click("System Settings")
+        assert app.screen == "preferences", app.screen
         app.go("languages")
         settle()
         snap("language-picker")

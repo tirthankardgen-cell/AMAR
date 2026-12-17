@@ -27,6 +27,8 @@ from widgets import (
     palette,
     picture,
     icon_image,
+    icon_pixels,
+    field_unit_art,
     register_font,
 )
 from encounters import EncounterScreens
@@ -407,6 +409,12 @@ class App(EncounterScreens):
         if self.card_row.get_orientation() != wanted:
             self.card_row.set_orientation(wanted)
 
+    def reflow_settings_panels(self, _widget, allocation):
+        vertical = allocation.width < 760
+        wanted = Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL
+        if self.settings_panels.get_orientation() != wanted:
+            self.settings_panels.set_orientation(wanted)
+
     def apply_theme(self):
         theme = self.pref.get("theme", "Light")
         dark = (
@@ -604,24 +612,28 @@ class App(EncounterScreens):
         else:
             window_style.remove_class("splash-window")
         self.footer.get_style_context().remove_class("home-footer")
-        side = 26 if screen in ("home", "hardware") else 18
-        edge = 14 if screen == "home" else 4 if screen == "hardware" else 12
+        self.footer.get_style_context().remove_class("settings-footer")
+        full_bleed = screen in ("camera", "camera-permission")
+        side = 0 if full_bleed else (26 if screen in ("home", "hardware", "settings") else 18)
+        edge = 0 if full_bleed else (14 if screen == "home" else 4 if screen == "hardware" else 8 if screen == "settings" else 12)
         for edge_name in ("start", "end"):
             getattr(self.content, "set_margin_" + edge_name)(side)
         for edge_name in ("top", "bottom"):
             getattr(self.content, "set_margin_" + edge_name)(edge)
+        self.content.set_spacing(0 if full_bleed else 9)
+        self.content.set_valign(Gtk.Align.FILL if full_bleed else Gtk.Align.FILL)
         self.keyboard.hide()
         clear(self.content)
         clear(self.footer)
         self.message.hide()
         self.message_until = 0
         self.top_state.set_text("")
-        if screen not in ("startup", "home", "recover", "saved"):
+        if screen not in ("startup", "home", "recover", "saved", "camera", "camera-permission"):
             back = self.button("Back", self.back)
             css_class(back, "footer-action")
             self.footer.add(back)
         self.worker.profile_patient = None
-        getattr(self, "page_" + screen)(arg)
+        getattr(self, "page_" + screen.replace("-", "_"))(arg)
         self.refresh_chrome()
         self.refresh_header_status()
         self.content.show_all()
@@ -671,9 +683,7 @@ class App(EncounterScreens):
         self.update_startup_status()
         self.update_home_clock()
         ctx = self.store.current()
-        self.context.set_visible(
-            bool(ctx) and self.screen not in ("startup", "recover")
-        )
+        context_visible = bool(ctx) and self.screen not in ("startup", "recover")
         if ctx:
             p = self.store.patient(ctx["patient"])
             self.who.set_text(p["name"] + "   ·   " + self.identity(p))
@@ -686,11 +696,20 @@ class App(EncounterScreens):
                     "guide",
                     "audio",
                     "camera",
+                    "camera-permission",
                     "documents",
                     "notes",
                     "ai",
                 )
             )
+        elif self.screen in ("camera", "camera-permission") and self.arg == "portrait":
+            form = self.store.get("registration_form", {})
+            name = str(form.get("name", "")).strip() if isinstance(form, dict) else ""
+            if name:
+                context_visible = True
+                self.who.set_text(name + "   ·   " + self.t("Registration draft"))
+                self.resume_button.set_visible(False)
+        self.context.set_visible(context_visible)
         self.audio_bar.set_visible(self.audio.state in ("recording", "paused"))
         if self.audio.state in ("recording", "paused"):
             secs = int(self.audio.elapsed)
@@ -1114,7 +1133,7 @@ class App(EncounterScreens):
         if patient is None:
             if form.get("portrait"):
                 self.content.add(picture(form["portrait"]["path"]))
-            self.content.add(self.button("Patient photo", lambda: self.go("camera", "portrait")))
+            self.content.add(self.button("Patient photo", lambda: self.open_camera("portrait")))
 
         def save():
             if patient:
@@ -1235,82 +1254,214 @@ class App(EncounterScreens):
         return line
 
     def page_settings(self, _):
-        self.heading("Device & Settings")
-        self.action("App Settings", lambda: self.go("preferences"), True)
-        self.action("Weight & Height Station", lambda: self.go("scale"))
-        self.action("Tab Hardware", lambda: self.go("hardware"))
-        self.action("Retry", self.worker.refresh)
-        panel = self.panel()
-        self.text("Device Status", "subtitle", panel)
-        details = self.text("", "muted", panel)
+        self.top_state.set_text(self.t("Device & System Settings"))
+        teal = "#37c2b5" if getattr(self, "dark", False) else "#08766d"
+        off_tint = "#aebdbc" if getattr(self, "dark", False) else "#687078"
+
+        page = box(True, 10)
+        self.content.add(page)
+
+        head = box(True, 1)
+        page.add(head)
+        head.add(label(self.t("AMAR FIELD UNIT"), "settings-eyebrow", False))
+        head.add(
+            label(
+                self.t("Device & System Settings"),
+                "settings-title",
+                False,
+            )
+        )
+        head.add(
+            label(
+                self.t("Manage the field unit devices and application preferences."),
+                "settings-sub",
+            )
+        )
+
+        panels = box(spacing=20)
+        panels.set_homogeneous(True)
+        panels.set_valign(Gtk.Align.START)
+        self.settings_panels = panels
+        panels.connect("size-allocate", self.reflow_settings_panels)
+        page.add(panels)
+
+        # Panel A: the complete integrated AMAR Field Unit.
+        field_panel = css_class(box(spacing=6), "field-unit-panel")
+        field_panel.set_hexpand(True)
+        field_panel.set_valign(Gtk.Align.FILL)
+        illustration = field_unit_art()
+        illustration.set_size_request(204, 204)
+        illustration.set_valign(Gtk.Align.CENTER)
+        field_panel.pack_start(illustration, False, False, 0)
+        field_words = box(True, 2)
+        field_words.set_hexpand(True)
+        field_words.set_valign(Gtk.Align.CENTER)
+        field_panel.pack_start(field_words, True, True, 0)
+        field_words.add(label(self.t("AMAR Field Unit"), "field-unit-title", False))
+        field_words.add(
+            label(self.t("Integrated screening system"), "field-unit-sub")
+        )
+        modules_box = box(True, 6)
+        modules_box.set_margin_top(8)
+        field_words.add(modules_box)
+
+        self.module_status = {}
+
+        def module_row(key, title_text, detail_text):
+            row = box(spacing=8)
+            row.set_valign(Gtk.Align.START)
+            badge = css_class(box(), "module-badge")
+            css_class(badge, "module-badge-off")
+            badge.set_size_request(26, 26)
+            badge.set_valign(Gtk.Align.START)
+            badge.set_halign(Gtk.Align.START)
+            image = icon_image("minus", 14, off_tint)
+            image.set_halign(Gtk.Align.CENTER)
+            image.set_valign(Gtk.Align.CENTER)
+            badge.pack_start(image, True, True, 0)
+            row.pack_start(badge, False, False, 0)
+            words = box(True, 0)
+            words.set_hexpand(True)
+            words.add(label(self.t(title_text), "module-title", False))
+            words.add(label(self.t(detail_text), "module-desc"))
+            status = label(self.t("Unavailable"), "module-status", False)
+            status.set_ellipsize(Pango.EllipsizeMode.END)
+            words.add(status)
+            row.pack_start(words, True, True, 0)
+            modules_box.add(row)
+            self.module_status[key] = (badge, image, status)
+
+        module_row("control", "Main Control (Tab)", "Module 2 — Operator Display")
+        module_row("core", "Core Unit", "Module 1 — Data & Peripherals")
+        module_row(
+            "station", "Weight & Height Station", "Module 3 — Measurements"
+        )
+        panels.pack_start(field_panel, True, True, 0)
+
+        # Panel B: system information drawn from live application state.
+        info_panel = css_class(box(True, 0), "system-info-panel")
+        info_panel.set_hexpand(True)
+        info_panel.set_valign(Gtk.Align.FILL)
+        info_head = box(spacing=10)
+        info_head.set_margin_bottom(10)
+        info_head.pack_start(icon_image("layers", 28, teal), False, False, 0)
+        info_head.pack_start(
+            label(self.t("System Information"), "system-panel-title", False),
+            False,
+            False,
+            0,
+        )
+        info_panel.add(info_head)
+        first_divider = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+        css_class(first_divider, "system-divider")
+        info_panel.add(first_divider)
+
+        self.system_values = {}
+        for index, (key, title_text, icon, initial) in enumerate(
+            (
+                ("display", "Display Unit (Tab)", "monitor", "AMAR Tab v" + VERSION),
+                ("storage", "Local Storage", "database", None),
+                ("time", "System Date & Time", "clock", None),
+                ("version", "Application Version", "layers", "AMAR Tab " + VERSION),
+            )
+        ):
+            if index:
+                divider = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+                css_class(divider, "system-divider")
+                info_panel.add(divider)
+            row = css_class(box(spacing=12), "system-row")
+            row.set_valign(Gtk.Align.CENTER)
+            icon_widget = icon_image(icon, 24, teal)
+            icon_widget.set_valign(Gtk.Align.CENTER)
+            row.pack_start(icon_widget, False, False, 0)
+            title = label(self.t(title_text), "system-label", False)
+            title.set_valign(Gtk.Align.CENTER)
+            row.pack_start(title, True, True, 0)
+            value = label(initial or "", "system-value", False)
+            value.set_xalign(1.0)
+            value.set_halign(Gtk.Align.END)
+            value.set_valign(Gtk.Align.CENTER)
+            value.set_ellipsize(Pango.EllipsizeMode.END)
+            row.pack_end(value, False, False, 0)
+            info_panel.add(row)
+            self.system_values[key] = value
+        panels.pack_start(info_panel, True, True, 0)
+
+        def set_module(key, ok, state):
+            badge, image, status = self.module_status[key]
+            context = badge.get_style_context()
+            context.remove_class("module-badge-ok")
+            context.remove_class("module-badge-off")
+            context.add_class("module-badge-ok" if ok else "module-badge-off")
+            image.set_from_pixbuf(
+                icon_pixels(
+                    "check" if ok else "minus",
+                    14,
+                    "#ffffff" if ok else off_tint,
+                )
+            )
+            status_context = status.get_style_context()
+            status_context.remove_class("module-status-ok")
+            status_context.remove_class("module-status-off")
+            status_context.add_class(
+                "module-status-ok" if ok else "module-status-off"
+            )
+            wording = self.t(state)
+            if status.get_text() != wording:
+                status.set_text(wording)
 
         def refresh():
-            seen = self.worker.seen
-            hw = self.hw.local
-            live = self.worker.live if self.worker.connected else {}
-            r = live.get("reading", {})
-            m = r.get("module1", {})
-            z = live.get("radio", {})
-            last = z.get("submission") or {}
+            connected = bool(self.worker.connected)
+            live = self.worker.live if connected else {}
             station = live.get("station") or {}
-            uv = self.t("Unavailable")
-            voltage = lambda v: f"{v:.2f} V" if isinstance(v, (float, int)) else uv
-            entries = [
-                (
-                    "Pi 5",
-                    self.t("Connected" if self.worker.connected else "Offline")
-                    + "  ·  "
-                    + (date_text(seen) if seen else "—"),
-                ),
-                ("BLE", r.get("module3", {}).get("weight", {}).get("status", uv)),
-                (
-                    "Weight station",
-                    self.t("Connected" if station.get("online") else "Offline")
-                    + "  ·  "
-                    + str((station.get("weight") or {}).get("status") or uv),
-                ),
-                ("Zigbee", z.get("status", uv)),
-                ("Cloud", last.get("detail", self.t("Unknown"))),
-                ("Control-unit battery", voltage(hw.get("battery_v"))),
-                (
-                    "Main-unit battery",
-                    voltage(m.get("battery", {}).get("values", {}).get("voltage_v")),
-                ),
-                ("Scale battery", uv),
-                ("Main-unit temperature", uv),
-                ("Tab temperature", str(hw.get("tab_cpu_c", "—")) + " °C"),
-                (
-                    "GPS",
-                    str(
-                        m.get("gps", {}).get("status")
-                        or live.get("device_status", {}).get("gps")
-                        or uv
-                    ),
-                ),
-                (
-                    "Storage",
-                    f"{hw.get('storage', 0) / 1024**3:.1f} GiB"
-                    if hw.get("storage")
-                    else uv,
-                ),
-                (
-                    "Camera",
-                    self.t(self.camera.preview_error or ("Ready" if self.camera.frame else "Camera detected"))
-                    if hw.get("camera")
-                    else self.t("Camera unavailable"),
-                ),
-                (
-                    "Audio",
-                    self.t("Ready")
-                    if hw.get("mic")
-                    else self.t("Microphone unavailable"),
-                ),
-                ("Time", datetime.now().astimezone().strftime("%d %b %Y · %H:%M %Z")),
-                ("Software", "AMAR Tab " + VERSION),
-            ]
-            details.set_text("\n".join(f"{self.t(k)}    {v}" for k, v in entries))
+            station_online = bool(connected and station.get("online"))
+
+            set_module("control", True, "Active")
+            set_module("core", connected, "Connected" if connected else "Offline")
+            if not connected:
+                set_module("station", False, "Unavailable")
+            elif station_online:
+                set_module("station", True, "Connected")
+            else:
+                set_module("station", False, "Offline")
+
+            storage = self.hw.local.get("storage")
+            if isinstance(storage, (int, float)):
+                storage_text = (
+                    f"{storage / 1_000_000_000:.1f} GB " + self.t("available")
+                )
+            else:
+                storage_text = self.t("Unavailable")
+            value = self.system_values["storage"]
+            if value.get_text() != storage_text:
+                value.set_text(storage_text)
+
+            clock_text = datetime.now().astimezone().strftime("%d %b %Y, %H:%M")
+            value = self.system_values["time"]
+            if value.get_text() != clock_text:
+                value.set_text(clock_text)
+
+        def refresh_status():
+            self.worker.refresh()
+            self.hw.probe_signal.set()
+            self.notice("Refreshing status…")
+            refresh()
+
+        self.footer.get_style_context().add_class("settings-footer")
+        controls = box(spacing=10)
+        controls.set_valign(Gtk.Align.CENTER)
+        for caption, icon, handler, primary in (
+            ("Refresh Status", "sync", refresh_status, False),
+            ("Run Diagnostics", "activity", lambda: self.go("hardware"), False),
+            ("System Settings", "settings", lambda: self.go("preferences"), True),
+        ):
+            control = self.button(caption, handler, primary=primary, icon=icon)
+            css_class(control, "footer-action")
+            controls.pack_start(control, False, False, 0)
+        self.footer.pack_end(controls, False, False, 0)
 
         self.page_update = refresh
+        refresh()
 
     def page_scale(self, _):
         self.heading("Weight & Height Station")
@@ -1983,6 +2134,13 @@ class App(EncounterScreens):
 
     def page_preferences(self, _):
         self.heading("App Settings")
+        station = self.button(
+            "Weight & Height Station",
+            lambda: self.go("scale"),
+            icon="weight",
+        )
+        css_class(station, "outline-action")
+        self.content.add(station)
 
         def change(k, v):
             self.pref[k] = v

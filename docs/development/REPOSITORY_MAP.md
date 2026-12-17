@@ -129,18 +129,18 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/icons/height.svg` | SVG UI icon: height measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/hr.svg` | SVG UI icon: heart-rate measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/keyboard.svg` | SVG UI icon: on-screen keyboard and language input (Lucide, bundled offline). |
-| `Module2_Tab/icons/layers.svg` | SVG UI icon: layers / summary card (Lucide, bundled offline). |
+| `Module2_Tab/icons/layers.svg` | SVG UI icon: layers / summary card and system information (Lucide, bundled offline). |
 | `Module2_Tab/icons/map-pin.svg` | SVG UI icon: location and GPS state (Lucide, bundled offline). |
 | `Module2_Tab/icons/mic.svg` | SVG UI icon: microphone input (Lucide, bundled offline). |
-| `Module2_Tab/icons/monitor.svg` | SVG UI icon: main-unit monitoring status (Lucide, bundled offline). |
+| `Module2_Tab/icons/monitor.svg` | SVG UI icon: main-unit monitoring and display-unit status (Lucide, bundled offline). |
 | `Module2_Tab/icons/notes.svg` | SVG UI icon: operator notes (Lucide, bundled offline). |
 | `Module2_Tab/icons/play.svg` | SVG UI icon: start recording / resume (Lucide, bundled offline). |
 | `Module2_Tab/icons/records.svg` | SVG UI icon: patient records (Lucide, bundled offline). |
 | `Module2_Tab/icons/screening.svg` | SVG UI icon: start screening action (Lucide, bundled offline). |
-| `Module2_Tab/icons/settings.svg` | SVG UI icon: app settings (Lucide, bundled offline). |
+| `Module2_Tab/icons/settings.svg` | SVG UI icon: app settings / system settings (Lucide, bundled offline). |
 | `Module2_Tab/icons/shift.svg` | SVG UI icon: next/previous navigation (Lucide, bundled offline). |
 | `Module2_Tab/icons/spo2.svg` | SVG UI icon: SpO2 measurement (Lucide, bundled offline). |
-| `Module2_Tab/icons/sync.svg` | SVG UI icon: synchronization state (Lucide, bundled offline). |
+| `Module2_Tab/icons/sync.svg` | SVG UI icon: synchronization and refresh state (Lucide, bundled offline). |
 | `Module2_Tab/icons/target.svg` | SVG UI icon: aiming light and calibration target (Lucide, bundled offline). |
 | `Module2_Tab/icons/temp.svg` | SVG UI icon: temperature measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/volume-2.svg` | SVG UI icon: buzzer/audio on (Lucide, bundled offline). |

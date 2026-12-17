@@ -1,6 +1,8 @@
 """Drive the real GTK client on the kiosk compositor with an isolated temporary database."""
 
 import argparse
+import base64
+from contextlib import contextmanager
 import json
 from pathlib import Path
 import subprocess
@@ -31,6 +33,101 @@ def children(widget):
     if isinstance(widget, Gtk.Container):
         for child in widget.get_children():
             yield from children(child)
+
+
+# A tiny 4:3 JPEG used only by the test fixture below; the shipped app has no
+# fake feed. It lets the GTK flow exercise consent, live preview, capture,
+# review, retake, persistence and camera release without a physical sensor.
+FIXTURE_JPEG = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABIMDRANCxIQDhAUExIVGywdGxgYGzYnKSAsQDlEQz85Pj1HUGZXR0thTT0+WXlaYWltcnNyRVV9hnxvhWZwcm7/2wBDARMUFBsXGzQdHTRuST5Jbm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm7/wAARCAAwAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCrRRVzR4I7nU4YZl3RtuyMkfwk9q1PLSu7FOitD7Zp3/QL/wDJhqPtmnf9Av8A8mGpFcq7/n/kZ9FaH2zTv+gX/wCTDUfbNO/6Bf8A5MNQHKu/5/5GfRV7V4YYpLdreLyklgWQruLYJz3NUaZLVnYK0PD/APyGbf8A4F/6Caz60PD/APyGbf8A4F/6CaT2Kh8SK+n2v229jt9+zfn5sZxgE/0rZ/4RX/p8/wDIX/16zvD/APyGbf8A4F/6Ca7KlJtG9GnGUbtHPf8ACK/9Pn/kL/69ZWq6f/ZtysPmeZuQNnbjuR6+1dtXLeKv+QlH/wBcR/M0k3cdanGMbpFbWf8Alx/69I/61n1oaz/y4/8AXpH/AFrPqkc8/iCr2hyJFq0DyOqIN2WY4A+U1Ropkxdnc049MeJw8epWSOOjLPgj9Km8i8/6Ddv/AOBbVjUUrFKSXQ2fIvP+g3b/APgW1RS6dLOwabVLORgMZe4JOPyrLoosHOn0NDWinmWqJLHL5duiM0bZGRms+iimTJ3dz//Z"
+)
+
+
+class FixtureCamera:
+    """Deterministic test backend implementing the app camera interface."""
+
+    supports_lamp = True
+    ratios = ("4:3",)
+
+    def __init__(self, store):
+        self.store = store
+        self.image = FIXTURE_JPEG
+        self.frame = None
+        self.preview_error = ""
+        self.generation = 0
+        self.lamp_on = False
+        self.active = False
+        self.lock = threading.Lock()
+        self.preview_calls = 0
+        self.still_calls = 0
+        self.stopped_on_exit = False
+
+    def stop(self):
+        with self.lock:
+            self.generation += 1
+            self.frame = None
+            self.active = False
+
+    def preview(self):
+        self.stop()
+        with self.lock:
+            self.active = True
+            generation = self.generation
+        self.preview_calls += 1
+
+        def produce():
+            time.sleep(0.04)
+            with self.lock:
+                if self.active and self.generation == generation:
+                    self.frame = self.image
+
+        threading.Thread(target=produce, daemon=True).start()
+
+    def still(self, quality, generation=None):
+        if generation is None:
+            self.stop()
+            generation = self.generation
+        with self.lock:
+            if self.generation != generation:
+                raise OSError("Camera capture canceled")
+        self.store.space(4 * 1024 * 1024)
+        key = uid()
+        path = self.store.media / (key + ".jpg")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(self.image)
+        with self.lock:
+            if self.generation != generation:
+                path.unlink(missing_ok=True)
+                raise OSError("Camera capture canceled")
+        self.still_calls += 1
+        return dict(id=key, path=str(path), at=now())
+
+    def lamp(self, on=True):
+        self.lamp_on = bool(on)
+        return self.lamp_on
+
+    def lamp_off(self):
+        self.lamp_on = False
+
+
+@contextmanager
+def fixture_camera(app, hw, store):
+    """Install the deterministic test camera and restore the host state."""
+    real_camera = app.camera
+    fake = FixtureCamera(store)
+    previous_camera = hw.local.get("camera")
+    app.camera = fake
+    hw.camera_present = lambda: True
+    hw.local["camera"] = True
+    try:
+        yield fake
+    finally:
+        app.camera = real_camera
+        del hw.camera_present
+        if previous_camera is None:
+            hw.local.pop("camera", None)
+        else:
+            hw.local["camera"] = previous_camera
 
 
 def main():
@@ -138,9 +235,72 @@ def main():
         snap("choose-patient")
         click("Add New Patient")
         snap("registration")
+        field("Age in years").set_text("34")
+        # Permission states: denial instructions, explicit retry, then Not Now.
+        app.config["camera_permission"] = "denied"
         click("Patient photo")
-        snap("patient-photo")
-        click("Skip Photo")
+        assert app.screen == "camera-permission", app.screen
+        snap("camera-permission-denied")
+        assert any(
+            isinstance(w, Gtk.Label)
+            and "Camera access is turned off for AMAR." in w.get_text()
+            for w in children(app.content)
+        ), "Denied permission instructions missing"
+        click("Try Again")
+        assert app.screen == "camera-permission", app.screen
+        assert "still turned off" in app.message.get_text(), app.message.get_text()
+        app.config.pop("camera_permission")
+        click("Try Again")
+        settle(0.3)
+        assert app.screen == "camera", app.screen
+        click("Back")
+        assert app.screen == "register", app.screen
+        assert field("Age in years").get_text() == "34", "Draft lost after camera"
+        store.put("camera_permission", {})
+        click("Patient photo")
+        assert app.screen == "camera-permission", app.screen
+        snap("camera-permission")
+        assert button("Allow Camera Access").get_allocated_height() >= 48
+        click("Not Now")
+        assert app.screen == "register", app.screen
+        assert field("Age in years").get_text() == "34", "Draft lost after Not Now"
+        # A portrait uses the same camera flow and stays attached to the draft.
+        with fixture_camera(app, hw, store) as fake:
+            click("Patient photo")
+            assert app.screen == "camera-permission", app.screen
+            click("Allow Camera Access")
+            settle(0.3)
+            assert app.screen == "camera", app.screen
+            consent = next(
+                w
+                for w in children(app.content)
+                if isinstance(w, Gtk.CheckButton)
+                and w.get_label()
+                == "Permission to photograph this person or document"
+            )
+            consent.set_active(True)
+            settle()
+            click("Open Camera")
+            settle(0.45)
+            assert fake.preview_calls >= 1 and fake.frame is not None
+            click("Take Photo")
+            settle(0.4)
+            assert app.photo and app.screen == "camera"
+            snap("patient-photo-review")
+            click("Use This Photo")
+            settle(0.3)
+            assert app.screen == "register", app.screen
+            form = store.get("registration_form", {})
+            portrait = form.get("portrait")
+            assert portrait and Path(portrait["path"]).is_file()
+            assert field("Age in years").get_text() == "34"
+        # Keep the registration layout compact for the keyboard visibility check.
+        Path(portrait["path"]).unlink(missing_ok=True)
+        form.pop("portrait", None)
+        store.put("registration_form", form)
+        store.put("camera_permission", {})
+        app.show("register")
+        settle()
         full = field("Full name")
         app.keyboard.show(full, False, "en")
         settle()
@@ -200,18 +360,83 @@ def main():
         click("Images & Documents")
         snap("documents")
         click("Take Photo")
-        snap("camera-permission")
-        assert not button("Take Photo").get_sensitive()
-        worker.live = dict(session={"session_id": sid},
-            reading={"module3":{"weight":{"status":"waiting_for_station"}}},
-            radio={"status":"Gateway unavailable — captures stay saved"})
-        worker.observed = time.monotonic()
-        app.tick()
-        snap("camera-connected")
-        assert app.main_status[1].get_text().endswith(app.t("Connected"))
-        assert app.cloud_status[1].get_text().endswith(app.t("Offline"))
-        worker.observed = 0
-        click("Cancel")
+        assert app.screen == "camera-permission", app.screen
+        # Synthetic test backend: exercises the real UI flow without hardware.
+        with fixture_camera(app, hw, store) as fake:
+            click("Allow Camera Access")
+            settle(0.3)
+            assert app.screen == "camera", app.screen
+            # Subject consent is separate and required before preview starts.
+            consent = next(
+                w
+                for w in children(app.content)
+                if isinstance(w, Gtk.CheckButton)
+                and w.get_label() == "Permission to photograph this person or document"
+            )
+            assert not button("Open Camera").get_sensitive()
+            snap("camera-consent")
+            consent.set_active(True)
+            settle()
+            click("Open Camera")
+            settle(0.45)
+            assert fake.preview_calls >= 1 and fake.frame is not None
+            snap("camera-live")
+            # Right-side controls only: Flash, Grid, Ratio; shutter bottom-right.
+            for name in ("Flash", "Grid", "Ratio"):
+                w = button(name)
+                x, _y = w.translate_coordinates(app.window, 0, 0)
+                assert x > 780, (name, x)
+            shutter = button("Take Photo")
+            sx, sy = shutter.translate_coordinates(app.window, 0, 0)
+            bx, by = button("Back").translate_coordinates(app.window, 0, 0)
+            assert sy > 450 and sx > 780, (sx, sy)
+            assert bx < 120 and by > 450, (bx, by)
+            assert any(
+                isinstance(w, Gtk.Label) and w.get_text() == "4:3"
+                for w in children(app.content)
+            ), "Ratio badge missing"
+            grid = button("Grid")
+            grid.clicked()
+            settle()
+            assert grid.get_active()
+            # Capture, review, retake: the rejected file must be gone.
+            click("Take Photo")
+            settle(0.4)
+            assert app.photo and Path(app.photo["path"]).is_file()
+            rejected = Path(app.photo["path"])
+            assert app.screen == "camera"
+            snap("camera-review")
+            for hidden in ("Flash", "Grid", "Ratio", "Take Photo", "Back"):
+                assert not any(
+                    isinstance(w, Gtk.Button)
+                    and w.get_mapped()
+                    and (
+                        w.get_label() == hidden
+                        or w.get_accessible().get_name() == hidden
+                    )
+                    for w in children(app.window)
+                ), "Review still shows " + hidden
+            click("Retake")
+            settle(0.45)
+            assert app.photo is None and not rejected.exists()
+            assert fake.preview_calls >= 2 and fake.frame is not None
+            assert app.screen == "camera"
+            assert button("Back").get_mapped()
+            # Capture again, accept, and confirm persistence + release.
+            click("Take Photo")
+            settle(0.4)
+            assert app.photo and Path(app.photo["path"]).is_file()
+            accepted = Path(app.photo["path"])
+            click("Use This Photo")
+            settle(0.3)
+            assert app.screen == "documents", app.screen
+            assert app.photo is None
+            images = [e for e in store.events(sid) if e["kind"] == "image"]
+            assert len(images) == 1 and images[0]["file"] == str(accepted)
+            assert images[0]["data"]["category"] == "Prescription"
+            assert images[0]["data"]["quality"] == "Original"
+            assert not fake.active and fake.frame is None, "Camera stayed running"
+            snap("documents-with-photo")
         app.show("audio", sid)
         settle()
         snap("conversation")
@@ -293,7 +518,79 @@ def main():
         snap("encounter-history")
         app.home()
         click("Settings")
-        snap("device-status")
+        assert app.screen == "settings", app.screen
+        snap("device-settings")
+        labels = [
+            w.get_text()
+            for w in children(app.content)
+            if isinstance(w, Gtk.Label)
+        ]
+        for text in (
+            "AMAR FIELD UNIT",
+            "Device & System Settings",
+            "Manage the field unit devices and application preferences.",
+            "AMAR Field Unit",
+            "Integrated screening system",
+            "Main Control (Tab)",
+            "Module 2 — Operator Display",
+            "Core Unit",
+            "Module 1 — Data & Peripherals",
+            "Weight & Height Station",
+            "Module 3 — Measurements",
+            "System Information",
+            "Display Unit (Tab)",
+            "Local Storage",
+            "System Date & Time",
+            "Application Version",
+        ):
+            assert text in labels, text
+        assert "AMAR Tab v1.0" in labels and "AMAR Tab 1.0" in labels
+        assert not any("GPS" in text or "Cloud" in text for text in labels), labels
+        # Only real module availability is shown.
+        assert app.module_status["control"][2].get_text() == "Active"
+        assert app.module_status["core"][2].get_text() == "Offline"
+        assert app.module_status["station"][2].get_text() == "Unavailable"
+        worker.live = dict(station=dict(online=True))
+        worker.observed = time.monotonic()
+        app.tick()
+        settle()
+        assert app.module_status["core"][2].get_text() == "Connected"
+        assert app.module_status["station"][2].get_text() == "Connected"
+        worker.live, worker.observed = {}, 0
+        app.tick()
+        settle()
+        assert app.module_status["station"][2].get_text() == "Unavailable"
+        # Storage and clock come from live device state and refresh on tick.
+        saved_storage = app.hw.local.get("storage")
+        app.hw.local["storage"] = 12_345_678_901
+        app.tick()
+        settle()
+        assert app.system_values["storage"].get_text() == "12.3 GB available"
+        app.hw.local["storage"] = None
+        app.tick()
+        settle()
+        assert app.system_values["storage"].get_text() == "Unavailable"
+        if saved_storage is None:
+            app.hw.local.pop("storage", None)
+        else:
+            app.hw.local["storage"] = saved_storage
+        app.tick()
+        app.system_values["time"].set_text("stale")
+        app.tick()
+        settle()
+        clock_text = app.system_values["time"].get_text()
+        assert clock_text != "stale" and "," in clock_text and ":" in clock_text
+        # Footer: Back left; the three real actions on the right.
+        assert button("Back").translate_coordinates(app.window, 0, 0)[0] < 120
+        for name in ("Refresh Status", "Run Diagnostics", "System Settings"):
+            control = button(name)
+            assert control.translate_coordinates(app.window, 0, 0)[0] > 400, name
+            assert control.get_style_context().has_class("footer-action")
+        assert button("System Settings").get_style_context().has_class("primary")
+        click("Refresh Status")
+        assert "Refreshing status" in app.message.get_text(), app.message.get_text()
+        click("System Settings")
+        assert app.screen == "preferences", app.screen
         click("Weight & Height Station")
         snap("weight-station-offline")
         assert not button("Tare Platform").get_sensitive()
@@ -327,7 +624,7 @@ def main():
         app.tick()
         app.go("settings")
         settle()
-        click("Tab Hardware")
+        click("Run Diagnostics")
         snap("tab-hardware")
         click("Run Test")
         click("Measure")
@@ -342,7 +639,8 @@ def main():
         )
         click("Back")
         assert app.screen == "settings", app.screen
-        click("App Settings")
+        click("System Settings")
+        assert app.screen == "preferences", app.screen
         snap("settings")
         assert any(
             isinstance(w, Gtk.CheckButton) and w.get_label() == "Sound feedback"
@@ -418,7 +716,7 @@ def main():
         reopened = Store(directory)
         assert reopened.get("preferences")["theme"] == "Dark"
         assert (
-            len(reopened.events(sid)) == 3
+            len(reopened.events(sid)) == 4
             and reopened.events(sid)[0]["data"]["skipped"]
         )
         reopened.db.close()

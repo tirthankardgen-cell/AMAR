@@ -2,21 +2,31 @@
 
 from datetime import datetime
 import json
+import logging
+import math
 from pathlib import Path
 import threading
 
 from widgets import (
     Gdk,
+    GdkPixbuf,
     Gtk,
     GLib,
     box,
+    bracket_corners,
     clear,
     css_class,
-    label,
-    picture,
     diagram,
+    icon_image,
+    label,
+    permission_art,
+    picture,
 )
 from instruments import TESTS, GATES, STATION_STATES, Guide, display_unit, measurement_text, unrecorded_reading
+from media import (
+    camera_permission_result as camera_policy_result,
+    camera_permission_state as camera_policy_state,
+)
 
 CATEGORIES = [
     "Prescription",
@@ -25,6 +35,34 @@ CATEGORIES = [
     "Other document",
     "Injury photograph",
 ]
+
+
+def decode_image(path=None, raw=None):
+    """Decode a preview frame or saved original into its source pixbuf."""
+    try:
+        if raw is not None:
+            loader = GdkPixbuf.PixbufLoader()
+            loader.write(raw)
+            loader.close()
+            return loader.get_pixbuf()
+        return GdkPixbuf.Pixbuf.new_from_file(str(path))
+    except (GLib.Error, OSError):
+        return None
+
+
+def fit_pixbuf(source, max_w, max_h):
+    """Scale a pixbuf into a box while preserving its aspect ratio."""
+    if source is None or max_w < 2 or max_h < 2:
+        return None
+    width, height = source.get_width(), source.get_height()
+    if width <= 0 or height <= 0:
+        return None
+    scale = min(max_w / width, max_h / height)
+    target_w = max(1, int(round(width * scale)))
+    target_h = max(1, int(round(height * scale)))
+    if (target_w, target_h) == (width, height):
+        return source
+    return source.scale_simple(target_w, target_h, GdkPixbuf.InterpType.BILINEAR)
 
 
 def local_time(stamp):
@@ -394,197 +432,972 @@ class EncounterScreens:
                 )
             )
             self.content.add(row)
-        self.action("Take Photo", lambda: self.go("camera", sid), True)
+        self.action("Take Photo", lambda: self.open_camera(sid), True)
+
+    # -- camera permission (platform access, separate from subject consent) ----
+    def camera_permission_state(self):
+        """Return granted/denied/required from the persisted platform permission.
+
+        This is the app's camera access permission for the device; the
+        per-subject permission to photograph is a separate checkbox on the
+        camera screen. Reading this state never requests permission.
+        """
+        return camera_policy_state(
+            self.config.get("camera_permission"),
+            self.store.get("camera_permission", {}),
+        )
+
+    def request_camera_permission(self):
+        """Run the platform permission request only after an explicit operator action."""
+        status = camera_policy_result(self.config.get("camera_permission"))
+        self.store.put("camera_permission", {"status": status})
+        return status
+
+    def open_camera(self, owner):
+        """Open the camera, or the permission page when access is not yet granted."""
+        if self.camera_permission_state() == "granted":
+            self.go("camera", owner)
+        else:
+            self.go("camera-permission", owner)
+
+    def page_camera_permission(self, owner):
+        state = self.camera_permission_state()
+        if state == "granted":
+            def redirect():
+                if self.screen == "camera-permission" and self.arg == owner:
+                    self.show("camera", owner)
+                return False
+
+            GLib.idle_add(redirect)
+            return
+        self.top_state.set_text(self.t("Camera Permission"))
+        page = css_class(box(spacing=26), "permission-page")
+        page.set_hexpand(True)
+        page.set_vexpand(True)
+        page.set_valign(Gtk.Align.FILL)
+        self.content.pack_start(page, True, True, 0)
+
+        art_wrap = box(True)
+        art_wrap.set_valign(Gtk.Align.CENTER)
+        art_wrap.set_size_request(336, -1)
+        art_wrap.pack_start(permission_art(), True, True, 0)
+        page.pack_start(art_wrap, False, False, 0)
+
+        right = box(True, 12)
+        right.set_valign(Gtk.Align.CENTER)
+        right.set_hexpand(True)
+        page.pack_start(right, True, True, 0)
+        right.pack_start(
+            label(self.t("Camera Permission"), "permission-title", False),
+            False,
+            False,
+            0,
+        )
+        teal = "#37c2b5" if getattr(self, "dark", False) else "#08766d"
+        actions = box(True, 10)
+        actions.set_hexpand(True)
+
+        def recheck():
+            status = self.request_camera_permission()
+            if status == "granted":
+                self.show("camera", owner)
+            else:
+                self.show("camera-permission", owner)
+                self.tone("error")
+                self.notice(
+                    "Camera access is still turned off. Allow it in device settings first."
+                )
+
+        if state == "denied":
+            right.pack_start(
+                label(
+                    self.t("Camera access is turned off for AMAR."),
+                    "permission-lead",
+                ),
+                False,
+                False,
+                0,
+            )
+            card = css_class(box(True, 6), "permission-denied-card")
+            right.pack_start(card, False, False, 0)
+            card.add(
+                label(
+                    self.t("Camera access is disabled for this device."),
+                    "permission-denied-title",
+                    False,
+                )
+            )
+            for step in (
+                "Open the device settings for AMAR.",
+                "Allow camera access for this kiosk.",
+                "Return here and tap Try Again.",
+            ):
+                row = box(spacing=8)
+                row.pack_start(
+                    label("•", "permission-denied-title", False), False, False, 0
+                )
+                row.pack_start(label(self.t(step)), True, True, 0)
+                card.add(row)
+            right.pack_start(
+                label(
+                    self.t(
+                        "Photo consent for the person or document is asked separately on the camera screen."
+                    ),
+                    "small",
+                ),
+                False,
+                False,
+                0,
+            )
+            primary = self.button("Try Again", recheck, True, icon="sync")
+            css_class(primary, "permission-primary")
+            primary.set_size_request(-1, 52)
+            primary.set_hexpand(True)
+            actions.add(primary)
+        else:
+            right.pack_start(
+                label(
+                    self.t(
+                        "Allow camera access to capture the person’s photo and required documents for registration."
+                    ),
+                    "permission-lead",
+                ),
+                False,
+                False,
+                0,
+            )
+            card = css_class(box(True, 2), "permission-card")
+            right.pack_start(card, False, False, 0)
+            for icon, text in (
+                ("camera", "Take a clear photo of the person"),
+                ("file-text", "Capture supporting documents (if required)"),
+                (
+                    "shield-check",
+                    "Images are linked to this registration and kept secure",
+                ),
+            ):
+                row = css_class(box(spacing=12), "permission-row")
+                badge = css_class(box(), "permission-icon-badge")
+                badge.set_valign(Gtk.Align.CENTER)
+                badge.pack_start(icon_image(icon, 20, teal), True, True, 0)
+                row.pack_start(badge, False, False, 0)
+                row.pack_start(label(self.t(text)), True, True, 0)
+                card.add(row)
+            allow = self.button(
+                "Allow Camera Access", recheck, True, icon="camera"
+            )
+            css_class(allow, "permission-primary")
+            allow.set_size_request(-1, 52)
+            allow.set_hexpand(True)
+            actions.add(allow)
+        not_now = self.button("Not Now", self.back)
+        css_class(not_now, "permission-secondary")
+        not_now.set_size_request(-1, 48)
+        not_now.set_hexpand(True)
+        actions.add(not_now)
+        right.pack_start(actions, False, False, 0)
 
     def page_camera(self, owner):
-        self.camera_owner = owner
-        self.heading("Patient photo" if owner == "portrait" else "Images & Documents")
-        consent = Gtk.CheckButton(
-            label=self.t("Permission to photograph this person or document")
-        )
-        consent_label = consent.get_child()
-        if isinstance(consent_label, Gtk.Label):
-            consent_label.set_line_wrap(True)
-            consent_label.set_max_width_chars(46)
-        self.content.add(consent)
-        self.text(
-            "The original image stays linked to this patient. Capture is optional.",
-            "small",
-        )
-        image_box = box()
-        self.content.add(image_box)
-        info = self.text("No permission yet", "muted")
-        taking = [False]
+        if self.camera_permission_state() != "granted":
+            def required():
+                if self.screen == "camera" and self.arg == owner:
+                    self.show("camera-permission", owner)
+                return False
 
-        def preview():
-            if not consent.get_active():
-                raise ValueError("Confirm permission before opening the camera.")
-            if self.photo:
-                Path(self.photo["path"]).unlink(missing_ok=True)
-                self.photo = None
+            GLib.idle_add(required)
+            return
+
+        # A rebuilt camera screen must not inherit a running feed or lamp.
+        self.camera.stop()
+        if hasattr(self.camera, "lamp_off"):
+            self.camera.lamp_off()
+        self.camera.preview_error = ""
+        self.camera_owner = owner
+        self.top_state.set_text(
+            self.t("Patient photo" if owner == "portrait" else "Images & Documents")
+        )
+        document = owner != "portrait"
+
+        # Dark full-bleed stage; the preview viewport sits above the control bar.
+        stage = box(True, 0)
+        css_class(stage, "camera-stage")
+        stage.set_hexpand(True)
+        stage.set_vexpand(True)
+        stage.set_size_request(-1, 400)
+        self.content.pack_start(stage, True, True, 0)
+        viewport = Gtk.Overlay()
+        css_class(viewport, "camera-canvas")
+        viewport.set_hexpand(True)
+        viewport.set_vexpand(True)
+        stage.pack_start(viewport, True, True, 0)
+
+        canvas = css_class(box(), "camera-canvas")
+        canvas.set_hexpand(True)
+        canvas.set_vexpand(True)
+        preview_image = Gtk.Image()
+        preview_image.set_halign(Gtk.Align.CENTER)
+        preview_image.set_valign(Gtk.Align.CENTER)
+        canvas.pack_start(preview_image, True, True, 0)
+        viewport.add(canvas)
+
+        def pass_through(widget):
+            try:
+                viewport.set_overlay_pass_through(widget, True)
+            except (AttributeError, TypeError):
+                widget.set_can_focus(False)
+
+        state = {"name": "", "rect": None}
+        stage_size = [(0, 0)]
+        grid_on = [False]
+
+        # Grid overlay: visual only, never alters the captured still.
+        def draw_grid(widget, cr):
+            if state["name"] != "live" or not grid_on[0]:
+                return False
+            rect = state.get("rect")
+            if not rect:
+                return False
+            x, y, width, height = rect
+            cr.set_source_rgba(1, 1, 1, 0.40)
+            cr.set_line_width(1)
+            for index in (1, 2):
+                gx = x + width * index / 3.0
+                cr.move_to(gx, y)
+                cr.line_to(gx, y + height)
+                gy = y + height * index / 3.0
+                cr.move_to(x, gy)
+                cr.line_to(x + width, gy)
+            cr.stroke()
+            return False
+
+        grid_layer = Gtk.DrawingArea()
+        grid_layer.set_hexpand(True)
+        grid_layer.set_vexpand(True)
+        grid_layer.set_halign(Gtk.Align.FILL)
+        grid_layer.set_valign(Gtk.Align.FILL)
+        grid_layer.connect("draw", draw_grid)
+        viewport.add_overlay(grid_layer)
+        pass_through(grid_layer)
+
+        # Centred face/document positioning guide.
+        def draw_guide(widget, cr):
+            if state["name"] != "live":
+                return False
+            w, h = widget.get_allocated_width(), widget.get_allocated_height()
+            if w < 20 or h < 20:
+                return False
+            top_margin = 58.0
+            available = max(100.0, h - top_margin - 14.0)
+            cx = w / 2.0
+            cy = top_margin + available / 2.0
+            half_h = min(150.0, max(80.0, available / 2.0 - 4.0))
+            half_w = min(168.0, half_h * 1.12)
+            x0, x1 = cx - half_w, cx + half_w
+            y0, y1 = cy - half_h, cy + half_h
+            cr.set_line_cap(1)
+            cr.set_line_width(9)
+            cr.set_source_rgba(0, 0, 0, 0.28)
+            bracket_corners(cr, x0, y0, x1, y1, 42, 26)
+            cr.stroke()
+            cr.set_line_width(5)
+            cr.set_source_rgba(1, 1, 1, 0.96)
+            bracket_corners(cr, x0, y0, x1, y1, 42, 26)
+            cr.stroke()
+            return False
+
+        guide_layer = Gtk.DrawingArea()
+        guide_layer.set_hexpand(True)
+        guide_layer.set_vexpand(True)
+        guide_layer.set_halign(Gtk.Align.FILL)
+        guide_layer.set_valign(Gtk.Align.FILL)
+        guide_layer.connect("draw", draw_guide)
+        viewport.add_overlay(guide_layer)
+        pass_through(guide_layer)
+
+        hint = css_class(box(spacing=8), "camera-hint")
+        hint.set_halign(Gtk.Align.CENTER)
+        hint.set_valign(Gtk.Align.START)
+        hint.set_margin_top(10)
+        hint.pack_start(icon_image("camera", 18, "#ffffff"), False, False, 0)
+        hint_text = self.t(
+            "Position the document inside the frame"
+            if document
+            else "Position the person's face inside the frame"
+        )
+        hint.pack_start(label(hint_text, None, False), False, False, 0)
+        viewport.add_overlay(hint)
+        pass_through(hint)
+
+        # Right-side controls: Flash, Grid, Ratio (single rear camera).
+        controls = box(True, 10)
+        controls.set_halign(Gtk.Align.END)
+        controls.set_valign(Gtk.Align.CENTER)
+        controls.set_margin_end(14)
+        viewport.add_overlay(controls)
+
+        def make_control(icon, caption, sub=None, toggle=False, badge=None):
+            widget = Gtk.ToggleButton() if toggle else Gtk.Button()
+            css_class(widget, "camera-control")
+            widget.get_accessible().set_name(self.t(caption))
+            inner = box(True, 4)
+            inner.set_halign(Gtk.Align.CENTER)
+            if icon:
+                image = icon_image(icon, 25, "#f3f8f7")
+                image.set_halign(Gtk.Align.CENTER)
+                inner.pack_start(image, False, False, 0)
+            if badge:
+                badge_label = label(badge, "ratio-badge", False)
+                badge_label.set_halign(Gtk.Align.CENTER)
+                inner.pack_start(badge_label, False, False, 0)
+            title = label(self.t(caption), None, False)
+            title.set_halign(Gtk.Align.CENTER)
+            inner.pack_start(title, False, False, 0)
+            sub_label = None
+            if sub is not None:
+                sub_label = label(self.t(sub), "camera-control-sub", False)
+                sub_label.set_halign(Gtk.Align.CENTER)
+                inner.pack_start(sub_label, False, False, 0)
+            widget.add(inner)
+            return widget, sub_label
+
+        supports_lamp = bool(getattr(self.camera, "supports_lamp", False))
+        flash_busy = [False]
+        flash_sub = None
+        toggle_flash = None
+        if supports_lamp:
+            def toggle_flash():
+                if flash_busy[0] or not self.hw.local.get("camera"):
+                    return
+                want = not bool(getattr(self.camera, "lamp_on", False))
+                flash_busy[0] = True
+                flash_button.set_sensitive(False)
+
+                def work():
+                    failed = False
+                    try:
+                        self.camera.lamp(want)
+                    except OSError:
+                        failed = True
+
+                    def done():
+                        flash_busy[0] = False
+                        if failed:
+                            self.tone("error")
+                            self.notice(
+                                "Flash unavailable. Check the connection and retry."
+                            )
+                        refresh()
+                        return False
+
+                    GLib.idle_add(done)
+
+                threading.Thread(target=work, daemon=True).start()
+
+            flash_button, flash_sub = make_control(
+                "zap", "Flash", "Off"
+            )
+            flash_button.connect(
+                "clicked", lambda *_: (self.tone("tap"), self.act(toggle_flash))[1]
+            )
+        else:
+            flash_button, flash_sub = make_control(
+                "zap", "Flash", "Unavailable"
+            )
+            flash_button.set_sensitive(False)
+            flash_button.set_tooltip_text(
+                self.t("This camera has no flash.")
+            )
+        controls.add(flash_button)
+
+        grid_button, grid_sub = make_control(
+            "grid", "Grid", "Off", toggle=True
+        )
+        grid_button.set_tooltip_text(
+            self.t("Grid overlay for framing. It is not saved in the photo.")
+        )
+
+        def grid_changed(widget):
+            grid_on[0] = bool(widget.get_active())
+            grid_sub.set_text(self.t("On" if grid_on[0] else "Off"))
+            context = widget.get_style_context()
+            if grid_on[0]:
+                context.add_class("camera-control-on")
+            else:
+                context.remove_class("camera-control-on")
+            grid_layer.queue_draw()
+
+        grid_button.connect("toggled", grid_changed)
+        controls.add(grid_button)
+
+        ratios = tuple(getattr(self.camera, "ratios", ("4:3",)) or ("4:3",))
+        ratio_button, _ = make_control(
+            None, "Ratio", None, badge=ratios[0]
+        )
+        ratio_button.set_tooltip_text(
+            self.t("Capture ratio") + ": " + ratios[0] + " · " + self.t("original kept")
+        )
+
+        def ratio_clicked():
+            self.notice(
+                "This camera captures "
+                + ratios[0]
+                + ". The original photo is kept uncropped."
+            )
+
+        ratio_button.connect(
+            "clicked", lambda *_: (self.tone("tap"), self.act(ratio_clicked))[1]
+        )
+        controls.add(ratio_button)
+
+        # State card: subject consent, loading, unavailable, disconnected, error.
+        state_card = css_class(box(True, 10), "camera-state-card")
+        state_card.set_halign(Gtk.Align.CENTER)
+        state_card.set_valign(Gtk.Align.CENTER)
+        state_card.set_size_request(480, -1)
+        viewport.add_overlay(state_card)
+        spinner_ref = [None]
+
+        review_note = css_class(box(spacing=8), "camera-review-note")
+        review_note.set_halign(Gtk.Align.CENTER)
+        review_note.set_valign(Gtk.Align.START)
+        review_note.set_margin_top(10)
+        review_note.pack_start(icon_image("camera", 18, "#f3f8f7"), False, False, 0)
+        review_note.pack_start(
+            label(self.t("Review photo"), None, False), False, False, 0
+        )
+        viewport.add_overlay(review_note)
+        pass_through(review_note)
+
+        review_message = css_class(box(), "camera-review-message")
+        review_message.set_halign(Gtk.Align.CENTER)
+        review_message.set_valign(Gtk.Align.START)
+        review_message.set_margin_top(58)
+        review_message_label = label("", None)
+        review_message_label.set_max_width_chars(56)
+        review_message_label.set_justify(Gtk.Justification.CENTER)
+        review_message.add(review_message_label)
+        viewport.add_overlay(review_message)
+        pass_through(review_message)
+
+        # Bottom bar: Back + shutter while live; Retake + Use This Photo in review.
+        bar = css_class(box(spacing=10), "camera-bar")
+        bar.set_hexpand(True)
+        stage.pack_end(bar, False, False, 0)
+
+        def bar_button(caption, icon, primary=False, width=124):
+            widget = Gtk.Button()
+            if primary:
+                css_class(widget, "camera-use")
+            widget.get_accessible().set_name(self.t(caption))
+            widget.set_size_request(width, 52 if primary else 50)
+            inner = box(spacing=8)
+            inner.set_halign(Gtk.Align.CENTER)
+            inner.pack_start(
+                icon_image(icon, 20, "#ffffff" if primary else "#f3f8f7"),
+                False,
+                False,
+                0,
+            )
+            inner.pack_start(label(self.t(caption), None, False), False, False, 0)
+            widget.add(inner)
+            return widget
+
+        back_btn = bar_button("Back", "back")
+        back_btn.connect("clicked", lambda *_: (self.tone("tap"), self.back())[1])
+        retake_btn = bar_button("Retake", "sync")
+        use_btn = bar_button("Use This Photo", "check", True, width=196)
+        shutter = Gtk.Button()
+        css_class(shutter, "shutter")
+        shutter.get_accessible().set_name(self.t("Take Photo"))
+        shutter.set_tooltip_text(self.t("Take Photo"))
+        shutter.set_valign(Gtk.Align.CENTER)
+        core = css_class(box(), "shutter-core")
+        core.set_halign(Gtk.Align.CENTER)
+        core.set_valign(Gtk.Align.CENTER)
+        shutter.add(core)
+        bar.pack_start(back_btn, False, False, 0)
+        bar.pack_start(retake_btn, False, False, 0)
+        bar.pack_end(use_btn, False, False, 0)
+        bar.pack_end(shutter, False, False, 0)
+
+        consent_active = [bool(self.photo)]
+        started = [False]
+        capturing = [False]
+        capture_failed = [False]
+        preview_active = [False]
+        ever_live = [False]
+        last_raw = [None]
+        preview_source = [None]
+        preview_key = [None]
+        review_source = [None]
+        review_path = [None]
+        review_key = [None]
+        save_error = [""]
+        view_error = [""]
+
+        def hardware_ready():
+            return bool(self.hw.local.get("camera"))
+
+        def clear_preview():
+            try:
+                preview_image.clear()
+            except AttributeError:
+                preview_image.set_from_pixbuf(None)
+            state["rect"] = None
+
+        def start_preview(force=False):
+            if not hardware_ready():
+                return False
+            if force:
+                self.camera.stop()
+                self.camera.preview_error = ""
+            if preview_active[0] and not force:
+                return True
+            preview_active[0] = True
             self.camera.preview()
+            return True
+
+        def begin_camera():
+            if not consent_active[0]:
+                return
+            started[0] = True
+            preview_active[0] = False
+            start_preview()
+            refresh()
 
         def snap():
-            if taking[0] or not consent.get_active() or not self.hw.local.get("camera") or not self.camera.frame:
+            if (
+                capturing[0]
+                or not consent_active[0]
+                or state_seen[0] != "live"
+                or not hardware_ready()
+                or not self.camera.frame
+            ):
                 return
-            taking[0] = True
-            capture.set_sensitive(False)
-            preview_b.set_sensitive(False)
+            capturing[0] = True
+            preview_active[0] = False
             self.camera.stop()
             generation = self.camera.generation
+            capture_owner = owner
+            refresh()
 
-            def save():
+            def work():
                 result = None
                 try:
-                    result = self.camera.still(
-                        92 if self.pref.get("quality", "High") == "High" else 80, generation
+                    quality = (
+                        92 if self.pref.get("quality", "High") == "High" else 80
                     )
+                    result = self.camera.still(quality, generation)
                 except (OSError, ValueError, TimeoutError):
-                    pass
+                    result = None
 
                 def deliver():
-                    taking[0] = False
+                    capturing[0] = False
                     if (
                         self.screen != "camera"
-                        or self.arg != owner
+                        or self.arg != capture_owner
                         or self.camera.generation != generation
-                        or not consent.get_active()
+                        or not consent_active[0]
                     ):
                         if result:
                             Path(result["path"]).unlink(missing_ok=True)
-                    elif result:
+                        return False
+                    if result:
+                        save_error[0] = ""
+                        view_error[0] = ""
+                        capture_failed[0] = False
                         self.photo = result
+                        review_source[0] = None
+                        review_path[0] = None
+                        review_key[0] = None
                         self.tone("measure")
-                        clear(image_box)
-                        image_box.add(picture(result["path"], width=350, height=180))
-                        image_box.show_all()
                     else:
-                        self.camera.preview_error = "Camera unavailable. Check the connection and retry."
-                        self.tone("error")
-                        self.notice(
-                            "Camera unavailable. Check the connection and retry."
+                        capture_failed[0] = True
+                        self.camera.preview_error = (
+                            "Camera did not return a photo. Check the connection and retry."
                         )
+                        self.tone("error")
+                    refresh()
                     return False
 
                 GLib.idle_add(deliver)
 
-            threading.Thread(target=save, daemon=True).start()
-
-        def toggle_flash():
-            if not consent.get_active() or not self.hw.local.get("camera"):
-                return
-            want = not self.camera.lamp_on
-            flash.set_sensitive(False)
-
-            def work():
-                try:
-                    self.camera.lamp(want)
-                except OSError:
-                    GLib.idle_add(failed)
-                    return
-                GLib.idle_add(done)
-
-            def done():
-                flash.set_label(self.t("Flash on" if want else "Flash off"))
-                flash.set_sensitive(consent.get_active())
-                return False
-
-            def failed():
-                self.tone("error")
-                self.notice("Flash unavailable. Check the connection and retry.")
-                flash.set_sensitive(True)
-                return False
-
             threading.Thread(target=work, daemon=True).start()
 
-        def use():
-            if not self.photo or not consent.get_active():
+        def retake():
+            if capturing[0] or not self.photo:
+                return
+            Path(self.photo["path"]).unlink(missing_ok=True)
+            self.photo = None
+            save_error[0] = ""
+            view_error[0] = ""
+            review_source[0] = None
+            review_path[0] = None
+            review_key[0] = None
+            last_raw[0] = None
+            preview_source[0] = None
+            preview_key[0] = None
+            clear_preview()
+            self.camera.preview_error = ""
+            preview_active[0] = False
+            if hardware_ready():
+                start_preview()
+            refresh()
+
+        retake_btn.connect("clicked", lambda *_: (self.tone("tap"), self.act(retake))[1])
+
+        def use_photo():
+            if capturing[0] or not self.photo or not consent_active[0]:
                 return
             photo = self.photo
-            if owner == "portrait":
-                form = self.store.get("registration_form", {})
-                form["portrait"] = photo
-                self.store.put("registration_form", form)
-            else:
-                draft = json.loads(self.session(owner)["draft"])
-                data = dict(
-                    category=draft.get("category", CATEGORIES[0]),
-                    caption=draft.get("caption", ""),
-                    quality="Original",
-                    **self.store.file_meta(photo["path"], "image/jpeg"),
+            try:
+                if owner == "portrait":
+                    form = self.store.get("registration_form", {})
+                    if not isinstance(form, dict):
+                        form = {}
+                    form["portrait"] = photo
+                    self.store.put("registration_form", form)
+                else:
+                    draft = json.loads(self.session(owner)["draft"])
+                    data = dict(
+                        category=draft.get("category", CATEGORIES[0]),
+                        caption=draft.get("caption", ""),
+                        quality="Original",
+                        **self.store.file_meta(photo["path"], "image/jpeg"),
+                    )
+                    self.store.event(
+                        owner,
+                        "image",
+                        data,
+                        photo["at"],
+                        photo["path"],
+                        photo["id"],
+                    )
+            except Exception:
+                logging.exception("Photo persistence failed")
+                save_error[0] = (
+                    "Could not save the photo. Check storage and try again."
                 )
-                self.store.event(
-                    owner, "image", data, photo["at"], photo["path"], photo["id"]
-                )
+                self.tone("error")
+                self.notice(save_error[0])
+                refresh()
+                return
             self.photo = None
+            save_error[0] = ""
             self.tone("saved")
             self.back()
 
-        self.action("Skip Photo" if owner == "portrait" else "Cancel", self.back)
-        use_b = self.action("Use Photo", use, True, False)
-        capture = self.action("Take Photo", snap, False, False)
-        preview_b = self.action("Preview", preview, False, False)
-        flash = None
-        if getattr(self.camera, "supports_lamp", False):
-            flash = self.button("Flash off", toggle_flash)
-            flash.set_sensitive(False)
-            self.footer.pack_end(flash, False, False, 0)
+        use_btn.connect("clicked", lambda *_: (self.tone("tap"), self.act(use_photo))[1])
+        shutter.connect("clicked", lambda *_: (self.tone("tap"), self.act(snap))[1])
 
-        def changed(w):
-            if not w.get_active():
-                self.camera.stop()
-                if self.photo:
-                    Path(self.photo["path"]).unlink(missing_ok=True)
-                    self.photo = None
-                clear(image_box)
-                if getattr(self.camera, "lamp_on", False):
-                    self.camera.lamp_off()
-                if flash is not None:
-                    flash.set_label(self.t("Flash off"))
-                    flash.set_sensitive(False)
+        def state_now():
+            if self.photo:
+                return "review"
+            if capturing[0]:
+                return "capturing"
+            if not hardware_ready():
+                return "unavailable"
+            if not started[0]:
+                return "consent"
+            if self.camera.preview_error:
+                if ever_live[0] and not capture_failed[0]:
+                    return "disconnected"
+                return "error"
+            if not self.camera.frame:
+                return "loading"
+            return "live"
 
-        consent.connect("toggled", changed)
-        last = [None]
+        state_seen = [None]
+
+        def rebuild_card(current):
+            if spinner_ref[0] is not None:
+                try:
+                    spinner_ref[0].stop()
+                except Exception:
+                    pass
+                spinner_ref[0] = None
+            clear(state_card)
+            if current == "consent":
+                icon = icon_image(
+                    "camera", 34, "#37c2b5" if getattr(self, "dark", False) else "#37c2b5"
+                )
+                icon.set_halign(Gtk.Align.CENTER)
+                state_card.pack_start(icon, False, False, 0)
+                title = label(
+                    self.t("Permission to photograph"), "camera-state-title", False
+                )
+                title.set_halign(Gtk.Align.CENTER)
+                state_card.pack_start(title, False, False, 0)
+                text = label(
+                    self.t(
+                        "The original image stays linked to this patient. Capture is optional."
+                    ),
+                    "camera-state-text",
+                )
+                text.set_halign(Gtk.Align.CENTER)
+                text.set_justify(Gtk.Justification.CENTER)
+                text.set_max_width_chars(48)
+                state_card.pack_start(text, False, False, 0)
+                consent = Gtk.CheckButton(
+                    label=self.t("Permission to photograph this person or document")
+                )
+                consent.set_active(consent_active[0])
+                consent_label = consent.get_child()
+                if isinstance(consent_label, Gtk.Label):
+                    consent_label.set_line_wrap(True)
+                    consent_label.set_max_width_chars(42)
+                    consent_label.set_justify(Gtk.Justification.LEFT)
+                open_btn = self.button(
+                    "Open Camera", begin_camera, True, icon="camera"
+                )
+                css_class(open_btn, "camera-state-action")
+                open_btn.set_halign(Gtk.Align.CENTER)
+                open_btn.set_sensitive(consent_active[0])
+
+                def toggled(widget):
+                    consent_active[0] = bool(widget.get_active())
+                    open_btn.set_sensitive(consent_active[0])
+
+                consent.connect("toggled", toggled)
+                state_card.pack_start(consent, False, False, 0)
+                state_card.pack_start(open_btn, False, False, 0)
+            elif current in ("loading", "capturing"):
+                spinner = Gtk.Spinner()
+                spinner.set_size_request(34, 34)
+                spinner.set_halign(Gtk.Align.CENTER)
+                spinner_ref[0] = spinner
+                spinner.start()
+                state_card.pack_start(spinner, False, False, 0)
+                title = label(
+                    self.t(
+                        "Capturing photo…"
+                        if current == "capturing"
+                        else "Starting camera…"
+                    ),
+                    "camera-state-title",
+                    False,
+                )
+                title.set_halign(Gtk.Align.CENTER)
+                state_card.pack_start(title, False, False, 0)
+                detail = label(
+                    self.t(
+                        "Hold still until the photo is ready."
+                        if current == "capturing"
+                        else "Waiting for the first frame."
+                    ),
+                    "camera-state-text",
+                )
+                detail.set_halign(Gtk.Align.CENTER)
+                state_card.pack_start(detail, False, False, 0)
+            elif current in ("unavailable", "disconnected", "error"):
+                icon = icon_image("camera", 34, "#aebdbc")
+                icon.set_halign(Gtk.Align.CENTER)
+                state_card.pack_start(icon, False, False, 0)
+                if current == "unavailable":
+                    title_text = "Camera not detected"
+                    body_text = (
+                        "Connect the camera module or check Tab Hardware, then try again."
+                    )
+                elif current == "disconnected":
+                    title_text = "Camera disconnected"
+                    body_text = (
+                        "The camera stopped responding. Check the connection and retry."
+                    )
+                elif capture_failed[0]:
+                    title_text = "Photo not captured"
+                    body_text = self.camera.preview_error or (
+                        "Camera unavailable. Check the connection and retry."
+                    )
+                else:
+                    title_text = "Camera unavailable"
+                    body_text = self.camera.preview_error or (
+                        "Camera unavailable. Check the connection and retry."
+                    )
+                title = label(self.t(title_text), "camera-state-title", False)
+                title.set_halign(Gtk.Align.CENTER)
+                state_card.pack_start(title, False, False, 0)
+                body = label(self.t(body_text), "camera-state-text")
+                body.set_halign(Gtk.Align.CENTER)
+                body.set_justify(Gtk.Justification.CENTER)
+                body.set_max_width_chars(48)
+                state_card.pack_start(body, False, False, 0)
+                actions = box(spacing=10)
+                actions.set_halign(Gtk.Align.CENTER)
+
+                def retry_action():
+                    if current == "unavailable":
+                        # Let the poll loop re-run detection; no concurrent probe.
+                        self.hw.probe_signal.set()
+                        return
+                    capture_failed[0] = False
+                    self.camera.preview_error = ""
+                    preview_active[0] = False
+                    start_preview(force=True)
+                    refresh()
+
+                retry_btn = self.button(
+                    "Retry", retry_action, True, icon="sync"
+                )
+                css_class(retry_btn, "camera-state-action")
+                actions.add(retry_btn)
+                hardware_btn = self.button(
+                    "Tab Hardware", lambda: self.go("hardware")
+                )
+                css_class(hardware_btn, "camera-state-secondary")
+                actions.add(hardware_btn)
+                state_card.pack_start(actions, False, False, 0)
+            state_card.show_all()
+
+        def apply_chrome(current):
+            hint.set_visible(current == "live")
+            controls.set_visible(current == "live")
+            grid_layer.set_visible(current == "live")
+            guide_layer.set_visible(current == "live")
+            state_card.set_visible(
+                current
+                in ("consent", "loading", "capturing", "unavailable", "disconnected", "error")
+            )
+            review_note.set_visible(current == "review")
+            review_problem = save_error[0] or view_error[0]
+            review_message.set_visible(current == "review" and bool(review_problem))
+            if review_problem:
+                problem_text = self.t(review_problem)
+                if review_message_label.get_text() != problem_text:
+                    review_message_label.set_text(problem_text)
+            back_btn.set_visible(current != "review")
+            retake_btn.set_visible(current == "review")
+            use_btn.set_visible(current == "review")
+            use_btn.set_sensitive(current == "review" and not view_error[0])
+            shutter.set_visible(current == "live")
+            shutter.set_sensitive(
+                current == "live"
+                and bool(self.camera.frame)
+                and not capturing[0]
+            )
+            grid_button.set_sensitive(current == "live")
+            ratio_button.set_sensitive(current == "live")
+            if supports_lamp and flash_button is not None:
+                on = bool(getattr(self.camera, "lamp_on", False))
+                if flash_sub is not None:
+                    flash_text = self.t("On" if on else "Off")
+                    if flash_sub.get_text() != flash_text:
+                        flash_sub.set_text(flash_text)
+                context = flash_button.get_style_context()
+                if on:
+                    context.add_class("camera-control-on")
+                else:
+                    context.remove_class("camera-control-on")
+                if not flash_busy[0]:
+                    flash_button.set_sensitive(current == "live")
 
         def refresh():
-            ready = bool(self.hw.local.get("camera"))
-            allowed = ready and consent.get_active()
-            preview_b.set_sensitive(allowed and not taking[0])
-            preview_b.set_label(self.t("Retake" if self.photo else "Preview"))
-            capture.set_sensitive(
-                bool(allowed and self.camera.frame and not self.photo and not taking[0])
-            )
-            use_b.set_sensitive(bool(self.photo and consent.get_active()))
-            if flash is not None:
-                flash.set_sensitive(bool(allowed and not taking[0]))
-                flash.set_label(
-                    self.t(
-                        "Flash on" if getattr(self.camera, "lamp_on", False)
-                        else "Flash off"
+            if self.screen != "camera" or self.arg != owner:
+                return
+            ready = hardware_ready()
+            if (
+                started[0]
+                and ready
+                and not self.photo
+                and not capturing[0]
+                and not preview_active[0]
+                and not self.camera.preview_error
+            ):
+                start_preview()
+            current = state_now()
+            if current != state_seen[0]:
+                if current in ("unavailable", "disconnected", "error") and preview_active[0]:
+                    self.camera.stop()
+                    preview_active[0] = False
+                    if hasattr(self.camera, "lamp_off"):
+                        self.camera.lamp_off()
+                state_seen[0] = current
+                state["name"] = current
+                rebuild_card(current)
+                grid_layer.queue_draw()
+                guide_layer.queue_draw()
+            if current == "live":
+                ever_live[0] = True
+            apply_chrome(current)
+
+            sw, sh = stage_size[0]
+            if sw < 10 or sh < 10:
+                sw, sh = 1024, 500
+            if current == "live":
+                raw = self.camera.frame
+                if raw is not None and (
+                    raw is not last_raw[0] or preview_key[0] != (sw, sh)
+                ):
+                    if raw is not last_raw[0]:
+                        preview_source[0] = decode_image(raw=raw)
+                        last_raw[0] = raw
+                    pixbuf = preview_source[0]
+                    if pixbuf is not None:
+                        fitted = fit_pixbuf(pixbuf, sw, sh)
+                        if fitted is not None:
+                            preview_image.set_from_pixbuf(fitted)
+                            fw, fh = fitted.get_width(), fitted.get_height()
+                            state["rect"] = (
+                                max(0, (sw - fw) // 2),
+                                max(0, (sh - fh) // 2),
+                                fw,
+                                fh,
+                            )
+                            preview_key[0] = (sw, sh)
+                            grid_layer.queue_draw()
+                            guide_layer.queue_draw()
+                elif raw is None:
+                    last_raw[0] = None
+                    preview_source[0] = None
+                    preview_key[0] = None
+                    clear_preview()
+            elif current == "review" and self.photo:
+                path = self.photo["path"]
+                if review_path[0] != path:
+                    review_path[0] = path
+                    review_source[0] = decode_image(path=path)
+                    review_key[0] = None
+                    if review_source[0] is None:
+                        clear_preview()
+                    view_error[0] = (
+                        ""
+                        if review_source[0] is not None
+                        else "Photo could not be displayed. Retake the photo."
                     )
-                )
-            info.set_text(
-                self.t(
-                    "Camera unavailable"
-                    if not ready
-                    else (
-                        "No permission yet"
-                        if not consent.get_active()
-                        else self.camera.preview_error or ("Ready" if self.camera.frame or self.photo else "Camera detected")
-                    )
-                )
-            )
-            raw = self.camera.frame
-            if raw and raw is not last[0] and not self.photo:
-                last[0] = raw
-                clear(image_box)
-                image_box.add(picture(raw=raw, width=350, height=180))
-                image_box.show_all()
-            elif last[0] and self.camera.preview_error and not self.photo:
-                last[0] = None
-                clear(image_box)
+                if review_source[0] is not None and review_key[0] != (sw, sh):
+                    fitted = fit_pixbuf(review_source[0], sw, sh)
+                    if fitted is not None:
+                        preview_image.set_from_pixbuf(fitted)
+                        review_key[0] = (sw, sh)
+            else:
+                if last_raw[0] is not None or preview_source[0] is not None:
+                    last_raw[0] = None
+                    preview_source[0] = None
+                    preview_key[0] = None
+                    clear_preview()
+
+        def stage_allocated(_widget, alloc):
+            stage_size[0] = (alloc.width, alloc.height)
+            if state["name"] == "live" and preview_source[0] is not None:
+                preview_key[0] = None
+            if state["name"] == "review":
+                review_key[0] = None
+            return False
+
+        viewport.connect("size-allocate", stage_allocated)
+
+        def heartbeat():
+            if (
+                self.screen != "camera"
+                or self.arg != owner
+                or self.page_update is not refresh
+            ):
+                return False
+            refresh()
+            return True
 
         self.page_update = refresh
+        refresh()
+        GLib.timeout_add(140, heartbeat)
 
     def toggle_audio(self):
         if self.audio.state == "recording":

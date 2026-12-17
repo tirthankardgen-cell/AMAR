@@ -192,13 +192,98 @@ def palette(dark, large):
     .icon-badge {{background:{fill};border-radius:12px;}} .tile {{padding:20px;border-radius:16px;}} .tile label {{font-weight:normal;}} .tile .subtitle {{font-family:'Manrope','Manrope ExtraLight',Sans;font-size:21px;font-weight:bold;}}
     .instrument {{color:{teal};}}
     button.primary image {{color:#ffffff;}}
+    .field-unit-panel {{background:{'#1b2d2c' if dark else '#e2f1ee'};border:1px solid {'#2f4a47' if dark else '#cfe5e1'};border-radius:16px;padding:14px;}}
+    .field-unit-title {{font-size:{1.5 if large else 1.42}em;font-weight:800;color:{ink};}}
+    .field-unit-sub {{font-size:{0.98 if large else 0.94}em;color:{muted};}}
+    .module-title {{font-size:{1.02 if large else 0.98}em;font-weight:800;color:{ink};}}
+    .module-desc {{font-size:{0.86 if large else 0.82}em;color:{muted};}}
+    .module-status {{font-size:{0.8 if large else 0.76}em;font-weight:600;}}
+    .module-status-ok {{color:{teal};}}
+    .module-status-off {{color:{muted};}}
+    .module-badge {{border-radius:14px;min-width:26px;min-height:26px;}}
+    .module-badge-ok {{background:{teal};}}
+    .module-badge-off {{background:{fill};border:1px solid {line};}}
+    .settings-eyebrow {{font-size:0.82em;font-weight:700;letter-spacing:0.14em;color:{muted};}}
+    .settings-title {{font-size:{37 if large else 33}px;font-weight:800;color:{ink};}}
+    .settings-sub {{font-size:{1.08 if large else 1.04}em;color:{muted};}}
+    .system-info-panel {{background:{card};border:1px solid {line};border-radius:16px;padding:{14 if large else 16}px {18 if large else 20}px;}}
+    .system-panel-title {{font-size:{1.46 if large else 1.38}em;font-weight:800;color:{ink};}}
+    .system-row {{min-height:{58 if large else 52}px;}}
+    .system-label {{font-size:{1.02 if large else 0.98}em;font-weight:700;color:{ink};}}
+    .system-value {{font-size:{1.02 if large else 0.98}em;color:{muted};font-weight:500;}}
+    .system-divider {{background:{line};min-height:1px;}}
     .panel {{background:{card};border:1px solid {line};border-radius:16px;padding:12px;}}
     .footer {{padding:6px 8px;background:{bg};border-top:1px solid {line};}}
     .footer button {{padding:0px 8px;}}
     .compact-footer button {{padding:0px 6px;}}
     .compact-footer button label {{font-size:{17 if large else 15}px;}}
+    .footer.settings-footer {{padding:10px 26px;background:{bg};border-top:1px solid {line};}}
+    .footer.settings-footer button {{border-radius:10px;min-height:48px;padding:0 14px;}}
+    .footer.settings-footer button.primary {{background:{teal};border-color:{teal};}}
+    .footer.settings-footer button.primary:hover,.footer.settings-footer button.primary:active {{background:{teal_dark};border-color:{teal_dark};}}
+    .footer.settings-footer button.primary label {{color:#ffffff;}}
+    .footer.settings-footer.compact-footer button {{padding:0 6px;}}
     .alert {{background:{'#3b3520' if dark else '#f3efd8'};color:{'#f0dfa0' if dark else '#575622'};padding:6px 12px;}}
     .context {{background:{fill};padding:4px 16px;}} .context label {{font-weight:bold;}}
+    .permission-page {{padding:14px 34px 16px 34px;}}
+    .permission-title {{font-size:{38 if large else 34}px;font-weight:800;color:{ink};}}
+    .permission-lead {{font-size:{1.1 if large else 1.06}em;color:{ink};}}
+    .permission-card {{background:{soft};border:1px solid {line};border-radius:14px;padding:10px 16px;}}
+    .permission-row {{min-height:44px;}}
+    .permission-row label {{font-size:{1.02 if large else 0.98}em;color:{ink};}}
+    .permission-icon-badge {{background:{fill};border-radius:20px;min-width:38px;min-height:38px;}}
+    button.permission-primary {{background:{teal};border-color:{teal};border-radius:12px;min-height:52px;}}
+    button.permission-primary:hover,button.permission-primary:active {{background:{teal_dark};border-color:{teal_dark};}}
+    button.permission-primary label {{color:#ffffff;font-size:1.08em;font-weight:700;}}
+    button.permission-secondary {{background:{card};border:1px solid {line};border-radius:12px;min-height:48px;}}
+    button.permission-secondary label {{color:{ink};font-size:1.02em;font-weight:600;}}
+    .permission-denied-card {{background:{'#3a2525' if dark else '#fcf0f0'};border:1px solid {'#5a3535' if dark else '#efd6d6'};border-radius:14px;padding:12px 16px;}}
+    .permission-denied-title {{font-size:1.12em;font-weight:800;color:{'#ffd2ce' if dark else '#8f2f2f'};}}
+    .permission-denied-card label {{color:{'#ffd2ce' if dark else '#713030'};}}
+    .camera-stage {{background:#0d1214;}}
+    .camera-canvas {{background:#0d1214;}}
+    .camera-hint {{background:{teal};border-radius:22px;padding:0 18px;min-height:42px;}}
+    .camera-hint label {{color:#ffffff;font-weight:600;font-size:{0.98 if large else 0.94}em;}}
+    .camera-bar {{background:#12181a;padding:8px 16px;min-height:86px;}}
+    .camera-bar button {{background:#1d262a;border:1px solid #3a494e;min-height:48px;border-radius:12px;}}
+    .camera-bar button:hover,.camera-bar button:active {{background:#28353a;}}
+    .camera-bar button label {{color:#f3f8f7;font-weight:700;}}
+    button.shutter {{background:transparent;border:4px solid #ffffff;border-radius:40px;min-width:72px;min-height:72px;padding:0;}}
+    button.shutter:hover,button.shutter:active {{background:rgba(255,255,255,0.12);}}
+    button.shutter:disabled {{border-color:#6c7a7e;background:transparent;}}
+    .shutter-core {{background:#ffffff;border-radius:28px;min-width:48px;min-height:48px;}}
+    button.shutter:disabled .shutter-core {{background:#6c7a7e;}}
+    button.camera-control {{background:rgba(22,29,32,0.88);border:1px solid rgba(255,255,255,0.14);border-radius:16px;min-width:{92 if large else 84}px;min-height:78px;padding:8px 4px;}}
+    button.camera-control label {{color:#f3f8f7;font-size:{0.86 if large else 0.8}em;font-weight:600;}}
+    button.camera-control:hover,button.camera-control:active {{background:rgba(45,58,63,0.95);}}
+    button.camera-control:checked,button.camera-control-on {{background:{teal};border-color:{teal};}}
+    button.camera-control:checked:hover,button.camera-control-on:hover {{background:{teal_dark};border-color:{teal_dark};}}
+    button.camera-control:disabled {{background:rgba(22,29,32,0.55);border-color:rgba(255,255,255,0.07);}}
+    button.camera-control:disabled label {{color:#7f8f93;}}
+    .camera-control-sub {{font-size:0.72em;font-weight:500;color:#b6c5c6;}}
+    button.camera-control:disabled .camera-control-sub {{color:#718185;}}
+    .ratio-badge {{background:rgba(255,255,255,0.13);border-radius:6px;padding:1px 7px;font-size:0.82em;font-weight:700;color:#f3f8f7;}}
+    button.camera-control:checked .ratio-badge {{background:rgba(255,255,255,0.22);color:#ffffff;}}
+    .camera-state-card {{background:#141b1e;border:1px solid #2c3a3e;border-radius:18px;padding:20px 24px;}}
+    .camera-state-card label {{color:#eef5f4;}}
+    .camera-state-title {{font-size:{1.4 if large else 1.3}em;font-weight:800;color:#f3f8f7;}}
+    .camera-state-text {{font-size:{1.02 if large else 0.96}em;color:#aebdbc;}}
+    .camera-state-card checkbutton {{min-height:48px;}}
+    .camera-state-card checkbutton label {{color:#eef5f4;}}
+    .camera-state-card check {{min-height:26px;min-width:26px;}}
+    button.camera-state-action {{background:{teal};border-color:{teal};border-radius:10px;min-height:48px;}}
+    button.camera-state-action label {{color:#ffffff;font-weight:700;}}
+    button.camera-state-action:disabled {{background:#2b3538;border-color:#3a474b;}}
+    button.camera-state-action:disabled label {{color:#7f8f93;}}
+    button.camera-state-secondary {{background:#1d262a;border-color:#3a494e;border-radius:10px;min-height:48px;}}
+    button.camera-state-secondary label {{color:#eef5f4;font-weight:600;}}
+    button.camera-use {{background:{teal};border-color:{teal};border-radius:12px;min-height:52px;}}
+    button.camera-use label {{color:#ffffff;font-weight:700;font-size:1.04em;}}
+    button.camera-use:hover,button.camera-use:active {{background:{teal_dark};border-color:{teal_dark};}}
+    .camera-review-note {{background:rgba(20,27,30,0.86);border:1px solid #2c3a3e;border-radius:20px;padding:0 16px;min-height:38px;}}
+    .camera-review-note label {{color:#eef5f4;font-weight:600;font-size:0.92em;}}
+    .camera-review-message {{background:#3a2424;border:1px solid #6b3c3c;border-radius:10px;padding:8px 14px;}}
+    .camera-review-message label {{color:#ffd7d2;font-weight:600;}}
     .keyboard {{background:{fill};padding:3px 8px;}} .keyboard button {{min-width:38px;padding:0 4px;}}
     checkbutton {{min-height:48px;}} check {{min-height:24px;min-width:24px;}}
     dialog .dialog-action-area button {{min-height:48px;}}
@@ -354,6 +439,277 @@ def icon_pixels(name, size, color):
 
 def icon_image(name, size=22, color="#00857e"):
     return Gtk.Image.new_from_pixbuf(icon_pixels(name, size, color))
+
+
+def bracket_corners(cr, x0, y0, x1, y1, arm=42, radius=26):
+    """Trace four rounded corner brackets around a rectangle (viewfinder frame)."""
+    cr.move_to(x0, y0 + radius + arm)
+    cr.line_to(x0, y0 + radius)
+    cr.arc(x0 + radius, y0 + radius, radius, math.pi, math.pi * 1.5)
+    cr.line_to(x0 + radius + arm, y0)
+
+    cr.move_to(x1 - radius - arm, y0)
+    cr.line_to(x1 - radius, y0)
+    cr.arc(x1 - radius, y0 + radius, radius, -math.pi / 2, 0)
+    cr.line_to(x1, y0 + radius + arm)
+
+    cr.move_to(x1, y1 - radius - arm)
+    cr.line_to(x1, y1 - radius)
+    cr.arc(x1 - radius, y1 - radius, radius, 0, math.pi / 2)
+    cr.line_to(x1 - radius - arm, y1)
+
+    cr.move_to(x0 + radius + arm, y1)
+    cr.line_to(x0 + radius, y1)
+    cr.arc(x0 + radius, y1 - radius, radius, math.pi / 2, math.pi)
+    cr.line_to(x0, y1 - radius - arm)
+
+
+def _rounded(cr, x, y, w, h, r):
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, math.pi * 1.5)
+    cr.close_path()
+
+
+def field_unit_art():
+    """Vector illustration of the complete integrated AMAR Field Unit."""
+    area = Gtk.DrawingArea()
+    area.set_size_request(190, 190)
+    area.set_halign(Gtk.Align.CENTER)
+    area.set_valign(Gtk.Align.CENTER)
+
+    def draw(widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        if w < 2 or h < 2:
+            return False
+        scale = min(w / 200.0, h / 200.0)
+        cr.save()
+        cr.translate((w - 200 * scale) / 2, (h - 200 * scale) / 2)
+        cr.scale(scale, scale)
+
+        # Soft ground shadow under the rugged case.
+        cr.save()
+        cr.translate(100, 184)
+        cr.scale(1.0, 0.24)
+        cr.arc(0, 0, 76, 0, math.tau)
+        cr.set_source_rgba(0.09, 0.16, 0.18, 0.14)
+        cr.fill()
+        cr.restore()
+
+        # Open lid housing and inner bezel.
+        _rounded(cr, 22, 14, 156, 112, 14)
+        cr.set_source_rgba(0.17, 0.22, 0.24, 1)
+        cr.fill_preserve()
+        cr.set_source_rgba(0.36, 0.45, 0.47, 0.9)
+        cr.set_line_width(2)
+        cr.stroke()
+        _rounded(cr, 32, 24, 136, 88, 9)
+        cr.set_source_rgba(0.09, 0.13, 0.15, 1)
+        cr.fill()
+        # Display screen with an ECG trace.
+        _rounded(cr, 40, 32, 120, 72, 6)
+        cr.set_source_rgba(0.04, 0.48, 0.44, 1)
+        cr.fill()
+        cr.set_source_rgba(0.12, 0.68, 0.60, 0.55)
+        cr.set_line_width(2)
+        _rounded(cr, 46, 38, 108, 60, 4)
+        cr.stroke()
+        cr.set_source_rgba(0.92, 0.98, 0.97, 1)
+        cr.set_line_width(2.6)
+        cr.set_line_cap(1)
+        cr.set_line_join(1)
+        cr.move_to(54, 72)
+        cr.line_to(78, 72)
+        cr.line_to(84, 62)
+        cr.line_to(91, 81)
+        cr.line_to(98, 56)
+        cr.line_to(106, 77)
+        cr.line_to(113, 68)
+        cr.line_to(122, 68)
+        cr.line_to(146, 68)
+        cr.stroke()
+
+        # Lower base with front panel and side bumpers.
+        _rounded(cr, 18, 118, 164, 70, 13)
+        cr.set_source_rgba(0.20, 0.26, 0.28, 1)
+        cr.fill_preserve()
+        cr.set_source_rgba(0.36, 0.45, 0.47, 0.9)
+        cr.set_line_width(2)
+        cr.stroke()
+        _rounded(cr, 30, 132, 140, 42, 7)
+        cr.set_source_rgba(0.13, 0.18, 0.20, 1)
+        cr.fill()
+
+        # Three integrated modules seated along the top of the base.
+        for x, tint in ((34, (0.91, 0.95, 0.94, 1)), (78, (0.24, 0.32, 0.34, 1)), (118, (0.24, 0.32, 0.34, 1))):
+            _rounded(cr, x, 114, 34, 28, 5)
+            cr.set_source_rgba(*tint)
+            cr.fill_preserve()
+            cr.set_source_rgba(0.42, 0.51, 0.52, 0.8)
+            cr.set_line_width(1.4)
+            cr.stroke()
+            cr.set_source_rgba(0.10, 0.68, 0.58, 1)
+            cr.arc(x + 9, 123, 3, 0, math.tau)
+            cr.fill()
+            cr.set_source_rgba(0.48, 0.58, 0.60, 0.9)
+            cr.rectangle(x + 16, 120, 12, 3)
+            cr.fill()
+            cr.rectangle(x + 9, 131, 19, 3)
+            cr.fill()
+
+        # Teal front latches and carry handle.
+        for x in (40, 142):
+            _rounded(cr, x, 158, 18, 22, 4)
+            cr.set_source_rgba(0.05, 0.55, 0.50, 1)
+            cr.fill()
+            _rounded(cr, x + 5, 163, 8, 12, 2)
+            cr.set_source_rgba(0.10, 0.19, 0.20, 0.8)
+            cr.fill()
+        cr.set_line_width(4)
+        cr.set_line_cap(1)
+        cr.set_source_rgba(0.17, 0.22, 0.24, 1)
+        cr.move_to(76, 188)
+        cr.curve_to(82, 198, 118, 198, 124, 188)
+        cr.stroke()
+
+        cr.restore()
+        return False
+
+    area.connect("draw", draw)
+    return area
+
+
+def permission_art():
+    """Vector illustration for the camera permission page (no network asset)."""
+    area = Gtk.DrawingArea()
+    area.set_size_request(330, 320)
+    area.set_halign(Gtk.Align.CENTER)
+    area.set_valign(Gtk.Align.CENTER)
+
+    def draw(widget, cr):
+        w, h = widget.get_allocated_width(), widget.get_allocated_height()
+        if w < 2 or h < 2:
+            return False
+        scale = min(w / 360.0, h / 340.0)
+        cr.save()
+        cr.translate((w - 360 * scale) / 2, (h - 340 * scale) / 2)
+        cr.scale(scale, scale)
+
+        # Soft circular backdrop.
+        cr.set_source_rgba(0.84, 0.94, 0.92, 0.72)
+        cr.arc(176, 172, 136, 0, math.tau)
+        cr.fill()
+
+        # Teal scan corners.
+        cr.set_source_rgba(0.043, 0.561, 0.518, 1)
+        cr.set_line_width(5)
+        cr.set_line_cap(1)  # round
+        bracket_corners(cr, 38, 46, 322, 300, 40, 28)
+        cr.stroke()
+
+        # Identity card, slightly tilted.
+        cr.save()
+        cr.translate(180, 162)
+        cr.rotate(-0.09)
+        cr.translate(-180, -162)
+        _rounded(cr, 82, 116, 154, 98, 12)
+        cr.set_source_rgba(0.1, 0.16, 0.18, 0.10)
+        cr.fill()
+        _rounded(cr, 80, 110, 154, 98, 12)
+        cr.set_source_rgba(1, 1, 1, 1)
+        cr.fill_preserve()
+        cr.set_source_rgba(0.83, 0.89, 0.89, 1)
+        cr.set_line_width(2)
+        cr.stroke()
+        # Avatar and shoulders.
+        cr.set_source_rgba(0.62, 0.69, 0.71, 1)
+        cr.arc(112, 145, 15, 0, math.tau)
+        cr.fill()
+        _rounded(cr, 91, 162, 42, 28, 13)
+        cr.fill()
+        # Detail lines.
+        for y, width, colour in (
+            (132, 66, (0.67, 0.73, 0.75, 1)),
+            (149, 50, (0.80, 0.85, 0.86, 1)),
+            (166, 60, (0.80, 0.85, 0.86, 1)),
+        ):
+            _rounded(cr, 140, y, width, 7, 3)
+            cr.set_source_rgba(*colour)
+            cr.fill()
+        cr.restore()
+
+        # Camera body and lens.
+        _rounded(cr, 104, 190, 160, 100, 18)
+        cr.set_source_rgba(0.09, 0.14, 0.16, 0.16)
+        cr.fill()
+        _rounded(cr, 100, 184, 160, 102, 18)
+        cr.set_source_rgba(0.137, 0.196, 0.216, 1)
+        cr.fill()
+        _rounded(cr, 138, 165, 64, 30, 11)
+        cr.set_source_rgba(0.137, 0.196, 0.216, 1)
+        cr.fill()
+        # Lens.
+        cr.set_source_rgba(0.94, 0.97, 0.97, 1)
+        cr.arc(180, 236, 36, 0, math.tau)
+        cr.fill()
+        cr.set_source_rgba(0.09, 0.14, 0.16, 1)
+        cr.arc(180, 236, 30, 0, math.tau)
+        cr.fill()
+        cr.set_source_rgba(0.19, 0.27, 0.30, 1)
+        cr.arc(180, 236, 20, 0, math.tau)
+        cr.fill()
+        cr.set_source_rgba(0.47, 0.60, 0.63, 0.65)
+        cr.arc(172, 228, 6, 0, math.tau)
+        cr.fill()
+        # Small flash window.
+        _rounded(cr, 230, 198, 17, 9, 4)
+        cr.set_source_rgba(0.48, 0.58, 0.60, 1)
+        cr.fill()
+
+        # Teal shield with check mark.
+        cr.save()
+        cr.translate(266, 258)
+        # Shadow.
+        cr.move_to(0, -42)
+        cr.curve_to(-14, -33, -25, -31, -34, -30)
+        cr.line_to(-34, -8)
+        cr.curve_to(-34, 15, -19, 30, 0, 41)
+        cr.curve_to(19, 30, 34, 15, 34, -8)
+        cr.line_to(34, -30)
+        cr.curve_to(25, -31, 14, -33, 0, -42)
+        cr.close_path()
+        cr.set_source_rgba(0.04, 0.52, 0.48, 0.22)
+        cr.fill()
+        cr.translate(0, -3)
+        cr.move_to(0, -42)
+        cr.curve_to(-14, -33, -25, -31, -34, -30)
+        cr.line_to(-34, -8)
+        cr.curve_to(-34, 15, -19, 30, 0, 41)
+        cr.curve_to(19, 30, 34, 15, 34, -8)
+        cr.line_to(34, -30)
+        cr.curve_to(25, -31, 14, -33, 0, -42)
+        cr.close_path()
+        cr.set_source_rgba(0.09, 0.68, 0.59, 1)
+        cr.fill_preserve()
+        cr.set_source_rgba(0.02, 0.42, 0.38, 1)
+        cr.set_line_width(2)
+        cr.stroke()
+        cr.set_source_rgba(1, 1, 1, 1)
+        cr.set_line_width(7)
+        cr.set_line_cap(1)
+        cr.set_line_join(1)
+        cr.move_to(-15, 0)
+        cr.line_to(-4, 11)
+        cr.line_to(17, -11)
+        cr.stroke()
+        cr.restore()
+        cr.restore()
+        return False
+
+    area.connect("draw", draw)
+    return area
 
 
 def diagram(key):
