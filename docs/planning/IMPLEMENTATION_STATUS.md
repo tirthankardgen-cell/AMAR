@@ -37,6 +37,13 @@ The tab opened an encounter and camera preview, then lost its Wi-Fi link and
 needs a power-cycle, so the encounter Fahrenheit display, stable-reading
 auto-record, deletion sweep and a new post-deployment cloud round trip remain
 unverified on the physical tab.
+On 17 December 2026 local regression fixes covered the gateway and Module 1:
+Firestore upload checks now compare only `patient_uuid` so staff profile edits
+do not reject later submissions; the gateway cloud worker runs scheduled cloud
+sync even while uploads are pending; Module 1 times out half-open weight-station
+TCP clients and its automatic recorder survives unexpected exceptions; and the
+AP supervisor kills a stuck helper at shutdown. Local Module 0 and Module 1 tests
+pass; none of these fixes were synchronized to the Pis or verified on hardware.
 
 **AMAR identity — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. On 12 December 2026 the AMAR source was synchronized to both available Pis: Module 1 restarted on the rebranded service, and Module 2 switched to release `b97f0c439746e7b31032` and rendered the AMAR home screen on the physical 1024 × 600 panel with the Pi 5 link connected. The latest touch and sensor acceptance remains the 11 December bench run. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](AMAR_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
 
@@ -189,6 +196,12 @@ acceptance is established by this document adoption.
   automatic capture is not on the tab, the website and the Module 0 dashboard
   are not redeployed, and no clinical validation supports a core-temperature
   claim.
+  On 17 December 2026 local fixes also made the encounter checklist show body
+  temperature in Fahrenheit, made Resume wait for a flushing audio chunk,
+  required two matching complete directory sweeps before pruning cached
+  patients, and removed the obsolete tab I²C `0x40` battery probe (that address
+  belongs to the Module 1 pack monitor). Module 2 unit tests pass locally; these
+  fixes were not synchronized to the tab and physical checks remain unverified.
   On 12 December the AMAR release was synchronized to the tab and the
   physical AMAR home screen rendered with the Pi 5 link connected at
   1024 × 600; the [12 December capture](../../artifacts/screenshots/module2/2026-12-12/README.md)
@@ -208,6 +221,11 @@ acceptance is established by this document adoption.
   tare. The 193 g response was inconsistent. Weight calibration is paused
   until the mount is ready. Height calibration, charge-and-run through the
   two-pin dock, eight-hour runtime and Pi integration remain open.
+  On 17 December 2026 the firmware source was changed to refresh the DHCP
+  fallback grace period from the last connected loop so a disconnect after a
+  long session gets a fresh lease attempt. It was not compiled or flashed
+  because no Arduino build toolchain is available on this host; station hardware
+  verification remains open.
   [Wiring](../hardware/MODULE3_SCALE_WIRING.md) and [bench results](../../Module3_Scale/tests/BENCH.md)
 
 - **Two-way module synchronization, 15 December 2026.** Patient directories,

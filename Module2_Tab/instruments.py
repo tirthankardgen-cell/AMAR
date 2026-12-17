@@ -603,18 +603,6 @@ class Hardware:
                     bus.close()
             except (OSError, ImportError, ValueError):
                 self.ir = {}
-            try:
-                from smbus import SMBus
-
-                bus = SMBus(1)
-                try:
-                    raw = bus.read_word_data(0x40, 2)
-                    value = (((raw & 255) << 8) | (raw >> 8)) >> 3
-                    self.local["battery_v"] = round(value * 0.004, 3) if value else None
-                finally:
-                    bus.close()
-            except (OSError, ImportError):
-                self.local["battery_v"] = None
             cycle += 1
             self.stop.wait(0.7)
 

@@ -29,7 +29,7 @@ with ExitStack() as stack:
             stack.callback(sys.modules.pop, name)
     import module1
     from module1_links import Links, Media
-    from module1_sensors import Acquisition, gps_fix, NanoFrames, ScaleLink, ScaleStream, SCALE_PACKET
+    from module1_sensors import Acquisition, gps_fix, NanoFrames, ScaleLink, ScaleStream, ScaleWifi, SCALE_PACKET
     from patient_common import Assembler, frames, utc_now
 
 
@@ -99,6 +99,58 @@ class SensorTests(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 acq.scale_command('DROP')
+
+    def test_wifi_scale_server_releases_half_open_client(self):
+        link = ScaleWifi()
+        link.CLIENT_TIMEOUT = 0.25
+        lines, joined = [], threading.Event()
+        thread = threading.Thread(
+            target=link.serve,
+            args=('127.0.0.1', 0, lambda text: (lines.append(text), joined.set()), lambda: None),
+            daemon=True,
+        )
+        thread.start()
+        first = second = None
+        try:
+            self.assertTrue(link.ready.wait(2))
+            first = socket.create_connection(('127.0.0.1', link.port), timeout=2)
+            deadline = time.monotonic() + 2
+            while link.client is None and time.monotonic() < deadline:
+                time.sleep(0.01)
+            self.assertIsNotNone(link.client)
+            # Hold the first connection open without data, as a reset ESP32 does.
+            second = socket.create_connection(('127.0.0.1', link.port), timeout=2)
+            second.sendall(b'w=1 d=2 kg=72.400 weight=ready height_mm=1545 height=ready\n')
+            self.assertTrue(joined.wait(2))
+            self.assertEqual(lines, ['w=1 d=2 kg=72.400 weight=ready height_mm=1545 height=ready'])
+        finally:
+            for client in (first, second):
+                if client is not None:
+                    client.close()
+            link.stop.set()
+            thread.join(2)
+        self.assertFalse(thread.is_alive())
+
+    def test_ap_shutdown_kills_process_after_timeout(self):
+        import module1_ap
+        class Proc:
+            def __init__(self):
+                self.calls, self.killed = [], False
+            def poll(self):
+                return None
+            def terminate(self):
+                self.calls.append('terminate')
+            def wait(self, timeout=None):
+                self.calls.append(('wait', timeout))
+                if not self.killed and timeout is not None:
+                    raise subprocess.TimeoutExpired('fixture', timeout)
+                return 0
+            def kill(self):
+                self.killed = True
+                self.calls.append('kill')
+        proc = Proc()
+        module1_ap.stop_process(proc)
+        self.assertEqual(proc.calls, ['terminate', ('wait', 4), 'kill', ('wait', None)])
 
     def test_nano_fragmentation_duplicate_resync_gap_and_lead_off(self):
         parser = NanoFrames()
@@ -549,6 +601,34 @@ class HubTests(unittest.TestCase):
             self.assertEqual(event['patient']['mobile_number'], '+12025550143')
             self.assertTrue(all(not sensor['values'] for sensor in event['reading']['sensors'].values()))
             self.assertEqual(event['reading']['module2']['event_id'], event['request_id'])
+
+    def test_auto_record_worker_survives_unexpected_exception(self):
+        self.session()
+        class Stop:
+            def __init__(self):
+                self.calls = 0
+                self.exiting = False
+            def wait(self, timeout):
+                self.calls += 1
+                return self.exiting
+            def is_set(self):
+                return self.exiting
+        stop = Stop()
+        calls = []
+        def snapshot(_sid):
+            calls.append(1)
+            if len(calls) > 1:
+                stop.exiting = True
+            raise RuntimeError('injected sensor failure')
+        with patch.object(self.app.acq, 'stop', stop), \
+                patch.object(self.app, 'snapshot', side_effect=snapshot), \
+                patch.object(module1.logging, 'exception') as logged:
+            thread = threading.Thread(target=self.app.auto_record, daemon=True)
+            thread.start()
+            thread.join(2)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(len(calls), 2)
+        self.assertGreaterEqual(logged.call_count, 1)
 
     @unittest.skipUnless((BASE.parent/'Module0_v2'/'main.py').is_file(), 'Gateway source is separate on the Pi')
     def test_unchanged_gateway_durably_accepts_record_and_extension(self):

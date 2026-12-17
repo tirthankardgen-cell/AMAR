@@ -6,11 +6,13 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from instruments import Guide, measurement_text, unrecorded_reading
+from link import Workers
 from media import Audio
 from store import Store, uid, validate_profile
 
@@ -292,6 +294,105 @@ os._exit(19)
         # A registration still waiting for its identifier must survive a sweep.
         self.assertIsNotNone(self.store.patient(draft))
 
+    def test_directory_prune_requires_two_matching_complete_sweeps(self):
+        kept = dict(self.patient, patient_id="IMM-20261215-00001", profile_revision=0)
+        removed = dict(
+            self.patient,
+            patient_id="IMM-20261215-00003",
+            name="Removed patient",
+            profile_revision=0,
+        )
+        self.store.cache([kept, removed])
+        observations = []
+
+        class ScriptedStop:
+            def __init__(self, runs):
+                self.runs = runs
+            def wait(self, timeout):
+                if self.runs <= 0:
+                    return True
+                self.runs -= 1
+                return False
+            def is_set(self):
+                return self.runs <= 0
+
+        class Client:
+            def call(self, request, file=None):
+                self.assert_calls.append(request)
+                observations.append(self.store.patient(removed["patient_id"]) is not None)
+                return [kept]
+
+        client = Client()
+        client.store = self.store
+        client.assert_calls = []
+        workers = Workers(self.store, client)
+        workers.observed = time.monotonic()
+        workers.stop = ScriptedStop(3)
+        workers.background()
+        # The first complete sweep learns the directory; only the second
+        # matching sweep may prune a patient missed by a shifting offset.
+        self.assertEqual(observations, [True, True, False])
+        self.assertIsNone(self.store.patient(removed["patient_id"]))
+        self.assertIsNotNone(self.store.patient(kept["patient_id"]))
+        self.assertEqual(
+            [request["op"] for request in client.assert_calls],
+            ["patients", "patients", "patients"],
+        )
+
+    def test_resume_waits_for_flushing_audio_chunk(self):
+        class StoreStub:
+            def space(self, _size):
+                pass
+
+        class OldThread:
+            def __init__(self, releases):
+                self.alive, self.releases, self.joined = True, releases, 0
+            def is_alive(self):
+                return self.alive
+            def join(self, timeout=None):
+                self.joined += 1
+                if self.releases:
+                    self.alive = False
+
+        class NewThread:
+            def __init__(self, target=None, args=(), daemon=None):
+                self.started = False
+            def start(self):
+                self.started = True
+
+        class Proc:
+            def poll(self):
+                return 0
+
+        session = {"id": "session-1", "phase": "active"}
+        audio = Audio(StoreStub(), "default")
+        audio.state, audio.session, audio.stream, audio.index = "paused", session["id"], "stream-1", 2
+        old = OldThread(True)
+        audio.thread = old
+        created = []
+        def make_thread(*args, **kwargs):
+            thread = NewThread(*args, **kwargs)
+            created.append(thread)
+            return thread
+        with patch("media.capture_device", return_value="device"), \
+                patch("media.subprocess.Popen", return_value=Proc()), \
+                patch("media.threading.Thread", side_effect=make_thread):
+            audio.start(session, "en", True)
+        self.assertEqual(old.joined, 1)
+        self.assertEqual(audio.state, "recording")
+        self.assertEqual((audio.stream, audio.index), ("stream-1", 2))
+        self.assertEqual(len(created), 1)
+        self.assertTrue(created[0].started)
+
+        stuck = Audio(StoreStub(), "default")
+        stuck.state, stuck.session = "paused", session["id"]
+        stuck_thread = OldThread(False)
+        stuck.thread = stuck_thread
+        with self.assertRaisesRegex(ValueError, "still saving"):
+            stuck.start(session, "en", True)
+        self.assertEqual(stuck_thread.joined, 1)
+        self.assertEqual(stuck.state, "paused")
+
     def test_local_discard_and_already_released_history(self):
         local = self.reg()
         sid = self.store.open(local, False)
@@ -316,7 +417,8 @@ class ScaleStationTests(unittest.TestCase):
         )
         self.assertEqual(measurement_text("height", 160, "cm"), "160.0 cm  ·  63.0 in  ·  5 ft 3.0 in")
         self.assertEqual(measurement_text("weight", 72.4, "kg"), "72.4 kg")
-        self.assertEqual(measurement_text("height", None, "cm"), "—")
+        self.assertEqual(measurement_text("height", None, "cm"), "\u2014")
+        self.assertEqual(measurement_text("temp", 37.0, "\u00b0C"), "98.6 \u00b0F")
 
     def test_gate_names_the_station_state_to_clear(self):
         offline = Guide("weight", {})

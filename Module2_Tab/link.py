@@ -105,6 +105,7 @@ class Workers:
         self.profile_patient, self.remote_at = None, 0
         self.seen = None
         self.sweep = set()
+        self.swept = None
         self.threads = []
 
     @property
@@ -175,9 +176,11 @@ class Workers:
                 if len(patients) == 10:
                     self.page = self.page + len(patients)
                 else:
-                    # A short page ends a full pass over the main unit directory,
-                    # so cached patients absent from it were removed there.
-                    self.store.prune(self.sweep)
+                    # A deletion mid-sweep shifts offsets and can omit a valid
+                    # patient. Prune only after two consecutive sweeps agree.
+                    if self.sweep == self.swept:
+                        self.store.prune(self.sweep)
+                    self.swept = self.sweep
                     self.page, self.sweep = 0, set()
                 if self.profile_patient and time.monotonic() >= self.remote_at:
                     self.remote_at = time.monotonic() + 5

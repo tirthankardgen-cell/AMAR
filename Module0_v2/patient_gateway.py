@@ -210,8 +210,9 @@ class FirestoreBackend:
                         raise ValueError('Submission identity already contains another capture')
             if saved_patient.exists:
                 old = saved_patient.to_dict()
-                if any(old.get(k) != patient[k] for k in ('name', 'age', 'sex')):
-                    raise ValueError('Firebase patient ID already has different details')
+                if (old.get('patient_uuid') and patient.get('patient_uuid')
+                        and old['patient_uuid'] != patient['patient_uuid']):
+                    raise ValueError('Firebase patient ID belongs to a different patient')
                 extra = {k: patient[k] for k in ('mobile_number', 'created_by') if patient.get(k) and not old.get(k)}
                 if extra:
                     tx.set(patient_ref, extra, merge=True)
@@ -609,27 +610,29 @@ class PatientGateway:
                         backend.upload(dict(item, received_at=received))
                     except ValueError as exc:
                         self.store.set_state(item['request_id'], 'rejected', str(exc))
-                        continue
-                    # Commit the outstanding original and the metadata receipt together.
-                    with self.store.lock, self.store.db:
-                        job = image_job(item)
-                        if job:
-                            self.store.db.execute('INSERT OR IGNORE INTO image_uploads(id,job) VALUES(?,?)',
-                                                  (job['id'], json.dumps(job)))
-                        self.store.db.execute("UPDATE outbox SET state='uploaded', detail='Saved to Firebase' WHERE id=?",
-                                              (item['request_id'],))
-                    with self.lock:
-                        self.state.update(status='Connected to Firebase', last_error=None, last_uploaded_at=utc_now())
-                        self.state['uploaded_count'] += 1
-                    retry = 2.
-                    # Notification rides the same Zigbee worker; Module 1 also polls persisted status.
-                    self.respond('submission_status', item['request_id'], state='uploaded', detail='Saved to Firebase')
-                    continue
+                        pending = []
+                    else:
+                        # Commit the outstanding original and the metadata receipt together.
+                        with self.store.lock, self.store.db:
+                            job = image_job(item)
+                            if job:
+                                self.store.db.execute('INSERT OR IGNORE INTO image_uploads(id,job) VALUES(?,?)',
+                                                      (job['id'], json.dumps(job)))
+                            self.store.db.execute("UPDATE outbox SET state='uploaded', detail='Saved to Firebase' WHERE id=?",
+                                                  (item['request_id'],))
+                        with self.lock:
+                            self.state.update(status='Connected to Firebase', last_error=None, last_uploaded_at=utc_now())
+                            self.state['uploaded_count'] += 1
+                        retry = 2.
+                        # Notification rides the same Zigbee worker; Module 1 also polls persisted status.
+                        self.respond('submission_status', item['request_id'], state='uploaded', detail='Saved to Firebase')
                 if time.monotonic() >= next_sync:
                     self.sync_cloud(backend)
                     next_sync = time.monotonic()+60
                     with self.lock:
                         self.state.update(status='Connected to Firebase', last_error=None)
+                if pending:
+                    continue
                 self.receiver.stop.wait(.5)
             except Exception as exc:
                 logging.warning('Firebase upload pending: %s: %s', type(exc).__name__, exc)

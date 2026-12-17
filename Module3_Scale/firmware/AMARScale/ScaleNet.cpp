@@ -170,6 +170,9 @@ void netLoop() {
     return;
   }
   attemptAt = 0;
+  // Start the DHCP grace period from the last time the link was up, so a
+  // disconnect after a long connected session still allows a fresh lease.
+  bootAt = now;
   if (!logged) {
     logged = true;
     Serial.printf("Wi-Fi up %s\n", WiFi.localIP().toString().c_str());

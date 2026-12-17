@@ -195,6 +195,10 @@ class ScaleWifi:
 
     TIMEOUT = 12
     FRESH = 3.0
+    # The station publishes about two telemetry lines per second. A read
+    # timeout lets a half-open link after an ESP32 reset release the accept
+    # loop instead of blocking forever and leaving reconnects in the backlog.
+    CLIENT_TIMEOUT = 6.0
 
     def __init__(self):
         self.client = None
@@ -225,6 +229,8 @@ class ScaleWifi:
                 except TimeoutError:
                     continue
                 with client:
+                    client.settimeout(self.CLIENT_TIMEOUT)
+                    client.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
                     self.client = client
                     self.since = self.at = time.monotonic()
                     self.replies = queue.Queue(maxsize=4)

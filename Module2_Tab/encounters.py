@@ -153,7 +153,11 @@ class EncounterScreens:
             s = states[key]
             name = self.t(desc[0]) + "    ·    " + self.t(s["state"])
             if s.get("value") is not None:
-                name += f"  {s['value']:g} {s['unit']}"
+                name += "  " + (
+                    measurement_text(key, s["value"], s["unit"])
+                    if key == "temp"
+                    else f"{s['value']:g} {s['unit']}"
+                )
             grid.attach(
                 self.button(
                     name,
@@ -1406,10 +1410,12 @@ class EncounterScreens:
             ctx = self.store.current()
             if ctx:
                 d = json.loads(ctx["draft"])
-                self.audio.start(
-                    ctx,
-                    d.get("language", self.pref.get("audio_language", "en")),
-                    d.get("consent", False),
+                self.act(
+                    lambda: self.audio.start(
+                        ctx,
+                        d.get("language", self.pref.get("audio_language", "en")),
+                        d.get("consent", False),
+                    )
                 )
 
     def remote_events(self, sid):

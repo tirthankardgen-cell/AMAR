@@ -2,6 +2,7 @@
 
 No radio, Firebase project or Pi is used. Cloud calls use recording substitutes.
 """
+import copy
 import hashlib
 import json
 from datetime import datetime, timedelta, timezone
@@ -16,7 +17,7 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'Module0_v2'))
 from patient_common import Store, event, merge, profile, utc_now
-from patient_gateway import PatientGateway, cloud_profile
+from patient_gateway import FirestoreBackend, PatientGateway, cloud_profile
 
 SOURCE, DEST = '0013A200408DF0F0', '0013A200408DF0CE'
 
@@ -99,8 +100,10 @@ class GatewaySyncTests(unittest.TestCase):
     def gateway(self, **kwargs):
         parent = self.path/'gateway'
         parent.mkdir(exist_ok=True)
+        options = dict(backend_factory=FakeBackend)
+        options.update(kwargs)
         value = PatientGateway(FakeReceiver(), lambda *args, **kw: args[0], storage=parent,
-                               backend_factory=FakeBackend, **kwargs)
+                               **options)
         self.stores.append(value.store)
         return value
 
@@ -266,6 +269,133 @@ class GatewaySyncTests(unittest.TestCase):
         gateway.upload_patients(backend)
         self.assertEqual(backend.uploaded, [record['patient_id']])
         self.assertEqual(gateway.status()['uploaded_patients'], 1)
+
+    def firestore(self, documents):
+        class Snapshot:
+            def __init__(self, data):
+                self._data = data
+                self.exists = data is not None
+            def to_dict(self):
+                return copy.deepcopy(self._data)
+
+        class Doc:
+            def __init__(self, db, path):
+                self.db, self.path = db, path
+            def collection(self, name):
+                return Collection(self.db, self.path + (name,))
+            def get(self, **kwargs):
+                return Snapshot(self.db.docs.get(self.path))
+
+        class Collection:
+            def __init__(self, db, path):
+                self.db, self.path = db, path
+            def document(self, key):
+                return Doc(self.db, self.path + (str(key),))
+
+        class Transaction:
+            def __init__(self, db):
+                self.db, self.id, self.sets, self._write_pbs = db, b'tx', [], []
+            def set(self, ref, data, merge=False):
+                self.sets.append((ref.path, copy.deepcopy(data), merge))
+
+        class Api:
+            def __init__(self):
+                self.commits = 0
+            def begin_transaction(self, **kwargs):
+                return type('Begun', (), {'transaction': b'tx'})()
+            def commit(self, **kwargs):
+                self.commits += 1
+
+        class Db:
+            def __init__(self):
+                self.docs = {tuple(key.split('/')): value for key, value in documents.items()}
+                self._firestore_api = Api()
+                self._database_string = 'fixture'
+                self._rpc_metadata = {}
+                self.tx = None
+            def collection(self, name):
+                return Collection(self, (name,))
+            def transaction(self, max_attempts=1):
+                self.tx = Transaction(self)
+                return self.tx
+
+        backend = FirestoreBackend.__new__(FirestoreBackend)
+        backend.db, backend.timeout = Db(), 5
+        return backend, backend.db
+
+    def upload_item(self, patient_record):
+        stamp = utc_now()
+        session = uid()
+        item = event('patient_submit', SOURCE, 99, 1, patient=patient_record,
+                     monitoring_session_id=session, started_at=stamp)
+        item['reading'] = dict(
+            sender_id=SOURCE, session_id=item['session_id'], sequence=1,
+            timestamp=stamp, patient_id=patient_record['patient_id'],
+            monitoring_session_id=session, device_id=SOURCE, captured_at=stamp,
+            reading_id=item['request_id'], sensors={}, waveforms={},
+        )
+        item['received_at'] = utc_now()
+        return item
+
+    def test_firestore_upload_accepts_staff_profile_edits_for_same_patient_uuid(self):
+        pid, patient_uuid = 'IMM-20261215-408DF0F0-00001', uid()
+        old = dict(patient(patient_id=pid), patient_uuid=patient_uuid,
+                   name='Old spelling', age=30, sex='Female')
+        backend, db = self.firestore({f'patients/{pid}': old})
+        changed = dict(old, name='Staff spelling', age=31, sex='Other',
+                       mobile_number='+12025550143')
+        backend.upload(self.upload_item(changed))
+        self.assertEqual(db._firestore_api.commits, 1)
+        patient_sets = [(data, merge) for path, data, merge in db.tx.sets
+                        if path == ('patients', pid)]
+        self.assertEqual(patient_sets, [({'mobile_number': '+12025550143'}, True)])
+        self.assertTrue(any(path == ('patients', pid, 'monitoring', 'latest')
+                            for path, _, _ in db.tx.sets))
+
+    def test_firestore_upload_rejects_patient_uuid_mismatch(self):
+        pid = 'IMM-20261215-408DF0F0-00001'
+        old = dict(patient(patient_id=pid), patient_uuid=uid(),
+                   name='Stored patient', age=30, sex='Female')
+        submitted = dict(old, patient_uuid=uid(), name='Other patient', age=31)
+        backend, db = self.firestore({f'patients/{pid}': old})
+        with self.assertRaisesRegex(ValueError, 'different patient'):
+            backend.upload(self.upload_item(submitted))
+        self.assertEqual(db.tx.sets, [])
+        self.assertEqual(db._firestore_api.commits, 0)
+
+    def test_cloud_worker_runs_sync_while_uploads_are_pending(self):
+        events = []
+        holder = {}
+        class Backend:
+            def __init__(self, config):
+                pass
+            def patients(self):
+                events.append('sync')
+                return []
+            def upload(self, item):
+                events.append('upload-' + item['request_id'])
+                if sum(entry.startswith('upload-') for entry in events) >= 2:
+                    holder['gateway'].receiver.stop.set()
+        gateway = self.gateway(backend_factory=Backend)
+        holder['gateway'] = gateway
+        items = [
+            self.upload_item(dict(patient(patient_id=f'IMM-20261215-408DF0F0-0000{n}'),
+                                  patient_uuid=uid(), name=f'Pending {n}', age=30, sex='Female'))
+            for n in (1, 2)
+        ]
+        for item in items:
+            gateway.accept(item)
+        worker = threading.Thread(target=gateway.cloud_worker, daemon=True)
+        worker.start()
+        deadline = time.monotonic() + 3
+        while worker.is_alive() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        gateway.receiver.stop.set()
+        worker.join(2)
+        self.assertFalse(worker.is_alive())
+        uploads = [index for index, entry in enumerate(events) if entry.startswith('upload-')]
+        self.assertEqual(len(uploads), 2, events)
+        self.assertIn('sync', events[uploads[0] + 1:uploads[1]], events)
 
     def test_cloud_profile_applies_staff_corrections_without_touching_registration(self):
         record = cloud_profile('IMM-20261215-408DF0F0-00009', dict(

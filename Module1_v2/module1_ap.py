@@ -43,6 +43,16 @@ def frequency(default):
     return default
 
 
+def stop_process(proc):
+    if proc and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
 def main():
     os.umask(0o077)
     STATE.mkdir(mode=0o700, exist_ok=True)
@@ -83,9 +93,7 @@ def main():
                 raise RuntimeError('AP or DHCP process exited')
         finally:
             for proc in (ap, dhcp):
-                if proc and proc.poll() is None:
-                    proc.terminate()
-                    proc.wait(timeout=4)
+                stop_process(proc)
 
 
 if __name__ == '__main__':

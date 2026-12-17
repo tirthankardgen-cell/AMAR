@@ -201,7 +201,16 @@ class Audio:
                 "Recording requires consent and an active patient encounter."
             )
         if self.thread and self.thread.is_alive():
-            return
+            if self.state == "recording":
+                return
+            # A quick Pause then Resume can arrive while the previous chunk is
+            # still being written. Let that flush finish before resuming so the
+            # press is honoured instead of silently ignored.
+            self.thread.join(timeout=5)
+            if self.thread.is_alive():
+                raise ValueError(
+                    "The previous recording is still saving. Try again in a moment."
+                )
         self.store.space(2 * 1024 * 1024)
         resume = self.state == "paused" and self.session == session["id"]
         if not resume:

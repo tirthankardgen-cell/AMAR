@@ -562,6 +562,9 @@ class Controller:
             except (ValueError, OSError, sqlite3.Error) as exc:
                 logging.warning('Automatic capture deferred: %s', exc)
                 self.acq.stop.wait(5)
+            except Exception:
+                logging.exception('Automatic capture deferred')
+                self.acq.stop.wait(5)
 
 
 def main():
