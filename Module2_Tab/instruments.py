@@ -10,9 +10,6 @@ import threading
 import time
 
 from store import now
-from media import ESP32_SOURCES
-
-# Camera sources served over the tab's GPIO UART by `Module2_Camera`.
 
 # Aiming laser: BCM GPIO23 / physical pin 16, low-side NPN switch.
 AIM_GPIO = 23
@@ -544,9 +541,7 @@ class Buzzer:
 
 
 class Hardware:
-    def __init__(self, camera_source="csi", camera_device="/dev/serial0", buzzer_passive=False):
-        self.camera_source = str(camera_source or "csi").strip().lower()
-        self.camera_device = camera_device
+    def __init__(self, buzzer_passive=False):
         self.aim = Aim()
         self.buzzer = Buzzer(passive=buzzer_passive)
         self.local, self.ir = {}, {}
@@ -555,9 +550,7 @@ class Hardware:
         self.probed_at = None
 
     def camera_present(self):
-        """An ESP32-CAM is present when its configured serial link exists."""
-        if self.camera_source in ESP32_SOURCES:
-            return Path(self.camera_device).exists()
+        """A Pi Camera Module is present when libcamera lists a sensor."""
         cameras = output(["rpicam-hello", "--list-cameras"])
         return any(
             x.strip()[:1].isdigit() and ":" in x for x in cameras.splitlines()

@@ -126,13 +126,17 @@ acceptance is established by this document adoption.
   and still tests. Direct raw capture of the sensor's internal color bars
   also returned zero bytes on both Pi 5 ports with the same ribbon.
   Camera capture, native-speaker review, clinical sensors, audio, battery and dock acceptance remain open.
-  Because that CSI socket is damaged, an ESP32-CAM now serves the tab's
-  camera over the header UART (GPIO14/15) and returns CRC32-checked JPEGs
-  with a flash-LED control on GPIO4. On 13 December 2026 the firmware
-  handshake, stills from 320 × 240 to 2048 × 1536, repeated resolution
-  switching and the LED were verified on the board over its USB programmer.
-  The Zero link, a full-resolution tab photo and the mounted panel remain
-  unverified. [Camera component](../../Module2_Camera/README.md)
+  Because that CSI socket was assumed damaged, an ESP32-CAM had served the
+  tab's camera over the header UART (GPIO14/15). On 17 December 2026 a newly
+  connected OV5647 Pi Camera Module was detected on the CSI port after a reboot,
+  and produced a 1600 × 1200 JPEG still and 480 × 320 MJPEG preview frames. The
+  ESP32-CAM backend, configuration keys and UART boot settings were retired; its
+  firmware and guide are preserved in the
+  [archive](../../archive/source-snapshots/module2-esp32-camera/README.md).
+  Both preview and still capture use `--rotation 180` to match the physically
+  inverted camera mounting. The camera-only build was synchronized to the tab
+  and restarted. The physical touchscreen capture flow is ready for owner
+  testing; true finger-on-glass capture verification remains to be recorded.
   The tab also drives a red aiming laser from GPIO23 while the body-temperature
   test is open, through an NPN low-side switch with a
   90-second safety release; the circuit is specified but not built, and the
@@ -187,7 +191,18 @@ acceptance is established by this document adoption.
   1024 × 600 showed the green/red header status icons and the 12-hour `3:08 PM`
   clock while preserving local SQLite data and configuration. Physical touch,
   language-popover tap, kiosk-exit and camera/sensor verification remain open.
-  Body temperature, automatic capture, directory pruning and the 15 December tab
+  Later on 17 December the **Developer options** and **Feedback tones**
+  disclosures were rebuilt as full-width touch toggle headers (replacing the
+  pointer-only `Gtk.Expander`) that scroll their opened body into view, and on
+  Wayland the window now maps normally before entering fullscreen so server-side
+  decorations and title-bar controls return after exiting kiosk mode. Release
+  `3b5b6eb0e5177e32b093` was synchronized through Module 1 (98 source files
+  verified) and restarted on the tab. Injected touch events on the physical tab
+  confirmed that tapping anywhere on **Developer options** expands and collapses
+  it, **Exit kiosk mode** shows its confirmation and leaves a decorated window,
+  **Return to kiosk mode** restores fullscreen, and **Feedback tones** opens and
+  scrolls into view. Camera/sensor checks and true finger-on-glass tests remain
+  open. Body temperature, automatic capture, directory pruning and the 15 December tab
   release are **Implemented but not fully verified**. The tab, the Module 0
   dashboard and AMAR Connect display the MLX90614 reading as **Body temperature**
   in Fahrenheit while `object_c` stays in Celsius on the wire, in SQLite and in

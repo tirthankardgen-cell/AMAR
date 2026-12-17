@@ -183,8 +183,12 @@ def palette(dark, large):
     .footer-action {{min-height:46px;border-radius:9px;}}
     .tone-expander {{color:{muted};padding:0;min-height:0;}}
     .tone-expander label {{font-size:0.9em;color:{muted};font-weight:600;}}
-    .developer-options {{border:1px solid {line};border-radius:12px;padding:8px 12px;background:{card};}}
+    .developer-options {{border:1px solid {line};border-radius:12px;padding:0;background:{card};}}
     .developer-options label {{color:{ink};}}
+    .developer-body {{padding:0 12px 10px 12px;}}
+    button.disclosure-toggle {{background:transparent;border:0;border-radius:12px;min-height:48px;padding:0 12px;}}
+    button.disclosure-toggle:hover,button.disclosure-toggle:active,button.disclosure-toggle:checked {{background:{fill};}}
+    button.disclosure-toggle label {{color:{ink};font-weight:700;}}
     button, entry, combobox button {{background-image:none;box-shadow:none;text-shadow:none;
       color:{ink};background-color:{card};border:1px solid {line};border-radius:7px;
       min-height:46px;min-width:46px;padding:0px 12px;}}

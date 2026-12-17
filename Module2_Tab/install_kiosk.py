@@ -15,10 +15,12 @@ SESSION = Path("/usr/share/wayland-sessions/amar-tab.desktop")
 BASE = Path(__file__).resolve().parent
 TAB_USER = "pi"
 DEVICE_CONFIG = Path("/home") / TAB_USER / ".config/amar-tab/device.json"
-DEVICE_DEFAULTS = {
-    "camera_source": "esp32",
-    "camera_device": "/dev/serial0",
-    "camera_baud": 921600,
+DEVICE_DEFAULTS = {}
+LEGACY_CAMERA_KEYS = ("camera_source", "camera_device", "camera_baud")
+ESP32_UART_LINES = {
+    "# AMAR Module 2 ESP32-CAM UART on GPIO14 (TXD) and GPIO15 (RXD)",
+    "enable_uart=1",
+    "dtoverlay=miniuart-bt",
 }
 
 
@@ -63,10 +65,20 @@ def kernel_command(text):
 
 
 def device_config(path, defaults):
-    """Merge the tab's hardware defaults without replacing operator settings."""
+    """Merge hardware defaults and drop retired ESP32-CAM keys."""
     current = json.loads(path.read_text()) if path.exists() else {}
+    for key in LEGACY_CAMERA_KEYS:
+        current.pop(key, None)
     merged = {**defaults, **current}
     return json.dumps(merged, indent=2, sort_keys=True) + "\n"
+
+
+def remove_esp32_uart(text):
+    """Remove the GPIO UART settings installed for the retired ESP32-CAM."""
+    kept = [
+        line for line in text.splitlines() if line.strip() not in ESP32_UART_LINES
+    ]
+    return "\n".join(kept).rstrip() + "\n"
 
 
 def main():
@@ -90,17 +102,13 @@ def main():
         "# AMAR Module 2 host USB data port and local sensor bus",
     )
     hardware = "\n[all]\n# AMAR Module 2 host USB data port and local sensor bus\ndtoverlay=dwc2,dr_mode=host\ndtparam=i2c_arm=on\n"
-    # The ESP32-CAM camera link uses the PL011 on GPIO14/15. miniuart-bt moves
-    # Bluetooth to the mini UART so the RFCOMM control fallback still works.
+    # The ESP32-CAM UART occupied GPIO14/15; restore the stock Bluetooth UART
+    # assignment now that the Pi Camera Module on CSI is the camera source.
+    board = remove_esp32_uart(original)
     board = (
-        original
-        if hardware.strip() in original
-        else original.rstrip() + "\n" + hardware
-    )
-    board = merge_settings(
-        board,
-        ("enable_uart=1", "dtoverlay=miniuart-bt"),
-        "# AMAR Module 2 ESP32-CAM UART on GPIO14 (TXD) and GPIO15 (RXD)",
+        board
+        if hardware.strip() in board
+        else board.rstrip() + "\n" + hardware
     )
     if (BOOT / "overlays/adau7002-simple.dtbo").exists():
         # A plain I2S capture source: the two INMP441 microphones on

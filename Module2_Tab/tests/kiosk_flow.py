@@ -47,7 +47,7 @@ FIXTURE_JPEG = base64.b64decode(
 class FixtureCamera:
     """Deterministic test backend implementing the app camera interface."""
 
-    supports_lamp = True
+    supports_lamp = False
     ratios = ("4:3",)
 
     def __init__(self, store):
@@ -56,7 +56,6 @@ class FixtureCamera:
         self.frame = None
         self.preview_error = ""
         self.generation = 0
-        self.lamp_on = False
         self.active = False
         self.lock = threading.Lock()
         self.preview_calls = 0
@@ -102,13 +101,6 @@ class FixtureCamera:
                 raise OSError("Camera capture canceled")
         self.still_calls += 1
         return dict(id=key, path=str(path), at=now())
-
-    def lamp(self, on=True):
-        self.lamp_on = bool(on)
-        return self.lamp_on
-
-    def lamp_off(self):
-        self.lamp_on = False
 
 
 @contextmanager
@@ -445,11 +437,16 @@ def main():
             settle(0.45)
             assert fake.preview_calls >= 1 and fake.frame is not None
             snap("camera-live")
-            # Right-side controls only: Flash, Grid, Ratio; shutter bottom-right.
-            for name in ("Flash", "Grid", "Ratio"):
+            # Right-side controls only: Grid, Ratio; the Pi camera has no lamp.
+            for name in ("Grid", "Ratio"):
                 w = button(name)
                 x, _y = w.translate_coordinates(app.window, 0, 0)
                 assert x > 780, (name, x)
+            assert not any(
+                isinstance(w, Gtk.Button)
+                and w.get_accessible().get_name() == "Flash"
+                for w in children(app.window)
+            ), "Pi camera flow should not show a Flash control"
             shutter = button("Take Photo")
             sx, sy = shutter.translate_coordinates(app.window, 0, 0)
             bx, by = button("Back").translate_coordinates(app.window, 0, 0)
@@ -470,7 +467,7 @@ def main():
             rejected = Path(app.photo["path"])
             assert app.screen == "camera"
             snap("camera-review")
-            for hidden in ("Flash", "Grid", "Ratio", "Take Photo", "Back"):
+            for hidden in ("Grid", "Ratio", "Take Photo", "Back"):
                 assert not any(
                     isinstance(w, Gtk.Button)
                     and w.get_mapped()
@@ -715,14 +712,15 @@ def main():
             isinstance(w, Gtk.CheckButton) and w.get_label() == "Sound feedback"
             for w in children(app.content)
         ), "Sound feedback setting missing"
-        # Developer option: confirm, exit full-screen kiosk mode, then return.
-        expander = next(
-            w
-            for w in children(app.content)
-            if isinstance(w, Gtk.Expander) and w.get_label() == "Developer options"
-        )
-        expander.set_expanded(True)
-        settle()
+        # Developer option: tap the whole header, confirm, exit kiosk mode, then return.
+        assert not app.developer_body.get_visible()
+        click("Developer options", app.content)
+        assert app.developer_body.get_visible()
+        adj = app.scroll.get_vadjustment()
+        _, body_y = app.developer_body.translate_coordinates(app.content, 0, 0)
+        assert adj.get_value() + adj.get_page_size() >= (
+            body_y + app.developer_body.get_allocated_height() - 2
+        ), "Developer options body not revealed after opening"
         snapshot_dialog(
             "exit-kiosk-confirm",
             lambda: button("Exit kiosk mode").clicked(),
@@ -732,8 +730,9 @@ def main():
         assert app.window.get_decorated()
         assert app.on_delete_event() is False
         click("Return to kiosk mode")
-        assert app._kiosk_mode and not app.window.get_decorated()
-        assert app.on_delete_event() is True
+        assert app._kiosk_mode and app.on_delete_event() is True
+        if not app._wayland:
+            assert not app.window.get_decorated()
         viewport()
         app.go("languages")
         settle()

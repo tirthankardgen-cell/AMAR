@@ -17,7 +17,6 @@ This is the first file for an AI agent or new contributor to read before searchi
 |---|---|---|
 | Module 1 — Pi 5 main unit | `Module1_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` (headless `module1.py`; installed service name stays as recorded in the structure guide) |
 | Module 2 — Pi Zero 2 W touchscreen tab | `Module2_Tab/` | `/home/pi/Desktop/AMAR_Tab` |
-| Module 2 camera | `Module2_Camera/` | ESP32-CAM flash |
 | Module 3 — ESP32 weight/height station | `Module3_Scale/` | ESP32 DevKit flash |
 | Module 0 — gateway | `Module0_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` (`immortals-receiver-v2.service`) |
 | Offline speech tester | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` |
@@ -187,28 +186,19 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/locales/ta.json` | Offline interface translation catalog for Tamil. |
 | `Module2_Tab/locales/te.json` | Offline interface translation catalog for Telugu. |
 | `Module2_Tab/locales/ur.json` | Offline interface translation catalog for Urdu. |
-| `Module2_Tab/media.py` | Explicit, session-owned peripheral captures (ESP32 camera, microphone, aiming light and other media); original files stay private on the tab. |
+| `Module2_Tab/media.py` | Explicit, session-owned peripheral captures (Raspberry Pi CSI camera, microphone, aiming light and other media); original files stay private on the tab. |
 | `Module2_Tab/store.py` | Private, crash-recoverable local tab records (encounter drafts, media metadata, preferences) in SQLite. |
 | `Module2_Tab/sync.py` | Verifies or atomically deploys the Module 2 source tree over authenticated SSH. |
-| `Module2_Tab/tests/bench_hardware.py` | On-device bench check for every Module 2 peripheral (aim light, temperature, buzzer, microphones, ESP32 camera). |
+| `Module2_Tab/tests/bench_hardware.py` | On-device bench check for every Module 2 peripheral (aim light, temperature, buzzer, microphones, Pi camera). |
 | `Module2_Tab/tests/kiosk_flow.py` | Drives the real GTK client on the kiosk compositor with an isolated temporary database (optional PNG captures). |
 | `Module2_Tab/tests/test_aim.py` | Aiming-laser driver tests without a Raspberry Pi or real beam. |
-| `Module2_Tab/tests/test_camera.py` | ESP32-CAM protocol tests without a board or serial port. |
+| `Module2_Tab/tests/test_camera.py` | Raspberry Pi CSI camera backend tests without a sensor. |
 | `Module2_Tab/tests/test_hardware.py` | Tab hardware driver and ALSA discovery tests without a Raspberry Pi. |
 | `Module2_Tab/tests/test_kiosk_config.py` | Kiosk boot configuration tests without a Pi. |
 | `Module2_Tab/tests/test_tab.py` | Durable tab workflow tests (registration, encounters, drafts, queue, media, history) using temporary fictional data. |
 | `Module2_Tab/tests/test_tones.py` | Buzzer cue registry and preference/priority/guard tests. |
 | `Module2_Tab/tones.py` | Named buzzer cue registry and preference/priority/guard rules. |
 | `Module2_Tab/widgets.py` | GTK 3 kiosk components, touch keyboard, placement diagrams and shared visual styling. |
-
-## Module 2 camera — `Module2_Camera/`
-
-ESP32-CAM board firmware serving JPEG stills over UART0 to the tab.
-
-| Path | Purpose |
-|---|---|
-| `Module2_Camera/README.md` | Module 2 ESP32-CAM guide: UART0 wiring to the tab, protocol, camera board status and verification notes. |
-| `Module2_Camera/firmware/AmarCam/AmarCam.ino` | ESP32-CAM firmware serving JPEG stills with CRC32 over UART0 to the tab and controlling the flash LED. |
 
 ## Module 3 weight and height station — `Module3_Scale/`
 
@@ -760,6 +750,8 @@ Superseded guides, original sources and the 2025 project report, preserved with 
 | `archive/documentation/2026-12-09/planning/PROJECT_UPGRADE_PLAN.md` | Archived earlier project upgrade plan. |
 | `archive/references/legacy-project-report-2025/Healthcare Progress Report 1.pdf` | Original 2025 project report PDF preserved from the legacy project. |
 | `archive/references/legacy-project-report-2025/README.md` | Source record for the original 2025 project report. |
+| `archive/source-snapshots/module2-esp32-camera/README.md` | Archived Module 2 ESP32-CAM guide preserved unchanged after the Pi Camera Module on CSI superseded it. |
+| `archive/source-snapshots/module2-esp32-camera/firmware/AmarCam/AmarCam.ino` | Archived ESP32-CAM firmware preserved unchanged; no longer built, flashed or deployed. |
 
 ## Website repository — `AMAR-Connect/`
 

@@ -112,10 +112,17 @@ class App(EncounterScreens):
         self.window = Gtk.Window(title="AMAR — Automated Medical Assessment & Recording")
         icon_path = ASSETS / "icons" / "amar-icon.png"
         self.window.set_icon_from_file(str(icon_path))
+        # On Wayland (the Pi kiosk) xdg-decoration is negotiated when the surface
+        # is created, so keep server decorations enabled from the start. Fullscreen
+        # hides them in kiosk mode; unfullscreening then shows the titlebar controls.
+        self._wayland = str(
+            (Gdk.Display.get_default().get_name() if Gdk.Display.get_default() else "")
+            or ""
+        ).startswith("wayland")
         screen = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
         geometry = screen.get_geometry()
         self.window.set_default_size(geometry.width, geometry.height)
-        self.window.set_decorated(False)
+        self.window.set_decorated(self._wayland)
         self.window.connect("delete-event", self.on_delete_event)
         self.window.connect("destroy", self.on_destroy)
         self.root = box(True, 0)
@@ -188,8 +195,11 @@ class App(EncounterScreens):
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
         )
         self.apply_theme()
-        self.window.fullscreen()
+        # Map normally first so Wayland/labwc negotiates server-side decorations;
+        # then enter fullscreen in the same turn so the kiosk never shows the
+        # titlebar at launch. Unfullscreening restores the decorated window.
         self.window.show_all()
+        self.window.fullscreen()
         self.show("startup")
         self._timer = GLib.timeout_add(550, self.tick)
         GLib.timeout_add(1600, self.after_start)
@@ -1900,8 +1910,6 @@ class App(EncounterScreens):
         panels.add(temp_panel)
 
         # The full cue audition list stays available, collapsed to protect the layout.
-        expander = Gtk.Expander(label=self.t("Feedback tones"))
-        css_class(expander, "tone-expander")
         tone_body = box(True, 4)
         tone_body.add(
             label(
@@ -1933,8 +1941,14 @@ class App(EncounterScreens):
             )
         if not self.hw.buzzer.volume_supported:
             tone_body.add(label(self.t("Volume is fixed on this buzzer output."), "small"))
-        expander.add(tone_body)
-        quick_panel.add(expander)
+        quick_panel.add(
+            self.disclosure(
+                "Feedback tones",
+                tone_body,
+                style="tone-expander",
+                arrow_color="#aebdbc" if getattr(self, "dark", False) else "#687078",
+            )
+        )
 
         def beep(times):
             if not self.hw.buzzer.ready:
@@ -2054,23 +2068,11 @@ class App(EncounterScreens):
 
             def work():
                 try:
-                    if hasattr(self.camera, "ping"):
-                        self.camera.ping()
-                        info = self.camera.info()
-                        detail = (
-                            "Camera answered"
-                            + (
-                                f" · {info.get('sensor')} · {info.get('resolution')}"
-                                if isinstance(info, dict)
-                                else ""
-                            )
-                        )
-                    else:
-                        detail = (
-                            "Camera detected"
-                            if self.hw.camera_present()
-                            else "No camera detected"
-                        )
+                    detail = (
+                        "Camera detected"
+                        if self.hw.camera_present()
+                        else "No camera detected"
+                    )
                 except (OSError, ValueError, KeyError) as exc:
                     GLib.idle_add(done, None, exc)
                 else:
@@ -2272,11 +2274,9 @@ class App(EncounterScreens):
             "small",
         )
 
-        developer = Gtk.Expander(label=self.t("Developer options"))
-        css_class(developer, "developer-options")
-        dev_body = box(True, 6)
-        dev_body.set_margin_top(6)
-        dev_body.add(
+        developer_body = box(True, 6)
+        css_class(developer_body, "developer-body")
+        developer_body.add(
             label(
                 self.t(
                     "Leave full-screen kiosk mode for development. The tab returns to kiosk mode on next launch."
@@ -2290,9 +2290,61 @@ class App(EncounterScreens):
             icon="monitor-off" if self._kiosk_mode else "monitor",
         )
         css_class(self.kiosk_toggle, "outline-action")
-        dev_body.add(self.kiosk_toggle)
-        developer.add(dev_body)
-        self.content.add(developer)
+        developer_body.add(self.kiosk_toggle)
+        self.developer_body = developer_body
+        self.content.add(
+            self.disclosure("Developer options", developer_body, style="developer-options")
+        )
+
+    def disclosure(self, title, body, style=None, arrow_color=None):
+        """Touch-friendly disclosure: the whole header row toggles its body."""
+        outer = box(True, 0)
+        if style:
+            css_class(outer, style)
+        header = Gtk.ToggleButton()
+        css_class(header, "disclosure-toggle")
+        header.set_size_request(-1, 48)
+        caption = self.t(title)
+        header.get_accessible().set_name(caption)
+        header.set_tooltip_text(caption)
+        row = box(spacing=8)
+        row.set_valign(Gtk.Align.CENTER)
+        color = arrow_color or (
+            "#f2f8f7" if getattr(self, "dark", False) else "#202428"
+        )
+        arrow = icon_image("chevron", 18, color)
+        row.pack_start(arrow, False, False, 0)
+        row.pack_start(label(caption, None, False), True, True, 0)
+        header.add(row)
+        body.show_all()
+        body.hide()
+        body.set_no_show_all(True)
+
+        def toggle(widget):
+            opened = widget.get_active()
+            body.set_visible(opened)
+            arrow.set_from_pixbuf(
+                icon_pixels("chevron-down" if opened else "chevron", 18, color)
+            )
+            if opened:
+                GLib.idle_add(self.reveal_disclosure, body)
+
+        header.connect("toggled", toggle)
+        outer.pack_start(header, False, True, 0)
+        outer.pack_start(body, False, True, 0)
+        return outer
+
+    def reveal_disclosure(self, body):
+        """Scroll just enough to bring an opened disclosure body into view."""
+        if not body.get_visible():
+            return False
+        adj = self.scroll.get_vadjustment()
+        _, y = body.translate_coordinates(self.content, 0, 0)
+        height = body.get_allocated_height() or body.get_preferred_height()[0]
+        needed = y + height + 12 - adj.get_page_size()
+        if needed > adj.get_value():
+            adj.set_value(min(needed, adj.get_upper() - adj.get_page_size()))
+        return False
 
     def toggle_kiosk_mode(self):
         if self._kiosk_mode:
@@ -2327,18 +2379,20 @@ class App(EncounterScreens):
         self.window.unfullscreen()
         self.window.set_decorated(True)
         self.window.set_keep_above(False)
-        screen = Gdk.Screen.get_default()
-        if screen:
-            width = max(640, min(960, screen.get_width() - 80))
-            height = max(480, min(560, screen.get_height() - 80))
-            self.window.resize(width, height)
-            self.window.move(40, 40)
+        if not getattr(self, "_wayland", False):
+            screen = Gdk.Screen.get_default()
+            if screen:
+                width = max(640, min(960, screen.get_width() - 80))
+                height = max(480, min(560, screen.get_height() - 80))
+                self.window.resize(width, height)
+                self.window.move(40, 40)
         self.refresh_kiosk_toggle()
         self.notice("Kiosk mode exited. Window controls are enabled.")
 
     def enter_kiosk_mode(self):
         self._kiosk_mode = True
-        self.window.set_decorated(False)
+        if not getattr(self, "_wayland", False):
+            self.window.set_decorated(False)
         screen = Gdk.Screen.get_default()
         if screen:
             self.window.resize(screen.get_width(), screen.get_height())
@@ -2384,9 +2438,7 @@ def main():
     config_file = args.config / "device.json"
     config = json.loads(config_file.read_text()) if config_file.exists() else {}
     hw = Hardware(
-        config.get("camera_source", "csi"),
-        config.get("camera_device", "/dev/serial0"),
-        str(config.get("buzzer_type", "active")).strip().lower() == "passive",
+        str(config.get("buzzer_type", "active")).strip().lower() == "passive"
     )
     workers = Workers(store, MainUnit(args.config))
     app = App(store, workers, hw, config, args.config)

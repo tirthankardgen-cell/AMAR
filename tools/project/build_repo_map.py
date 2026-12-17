@@ -291,6 +291,7 @@ EXPLICIT = {
     "docs/development/organization/2026-12-16-ui-brand-moves.json": "Move record for nesting the Module 2 UI renders into docs/planning/ui/module2-tab/ and moving the three brand source PNGs out of the root into docs/planning/ui/brand/.",
     "docs/development/organization/2026-12-16-module2-ui-additional-moves.json": "Move record for the two additional supplied Module 2 camera-reference renders renamed to role-based names in docs/planning/ui/module2-tab/.",
     "docs/development/organization/2026-12-16-module-root-renames.json": "Move record for renaming the component roots Sender, Receiver, Sender_v2 and Receiver_v2 to Module1, Module0, Module1_v2 and Module0_v2.",
+    "docs/development/organization/2026-12-17-esp32-camera-archive.json": "Verified archive record for preserving the retired ESP32-CAM firmware and guide under archive/source-snapshots/module2-esp32-camera/.",
     "docs/hardware/README.md": "Hardware guide index: module status table, printable wiring guides, CAD/bench links and BOM pointer.",
     "docs/hardware/MODULE1_MAIN_WIRING.md": "Module 1 (Pi 5 main unit) wiring, pin map, power/sensor connections and build notes.",
     "docs/hardware/MODULE2_TAB_WIRING.md": "Module 2 (Pi Zero 2 W touchscreen tab) display, touch, camera, microphone, sensor and power wiring.",
@@ -384,15 +385,15 @@ EXPLICIT = {
     "Module2_Tab/languages.py": "Offline interface languages, native-script keyboard layouts and language identifiers.",
     "Module2_Tab/link.py": "Bounded, certificate-verified Module 1 requests over TLS, with a separate worker for bulk transfers.",
     "Module2_Tab/locale_ui.py": "Offline operator copy lookup; identifiers, patient input and source observations keep their original language.",
-    "Module2_Tab/media.py": "Explicit, session-owned peripheral captures (ESP32 camera, microphone, aiming light and other media); original files stay private on the tab.",
+    "Module2_Tab/media.py": "Explicit, session-owned peripheral captures (Raspberry Pi CSI camera, microphone, aiming light and other media); original files stay private on the tab.",
     "Module2_Tab/store.py": "Private, crash-recoverable local tab records (encounter drafts, media metadata, preferences) in SQLite.",
     "Module2_Tab/sync.py": "Verifies or atomically deploys the Module 2 source tree over authenticated SSH.",
     "Module2_Tab/tones.py": "Named buzzer cue registry and preference/priority/guard rules.",
     "Module2_Tab/widgets.py": "GTK 3 kiosk components, touch keyboard, placement diagrams and shared visual styling.",
-    "Module2_Tab/tests/bench_hardware.py": "On-device bench check for every Module 2 peripheral (aim light, temperature, buzzer, microphones, ESP32 camera).",
+    "Module2_Tab/tests/bench_hardware.py": "On-device bench check for every Module 2 peripheral (aim light, temperature, buzzer, microphones, Pi camera).",
     "Module2_Tab/tests/kiosk_flow.py": "Drives the real GTK client on the kiosk compositor with an isolated temporary database (optional PNG captures).",
     "Module2_Tab/tests/test_aim.py": "Aiming-laser driver tests without a Raspberry Pi or real beam.",
-    "Module2_Tab/tests/test_camera.py": "ESP32-CAM protocol tests without a board or serial port.",
+    "Module2_Tab/tests/test_camera.py": "Raspberry Pi CSI camera backend tests without a sensor.",
     "Module2_Tab/tests/test_hardware.py": "Tab hardware driver and ALSA discovery tests without a Raspberry Pi.",
     "Module2_Tab/tests/test_kiosk_config.py": "Kiosk boot configuration tests without a Pi.",
     "Module2_Tab/tests/test_tab.py": "Durable tab workflow tests (registration, encounters, drafts, queue, media, history) using temporary fictional data.",
@@ -419,9 +420,6 @@ EXPLICIT = {
     "Module3_Scale/firmware/AMARScale/ScaleSensors.cpp": "HX711 sampling/tare/calibration and VL53L0X height task implementation with persisted Preferences state.",
     "Module3_Scale/tests/BENCH.md": "Recorded Module 3 bench measurements and conditions.",
     "Module3_Scale/tests/check_station.py": "Bench check for the Module 3 weight/height station as seen through Module 1.",
-    # Module2_Camera
-    "Module2_Camera/README.md": "Module 2 ESP32-CAM guide: UART0 wiring to the tab, protocol, camera board status and verification notes.",
-    "Module2_Camera/firmware/AmarCam/AmarCam.ino": "ESP32-CAM firmware serving JPEG stills with CRC32 over UART0 to the tab and controlling the flash LED.",
     # Speech_Test_Phase3
     "Speech_Test_Phase3/README.md": "Offline Hindi/Bengali speech tester guide: setup, model installation, live/input modes, output formats and privacy notes.",
     "Speech_Test_Phase3/VALIDATION.md": "Recorded Speech_Test_Phase3 validation evidence and limits.",
@@ -502,6 +500,8 @@ EXPLICIT = {
     "archive/documentation/2026-12-09/planning/PROJECT_UPGRADE_PLAN.md": "Archived earlier project upgrade plan.",
     "archive/references/legacy-project-report-2025/Healthcare Progress Report 1.pdf": "Original 2025 project report PDF preserved from the legacy project.",
     "archive/references/legacy-project-report-2025/README.md": "Source record for the original 2025 project report.",
+    "archive/source-snapshots/module2-esp32-camera/README.md": "Archived Module 2 ESP32-CAM guide preserved unchanged after the Pi Camera Module on CSI superseded it.",
+    "archive/source-snapshots/module2-esp32-camera/firmware/AmarCam/AmarCam.ino": "Archived ESP32-CAM firmware preserved unchanged; no longer built, flashed or deployed.",
     # Website root and docs (AMAR-Connect/)
     "AMAR-Connect/.env.example": "Documented example public Firebase web config and server-only staff environment variables; never store real secrets here.",
     "AMAR-Connect/.firebaserc": "Firebase CLI project alias (default immortals-3) and storage deploy target staff-staging.",
@@ -660,8 +660,6 @@ AREA_ORDER = [
      "Gateway Pi 5 receives Zigbee records, stores durable v3 submissions and is the only component with Firebase/Firestore credentials and cloud upload."),
     ("Module2_Tab", "## Module 2 touchscreen tab — `Module2_Tab/`",
      "Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and delivery to Module 1; bundled fonts, icons, locales and kiosk configuration."),
-    ("Module2_Camera", "## Module 2 camera — `Module2_Camera/`",
-     "ESP32-CAM board firmware serving JPEG stills over UART0 to the tab."),
     ("Module3_Scale", "## Module 3 weight and height station — `Module3_Scale/`",
      "ESP32 firmware for four load cells (HX711) and VL53L0X height with serial/BLE/Wi-Fi telemetry."),
     ("Speech_Test_Phase3", "## Offline speech tester — `Speech_Test_Phase3/`",
@@ -731,7 +729,6 @@ def build_markdown() -> str:
     lines.append("|---|---|---|")
     lines.append("| Module 1 — Pi 5 main unit | `Module1_v2/` | `/home/pi/Desktop/Immortals_Monitor_v2` (headless `module1.py`; installed service name stays as recorded in the structure guide) |")
     lines.append("| Module 2 — Pi Zero 2 W touchscreen tab | `Module2_Tab/` | `/home/pi/Desktop/AMAR_Tab` |")
-    lines.append("| Module 2 camera | `Module2_Camera/` | ESP32-CAM flash |")
     lines.append("| Module 3 — ESP32 weight/height station | `Module3_Scale/` | ESP32 DevKit flash |")
     lines.append("| Module 0 — gateway | `Module0_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` (`immortals-receiver-v2.service`) |")
     lines.append("| Offline speech tester | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` |")

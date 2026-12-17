@@ -5,10 +5,11 @@ import struct
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import media
-from instruments import BUZZER_GPIO, Buzzer
+from instruments import BUZZER_GPIO, Buzzer, Hardware
 from media import capture_cards, capture_device
 
 
@@ -192,6 +193,27 @@ class AlsaDiscoveryTests(unittest.TestCase):
 
     def test_no_capture_card_falls_back_to_default(self):
         self.assertEqual(capture_device("default", cards=[]), "default")
+
+
+class CameraDetectionTests(unittest.TestCase):
+    def test_libcamera_listing_marks_camera_present(self):
+        listing = (
+            "Available cameras\n"
+            "-----------------\n"
+            "0 : ov5647 [2592x1944 10-bit GBRG] "
+            "(/base/soc/i2c0mux/i2c@1/ov5647@36)\n"
+            "    Modes: 'SGBRG10_CSI2P' : 640x480 [62.50 fps]\n"
+        )
+        with patch("instruments.output", return_value=listing):
+            self.assertTrue(Hardware().camera_present())
+
+    def test_no_cameras_message_marks_camera_absent(self):
+        with patch("instruments.output", return_value="No cameras available!\n"):
+            self.assertFalse(Hardware().camera_present())
+
+    def test_missing_rpicam_tool_marks_camera_absent(self):
+        with patch("instruments.output", return_value=""):
+            self.assertFalse(Hardware().camera_present())
 
 
 if __name__ == "__main__":

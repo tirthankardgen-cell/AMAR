@@ -11,6 +11,7 @@ Each check uses the same driver the kiosk uses. The script prints PASS/FAIL
 per peripheral and exits non-zero when a peripheral the tab needs fails.
 """
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -22,18 +23,26 @@ from instruments import Aim, Buzzer, Hardware  # noqa: E402
 
 
 def check_camera():
-    camera = media.Esp32Camera(None, "/dev/serial0", 921600)
+    if not Hardware().camera_present():
+        return False, "No camera detected"
+    folder = tempfile.TemporaryDirectory()
     try:
-        firmware = camera.ping()
-        info = camera.info()
-        data, width, height = camera.capture(160, 6)
+        store = type(
+            "Store",
+            (),
+            {"media": Path(folder.name), "space": staticmethod(lambda _need: None)},
+        )()
+        camera = media.Camera(store)
+        result = camera.still(90)
+        path = Path(result["path"])
+        try:
+            data = path.read_bytes()
+        finally:
+            path.unlink(missing_ok=True)
         jpeg = data[:2] == b"\xff\xd8" and data[-2:] == b"\xff\xd9"
-        detail = f"firmware {firmware}, {width}x{height}, {len(data)} bytes, jpeg={jpeg}"
-        if isinstance(info, dict):
-            detail += f", sensor {info.get('sensor')}"
-        return jpeg, detail
+        return jpeg and len(data) > 0, f"{len(data)} bytes, jpeg={jpeg}"
     finally:
-        camera.close()
+        folder.cleanup()
 
 
 def check_microphone():

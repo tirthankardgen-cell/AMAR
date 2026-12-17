@@ -59,61 +59,27 @@ The owner confirms cables are on hand. Match the actual plugs, data connections 
 | Zero **mini-HDMI** | Waveshare **HDMI IN** | Video. Confirm the panel has an HDMI controller. A DSI-only panel cannot use this connection on the Zero. |
 | Zero micro-USB **USB** (OTG host) | Waveshare **TOUCH / USB** | USB D+ and D− carry touch events, with USB ground and VBUS as specified by the panel. A charge-only lead cannot carry touch. |
 | Rated 5 V and return | Waveshare **POWER** input, if separate | For a combined touch/power port, use the manufacturer's single-feed scheme. Check for a path from display 5 V back to Pi USB VBUS before joining separately powered units. Avoid paralleling supplies. |
-| Zero **CSI** camera socket | Camera ribbon socket | Seat and latch the ribbon at both ends with power off. CSI carries camera power, return, control and image data. The fitted CSI socket is damaged, so the tab uses the ESP32-CAM section below. |
+| Zero **CSI** camera socket | Camera ribbon socket | Seat and latch the ribbon at both ends with power off. CSI carries camera power, return, control and image data. The connected OV5647 Pi Camera Module (`2592 × 1944`) is detected by libcamera as `ov5647@36`. |
+| 64 GB microSD, once identified | Zero **microSD** slot | Boot and local capture storage. Each of these ports uses its own fitted cable or socket. |
 
-## ESP32-CAM document camera over the GPIO UART
+## Pi Camera Module over CSI
 
-The tab's CSI socket no longer produces frames, so an ESP32-CAM on the header
-UART takes over document and patient photos. It returns JPEG stills to the tab
-and needs no Wi-Fi credentials. The firmware is
-[`Module2_Camera`](../../Module2_Camera/README.md). **Implemented, not yet
-verified on the Zero.**
-
-| Physical pin / BCM | ESP32-CAM pad | What it carries |
-|---|---|---|
-| 2 / 5 V | **5V** | Supply from the tab's regulated 5 V rail. Never feed the 3.3 V pin. |
-| 6 / GND | **GND** | Common return. The link stays silent without it. |
-| 8 / GPIO14 (TXD) | **U0R** (RX) | Command bytes, Pi to camera. |
-| 10 / GPIO15 (RXD) | **U0T** (TX) | Reply and JPEG bytes, camera to Pi. |
-
-TX and RX cross over at both ends. Both sides are 3.3 V, so there is no level
-shifter. Unplug the ESP32-CAM USB programmer while the board is powered from the
-Pi. Expect about 200–300 mA, plus roughly 120 mA while the white flash LED is
-lit; if the rail dips, fit a 470 µF electrolytic across 5V and GND at the board.
-
-The Pi keeps the PL011 on GPIO14/15 and moves Bluetooth to the mini UART, so
-the RFCOMM control fallback continues to work:
-
-```text
-[all]
-enable_uart=1
-dtoverlay=miniuart-bt
-```
-
-Remove `console=serial0,` and `console=ttyAMA0,` from `cmdline.txt`, and disable
-the login prompt that would answer on the same wire:
-
-```sh
-sudo systemctl disable --now serial-getty@ttyAMA0.service
-```
-
-`Module2_Tab/install_kiosk.py` applies the configuration changes. Select the
-camera in `~/.config/amar-tab/device.json`:
-
-```json
-{"camera_source": "esp32", "camera_device": "/dev/serial0", "camera_baud": 921600}
-```
+The tab takes patient and document photos with the Raspberry Pi Camera Module on
+the Zero's CSI port through `rpicam-hello`, `rpicam-vid` and `rpicam-still`.
+Both preview and still capture pass `--rotation 180` to match the physically
+inverted camera mounting on the tab. The camera must be connected with power off (or the Pi rebooted after
+connecting) so `camera_auto_detect=1` can load the sensor overlay. The tab's
+`device.json` needs no camera keys; legacy `camera_source`/`camera_device`/
+`camera_baud` entries are ignored and removed by `Module2_Tab/install_kiosk.py`.
+The retired ESP32-CAM firmware and guide are preserved under
+[`archive/source-snapshots/module2-esp32-camera`](../../archive/source-snapshots/module2-esp32-camera/README.md).
 
 | Check | Expected result |
 |---|---|
-| `ls -l /dev/serial0` and the `PING` handshake from the component README | `PONG 1.1.0` within a second, and `INFO` reporting the sensor and PSRAM. |
-| Press **Flash** on the tab's camera screen, then press it again. | The white LED beside the lens lights and goes out, and the button label follows it. |
-| Take a High photo with the camera about 30 cm from a document. | A legible 2048 × 1536 image in the encounter, stored with the original capture time. |
-| Run the preview for a minute and watch the link. | Continuous 320 × 240 frames with no CRC or timeout errors. If errors appear, shorten the leads and keep them off the display ribbon; at 460800 baud change `LINK_BAUD` in the firmware and `camera_baud` in `device.json` together. |
-
-The flash is the AI Thinker white LED on GPIO4. A board without a fitted LED
-still answers the command, and the read-back in `INFO` shows the pin state.
-| 64 GB microSD, once identified | Zero **microSD** slot | Boot and local capture storage. Each of these ports uses its own fitted cable or socket. |
+| `rpicam-hello --list-cameras` | Lists the connected sensor, e.g. `0 : ov5647 [2592x1944 10-bit GBRG] (/base/soc/i2c0mux/i2c@1/ov5647@36)`. |
+| `rpicam-still -n -t 600 --width 1600 --height 1200 --rotation 180 --quality 90 -o /tmp/cam.jpg` | A non-empty 1600 × 1200 JPEG, upright for the tab mounting. |
+| `rpicam-vid -n -t 3000 --codec mjpeg --width 480 --height 320 --framerate 10 --quality 75 --rotation 180 -o /tmp/preview.mjpeg` | A non-empty MJPEG stream of 480 × 320 upright frames at 10 fps. |
+| Open the tab camera flow, consent and **Open Camera**. | Live preview frames decode, **Take Photo** saves a 1600 × 1200 original, and **Retake** / **Use This Photo** work. |
 
 ## Zero 2 W header — bench wiring card
 
@@ -121,11 +87,11 @@ Find the pin 1 mark on the Zero. Each row below is one physical pair across the 
 
 | Physical pins | Odd-numbered pin | Even-numbered pin |
 |---|---|---|
-| 1 / 2 | 3.3 V to GY-906 VIN if compatible | 5 V from MT3608 OUT+, and to the ESP32-CAM 5V pad |
+| 1 / 2 | 3.3 V to GY-906 VIN if compatible | 5 V from MT3608 OUT+ |
 | 3 / 4 | GPIO2, SDA to GY-906 | 5 V, open |
-| 5 / 6 | GPIO3, SCL to GY-906 | GND, MT3608 OUT−, buzzer-driver return and ESP32-CAM GND |
-| 7 / 8 | GPIO4, open | GPIO14, ESP32-CAM UART TX |
-| 9 / 10 | GND to GY-906 | GPIO15, ESP32-CAM UART RX |
+| 5 / 6 | GPIO3, SCL to GY-906 | GND, MT3608 OUT−, buzzer-driver return |
+| 7 / 8 | GPIO4, open | GPIO14, spare |
+| 9 / 10 | GND to GY-906 | GPIO15, spare |
 | 11 / 12 | GPIO17, buzzer driver control | GPIO18, bit clock to both microphones |
 | 13 / 14 | GPIO27, open | GND, spare |
 | 15 / 16 | GPIO22, open | GPIO23, aiming-laser switch |
@@ -272,6 +238,6 @@ regulated tab output also stays live on battery.
 | Open the temperature test with the aiming circuit fitted. | The laser lights only on that screen, the dot marks the measured spot, and the beam goes out on **Back**, **Skip measurement**, **Save Reading** or after 90 seconds. |
 | Toggle GPIO17 with the buzzer driver on 5 V, then boot and shut down. | The buzzer sounds only while GPIO17 is high and stays silent during boot and shutdown. Check the BC547 temperature. A steady beep passed this check on 15 December 2026; named cues and PWM volume remain to be auditioned. |
 | Enable the image's stereo I²S input overlay. Run `arecord -l` and record two channels. | With the card and device numbers substituted for N and D, run `arecord -D plughw:N,D -c 2 -r 48000 -f S32_LE -d 5 tab.wav`. Speak near each mic in turn and check left and right separately. |
-| Run `rpicam-hello -t 5000`, then capture a document image. | The Zero detects the camera and the saved image is legible at the working distance. With the damaged CSI socket, run the ESP32-CAM checks above instead. |
+| Run `rpicam-hello -t 5000`, then capture a document image. | The Zero detects the connected Pi Camera Module and the saved image is legible at the working distance. On 17 December 2026 the OV5647 sensor was detected and produced a 1600 × 1200 JPEG still and 480 × 320 preview frames. |
 | Test both power states on a dummy load, then boot the complete tab on its cell with external USB power removed. | At low cell, test full brightness, camera and audio together. Record current, minimum 5 V rail, temperature and runtime. Dock and undock under load. Check reset/undervoltage, reverse feed to the case, actual cell charge termination and low-cell cutoff. |
 | Pair the Zero with the Pi 5 on the local links. Use built-in Bluetooth for controls, notes, status and small readings, and local Wi-Fi for audio/images and large replies. | Disconnect and reconnect during a test capture. Verify the original patient, session, event ID and capture time survive retry. Module 1 finalizes the record. [Interface contract](../architecture/HARDWARE_INTERFACES.md) |

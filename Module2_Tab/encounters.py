@@ -732,7 +732,7 @@ class EncounterScreens:
         viewport.add_overlay(hint)
         pass_through(hint)
 
-        # Right-side controls: Flash, Grid, Ratio (single rear camera).
+        # Right-side controls: Grid and Ratio. Flash appears only when a backend has a lamp.
         controls = box(True, 10)
         controls.set_halign(Gtk.Align.END)
         controls.set_valign(Gtk.Align.CENTER)
@@ -766,6 +766,7 @@ class EncounterScreens:
 
         supports_lamp = bool(getattr(self.camera, "supports_lamp", False))
         flash_busy = [False]
+        flash_button = None
         flash_sub = None
         toggle_flash = None
         if supports_lamp:
@@ -803,15 +804,7 @@ class EncounterScreens:
             flash_button.connect(
                 "clicked", lambda *_: (self.tone("tap"), self.act(toggle_flash))[1]
             )
-        else:
-            flash_button, flash_sub = make_control(
-                "zap", "Flash", "Unavailable"
-            )
-            flash_button.set_sensitive(False)
-            flash_button.set_tooltip_text(
-                self.t("This camera has no flash.")
-            )
-        controls.add(flash_button)
+            controls.add(flash_button)
 
         grid_button, grid_sub = make_control(
             "grid", "Grid", "Off", toggle=True
@@ -1401,7 +1394,7 @@ class EncounterScreens:
 
         self.page_update = refresh
         refresh()
-        GLib.timeout_add(140, heartbeat)
+        GLib.timeout_add(80, heartbeat)
 
     def toggle_audio(self):
         if self.audio.state == "recording":

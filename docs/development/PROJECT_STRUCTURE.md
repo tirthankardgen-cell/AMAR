@@ -15,7 +15,6 @@ AMAR/
 ├── AMAR-Connect/                               standalone website Git repository
 ├── Speech_Test_Phase3/                     standalone offline speech tester
 ├── Module2_Tab/                            Zero 2 W touchscreen app, kiosk and sync
-├── Module2_Camera/                         Module 2 ESP32-CAM firmware and UART protocol
 ├── Module3_Scale/                          ESP32 weight and height firmware
 ├── Module1/                                preserved Module 1 baseline/versions
 ├── Module0/                                preserved Module 0 baseline/versions
@@ -39,7 +38,6 @@ AMAR/
 | `Module0_v2/` | `/home/module0/Desktop/Immortals_Receiver_v2` | Module 0 gateway and Firebase uploader |
 | `Speech_Test_Phase3/` | `/home/pi/Desktop/Immortals_Speech_Test_Phase3` | Standalone local speech tester |
 | `Module3_Scale/` | ESP32 DevKit flash | Module 3 ESP32 weight and height station |
-| `Module2_Camera/` | ESP32-CAM flash | Module 2 camera board: JPEG stills and flash LED over the tab's GPIO UART |
 | `Module2_Tab/` | `/home/pi/Desktop/AMAR_Tab` | Module 2 touchscreen kiosk and recoverable local encounter drafts |
 | `Module1/` | `/home/pi/Desktop/Immortals_Monitor` | Preserved Module 1 sensor/Zigbee release |
 | `Module0/` | `/home/pi/Desktop/Immortals_Receiver` | Preserved Module 0 release |

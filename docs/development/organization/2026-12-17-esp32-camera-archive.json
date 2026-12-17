@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "state": "verified",
+  "recorded_at": "2026-12-17T17:58:42+05:30",
+  "baseline_commit": "b1d19ec",
+  "checksum": "SHA-256 of file bytes",
+  "summary": "Retired the ESP32-CAM module after the new Raspberry Pi Camera Module (OV5647) on CSI was detected and verified on the Module 2 Pi Zero 2 W; the inactive firmware and guide were preserved in the archive without byte changes.",
+  "moves": [
+    {
+      "source": "Module2_Camera/README.md",
+      "target": "archive/source-snapshots/module2-esp32-camera/README.md",
+      "category": "retired-component",
+      "sha256": "a63af9869e7ee43aae2f3050a6ba07714d21e6200120a4a8b1bd80373ffe5b4f",
+      "bytes": 5657,
+      "note": "Archived ESP32-CAM guide; superseded by the Pi Camera Module over CSI."
+    },
+    {
+      "source": "Module2_Camera/firmware/AmarCam/AmarCam.ino",
+      "target": "archive/source-snapshots/module2-esp32-camera/firmware/AmarCam/AmarCam.ino",
+      "category": "retired-component",
+      "sha256": "4685e761e6d3c5bd565d3f5311697bb0b02bf4450876c94012f93f5d6aa352f0",
+      "bytes": 11143,
+      "note": "Archived ESP32-CAM firmware; no longer built, flashed or deployed."
+    }
+  ]
+}
