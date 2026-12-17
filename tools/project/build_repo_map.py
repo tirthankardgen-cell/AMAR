@@ -325,6 +325,7 @@ EXPLICIT = {
     "docs/planning/ui/module2-tab/camera-permission.png": "Supplied Module 2 camera permission/consent screen reference render (original: AMAR Camera Permission Screen.png).",
     "docs/planning/ui/module2-tab/registration-camera-interface.png": "Supplied Module 2 patient-registration camera interface reference render (original: AMAR Registration Camera Interface.png).",
     "docs/planning/ui/module2-tab/AMAR Field Unit System Settings.png": "Supplied Module 2 Device & System Settings reference render (AMAR Field Unit panel, System Information card and bottom action bar).",
+    "docs/planning/ui/module2-tab/Modern AMAR General Settings Interface.png": "Supplied Module 2 General Settings reference render (section sidebar, General Settings card with station, display theme, interface language, text size and sound feedback controls).",
     "docs/planning/ui/brand/amar-wordmark.png": "Source AMAR+ Medical Technology wordmark with cross; input to AMAR-Connect scripts/generate-brand-assets.mjs and the root README logo (original: AMAR+ Medical Technology Logo.png).",
     "docs/planning/ui/brand/amar-lockup-ecg.png": "Source AMAR name lockup with ECG accent; input to brand assets and social preview (original: AMAR Medical Logo with ECG Accent.png).",
     "docs/planning/ui/brand/amar-app-icon.png": "Source square AMAR app icon/favicon; input to favicon, Next.js app icons and PWA icons (original: amar-favicon.png).",

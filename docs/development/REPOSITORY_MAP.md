@@ -422,6 +422,7 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/development/organization/2026-12-16-module2-ui-additional-moves.json` | Move record for the two additional supplied Module 2 camera-reference renders renamed to role-based names in docs/planning/ui/module2-tab/. |
 | `docs/development/organization/2026-12-16-moves.json` | Move record for the 16 December 2026 consolidation of loose root planning, CAD and UI files (targets updated after the same-day UI/brand nesting); also records the two superseded STL exports. |
 | `docs/development/organization/2026-12-16-ui-brand-moves.json` | Move record for nesting the Module 2 UI renders into docs/planning/ui/module2-tab/ and moving the three brand source PNGs out of the root into docs/planning/ui/brand/. |
+| `docs/development/organization/2026-12-17-esp32-camera-archive.json` | Verified archive record for preserving the retired ESP32-CAM firmware and guide under archive/source-snapshots/module2-esp32-camera/. |
 | `docs/hardware/MODULE-1_WIRING_GUIDE.pdf` | Printable standalone wiring guide for Module 1. |
 | `docs/hardware/MODULE-2_WIRING_GUIDE.pdf` | Printable standalone wiring guide for Module 2. |
 | `docs/hardware/MODULE1_MAIN_WIRING.md` | Module 1 (Pi 5 main unit) wiring, pin map, power/sensor connections and build notes. |
@@ -453,6 +454,7 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/planning/ui/brand/amar-lockup-ecg.png` | Source AMAR name lockup with ECG accent; input to brand assets and social preview (original: AMAR Medical Logo with ECG Accent.png). |
 | `docs/planning/ui/brand/amar-wordmark.png` | Source AMAR+ Medical Technology wordmark with cross; input to AMAR-Connect scripts/generate-brand-assets.mjs and the root README logo (original: AMAR+ Medical Technology Logo.png). |
 | `docs/planning/ui/module2-tab/AMAR Field Unit System Settings.png` | Supplied Module 2 Device & System Settings reference render (AMAR Field Unit panel, System Information card and bottom action bar). |
+| `docs/planning/ui/module2-tab/Modern AMAR General Settings Interface.png` | Supplied Module 2 General Settings reference render (section sidebar, General Settings card with station, display theme, interface language, text size and sound feedback controls). |
 | `docs/planning/ui/module2-tab/camera-permission.png` | Supplied Module 2 camera permission/consent screen reference render (original: AMAR Camera Permission Screen.png). |
 | `docs/planning/ui/module2-tab/hardware-diagnostics.png` | Supplied Module 2 Tab Hardware diagnostics reference render (original: Tab Hardware Diagnostics Dashboard.png). |
 | `docs/planning/ui/module2-tab/kiosk-dashboard.png` | Supplied Module 2 kiosk home-screen reference render (original: AMAR Screening Kiosk Dashboard.png). |
