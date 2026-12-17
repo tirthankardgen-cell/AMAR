@@ -172,8 +172,14 @@ acceptance is established by this document adoption.
   now ticks automatically; and App Settings gained a confirmation-gated
   **Developer options → Exit kiosk mode** control with **Return to kiosk mode**.
   The WSL2 GTK `kiosk_flow` run, Module 2 unit tests and offscreen renders cover
-  these changes; the new source is not yet synchronized to the tab and physical
-  verification remains open.
+  these changes. Later on 17 December the source was synchronized to the tab
+  through Module 1 at `10.73.1.25` (98 source files verified; release
+  `60ad4532625a276b32b4`, with the intermediate release
+  `e8ca815d31c65c792697` superseded after normalizing AM/PM to uppercase), the
+  kiosk restarted from the new release, and a physical tab screenshot at
+  1024 × 600 showed the green/red header status icons and the 12-hour `3:08 PM`
+  clock while preserving local SQLite data and configuration. Physical touch,
+  language-popover tap, kiosk-exit and camera/sensor verification remain open.
   Body temperature, automatic capture, directory pruning and the 15 December tab
   release are **Implemented but not fully verified**. The tab, the Module 0
   dashboard and AMAR Connect display the MLX90614 reading as **Body temperature**

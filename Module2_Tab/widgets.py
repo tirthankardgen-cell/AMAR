@@ -17,7 +17,7 @@ from gi.repository import GdkPixbuf, GLib, Gtk, Pango
 
 def clock12(value, seconds=False):
     """Format a local datetime as 12-hour time with AM/PM."""
-    return value.strftime("%I:%M:%S %p" if seconds else "%I:%M %p").lstrip("0")
+    return value.strftime("%I:%M:%S %p" if seconds else "%I:%M %p").lstrip("0").upper()
 
 
 def css_class(widget, name):
