@@ -43,7 +43,14 @@ do not reject later submissions; the gateway cloud worker runs scheduled cloud
 sync even while uploads are pending; Module 1 times out half-open weight-station
 TCP clients and its automatic recorder survives unexpected exceptions; and the
 AP supervisor kills a stuck helper at shutdown. Local Module 0 and Module 1 tests
-pass; none of these fixes were synchronized to the Pis or verified on hardware.
+pass. Later on 17 December 2026 the fixes were pushed to Module 0 (14 source
+files matched) and Module 1 (25 source files matched), the installed legacy-path
+AP helper was patched with the shutdown fix, and both services plus the AP
+supervisor were restarted. Module 1 logged the weight station joining over Wi-Fi
+and showed its TCP link established; the gateway service was active with
+`/api/readings` reporting `Connected to Firebase` and `directory_seq` 26. The
+current ESP32 firmware was compiled and flashed to `COM7`; hardware/field
+acceptance remains open.
 
 **AMAR identity — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. On 12 December 2026 the AMAR source was synchronized to both available Pis: Module 1 restarted on the rebranded service, and Module 2 switched to release `b97f0c439746e7b31032` and rendered the AMAR home screen on the physical 1024 × 600 panel with the Pi 5 link connected. The latest touch and sensor acceptance remains the 11 December bench run. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](AMAR_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
 
@@ -206,8 +213,10 @@ acceptance is established by this document adoption.
   temperature in Fahrenheit, made Resume wait for a flushing audio chunk,
   required two matching complete directory sweeps before pruning cached
   patients, and removed the obsolete tab I²C `0x40` battery probe (that address
-  belongs to the Module 1 pack monitor). Module 2 unit tests pass locally; these
-  fixes were not synchronized to the tab and physical checks remain unverified.
+  belongs to the Module 1 pack monitor). Module 2 unit tests pass locally. Later
+  on 17 December 2026 the deployed Module 2 links were verified through Module 1
+  against 98 source files at release `60ad4532625a276b32b4`, which includes
+  these fixes; physical display, touch, audio and cloud checks remain unverified.
   On 12 December the AMAR release was synchronized to the tab and the
   physical AMAR home screen rendered with the Pi 5 link connected at
   1024 × 600; the [12 December capture](../../artifacts/screenshots/module2/2026-12-12/README.md)
@@ -229,9 +238,12 @@ acceptance is established by this document adoption.
   two-pin dock, eight-hour runtime and Pi integration remain open.
   On 17 December 2026 the firmware source was changed to refresh the DHCP
   fallback grace period from the last connected loop so a disconnect after a
-  long session gets a fresh lease attempt. It was not compiled or flashed
-  because no Arduino build toolchain is available on this host; station hardware
-  verification remains open.
+  long session gets a fresh lease attempt. It was compiled with the cached
+  Arduino CLI 1.6.0 (`esp32:esp32:esp32:PartitionScheme=huge_app`,
+  `-DAMAR_HX711_INPUT_B=1`), flashed to `COM7` with verified hash, and booted
+  with `HX711 input=B gain=32`; live telemetry streamed and Module 1 logged the
+  station joining over Wi-Fi with its TCP link established. Weight and height
+  calibration, dock runtime and hardware acceptance remain open.
   [Wiring](../hardware/MODULE3_SCALE_WIRING.md) and [bench results](../../Module3_Scale/tests/BENCH.md)
 
 - **Two-way module synchronization, 15 December 2026.** Patient directories,
