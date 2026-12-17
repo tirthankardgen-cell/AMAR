@@ -1,6 +1,6 @@
 # Implementation status against the master plan
 
-**Updated 16 December 2026.** Main plan
+**Updated 17 December 2026.** Main plan
 [AMAR — Automated Medical Assessment & Recording](AMAR_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
@@ -27,6 +27,16 @@ link is provisioned on Module 0 and a 20 kB upload plus fetch matched by SHA-256
 No camera original has been produced, so the camera-to-cloud image chain
 remains a field check. Records: [gateway validation](../../Module0_v2/VALIDATION.md)
 and [Module 1 validation](../../Module1_v2/VALIDATION.md).
+On 17 December 2026 the current Module 0 and Module 1 sources were pushed and
+restarted, the gateway reconnected to Firebase (`directory_seq` 26, 12 patients,
+one tombstone, zero unsaved records) after the laptop hotspot forwarding was
+restored, and Module 1 synchronized its directory to cursor 26. Module 2 switched
+to release `5d9f03575b36acb08a76`, rendered the redesigned 1024 x 600 Tab Hardware
+screen with the Body Temperature label, and its clock was set to current time.
+The tab opened an encounter and camera preview, then lost its Wi-Fi link and
+needs a power-cycle, so the encounter Fahrenheit display, stable-reading
+auto-record, deletion sweep and a new post-deployment cloud round trip remain
+unverified on the physical tab.
 
 **AMAR identity — Implemented but not fully verified.** The project is AMAR — Automated Medical Assessment & Recording. AMAR Connect and the Module 2 GTK source use the supplied logo, favicon and palette. Local checks cover the website, offline kiosk assets and light/dark layouts at 1024 × 600. On 12 December 2026 the AMAR source was synchronized to both available Pis: Module 1 restarted on the rebranded service, and Module 2 switched to release `b97f0c439746e7b31032` and rendered the AMAR home screen on the physical 1024 × 600 panel with the Pi 5 link connected. The latest touch and sensor acceptance remains the 11 December bench run. AMAR Public Health currently provides a department enquiry entry. Its authenticated reporting workspace is planned. [Website portal names](AMAR_WEBSITE_ARCHITECTURE.md#amar-connect-portals)
 
@@ -43,7 +53,7 @@ and [Module 1 validation](../../Module1_v2/VALIDATION.md).
 | Stage C: website landing page and staff access | [Website release and access architecture, 11 December](AMAR_WEBSITE_ARCHITECTURE.md) | Implemented but not fully verified | The public home and private dashboard are deployed. The existing Blaze project hosts isolated staging. Hosted checks exercised MFA, administration, doctor approval, operator intake and correction, per-patient grants, private images, full-history PDF and revocation. Production rules are active and all 11 existing records were retained. The designated admin account has an enrolled phone. Real staff verification, patient authorization, physical gateway commissioning and field acceptance are open. [Staff runbook](../../AMAR-Connect/docs/STAFF_ACCESS.md) |
 | Stage D: physical product integration | [Module wiring and bench status](../hardware/README.md), master Sections 4 and 15. Module 3 produced raw bridge and LiDAR readings on USB. BLE reconnect and a USB speech microphone have separate bench evidence. | In progress | Finish the four-cell mount, calibrate weight and height, and verify battery and dock operation. Tab integration, BP, GPS/camera, ECG electrical isolation and enclosure ingress testing remain open. |
 | Stage E: standalone speech testing | [Speech tester](../../Speech_Test_Phase3/README.md), [Pi validation report](../../Speech_Test_Phase3/VALIDATION.md) | Implemented but not fully verified | Real live speakers, overlap/noise, sustained sensor/radio/thermal checks and English coverage required by the full plan |
-| Stage E: patient-linked speech synchronization | Module 1 session-bound text captures, durable v3 delivery, gateway projection to Firestore, speaker-labelled website/PDF and emulator replay checks. Local Module 1 source now queues microphone audio for the existing Speech_Test_Phase3 worker, validates speaker-labelled transcript batches and links derived draft events to their source audio ([Module 1 speech tests](../../Module1_v2/tests/test_module1_speech.py), [Module 1 guide](../../Module1_v2/MODULE1.md#offline-speech-processing--16-december-2026)) | Implemented but not fully verified | Deploy Module 1 and confirm the speech component environment/models on the Pi; exercise real Hindi/Bengali inference from physical tab microphone audio through `send`/`sync` to the gateway and Firestore; record latency/thermal/field quality. English and other master-target languages are not implemented; current local tests use a model-free fake worker |
+| Stage E: patient-linked speech synchronization | Module 1 session-bound text captures, durable v3 delivery, gateway projection to Firestore, speaker-labelled website/PDF and emulator replay checks. Local Module 1 source now queues microphone audio for the existing Speech_Test_Phase3 worker, validates speaker-labelled transcript batches and links derived draft events to their source audio ([Module 1 speech tests](../../Module1_v2/tests/test_module1_speech.py), [Module 1 guide](../../Module1_v2/MODULE1.md#offline-speech-processing--16-december-2026)) | Implemented but not fully verified | Module 1 speech source is deployed (17 December) and the service reports speech enabled; exercise real Hindi/Bengali inference from physical tab microphone audio through `send`/`sync` to the gateway and Firestore, and confirm worker/model loading and latency/thermal/field quality. English and other master-target languages are not implemented; current local tests use a model-free fake worker |
 | Stage F: documents, offline VLM and Qwen summaries | Master Section 14 and the dashboard report contract | In progress | Browser image storage and presentation are implemented. Commission the physical camera/SFTP/gateway image path. Offline VLM/LLM generation, model benchmarks and clinical review acceptance remain open |
 | Field release acceptance | Master Sections 13 and 14.7 | Implemented but not fully verified | Full offline camp simulation and the combined hardware/software/data/field checks across the agreed scope |
 
