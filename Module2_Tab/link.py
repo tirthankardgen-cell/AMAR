@@ -1,5 +1,6 @@
 """Bounded, certificate-verified Module 1 requests. Bulk traffic has its own worker."""
 
+from datetime import datetime, timezone
 import json
 import logging
 import os
@@ -10,7 +11,7 @@ import ssl
 import threading
 import time
 
-from store import now, pack
+from store import pack
 
 
 class MainUnit:
@@ -102,7 +103,11 @@ class Workers:
         self.page = 0
         self.receipt_offset = 0
         self.history_session, self.history_offset = None, 0
-        self.profile_patient, self.remote_at = None, 0
+        self.profile_patient = None
+        self.remote_at = time.monotonic() + 5
+        self.remote_cursor = 0
+        self.clock_synced = False
+        self.clock_cloud_synced = False
         self.seen = None
         self.sweep = set()
         self.swept = None
@@ -130,16 +135,33 @@ class Workers:
     def poll(self):
         while not self.stop.is_set():
             try:
+                before = datetime.now(timezone.utc)
                 snapshot = self.client.call({"op": "live"})
+                after = datetime.now(timezone.utc)
+                if isinstance(snapshot, dict) and snapshot.get("time"):
+                    authority_synced = bool(snapshot.get("time_cloud_synced", True))
+                    # Align once per connection, and once more if Module 1
+                    # later replaces its local fallback with cloud time.
+                    if not self.clock_synced or (
+                        authority_synced and not self.clock_cloud_synced
+                    ):
+                        try:
+                            self.store.sync_clock(snapshot["time"], before, after)
+                            self.clock_synced = True
+                            self.clock_cloud_synced = authority_synced
+                        except Exception:
+                            logging.exception("Module 2 clock synchronization deferred")
                 self.live, self.observed, self.failure, self.seen = (
                     snapshot,
                     time.monotonic(),
                     "",
-                    now(),
+                    self.store.now(),
                 )
             except (OSError, ValueError, KeyError) as exc:
                 self.failure = str(exc)[:150]
                 self.observed = 0
+                self.clock_synced = False
+                self.clock_cloud_synced = False
             self.signal.wait(0.8 if self.connected else 3)
             self.signal.clear()
 
@@ -150,6 +172,7 @@ class Workers:
                 self.stop.wait(0.35 if self.connected else 1)
                 continue
             req = json.loads(job["request"])
+            self.store.begin_job(job["id"])
             try:
                 if req["op"] == "open":
                     current = self.client.call({"op": "live"}).get("session")
@@ -164,6 +187,8 @@ class Workers:
             except Exception:
                 logging.exception("Tab job deferred")
                 self.store.retry(job["id"], "Local processing needs attention.")
+            finally:
+                self.store.finish_job(job["id"])
 
     def background(self):
         while not self.stop.wait(2):
@@ -188,6 +213,19 @@ class Workers:
                         dict(op="history_remote", patient_id=self.profile_patient)
                     )
                     self.store.cache_remote_history(self.profile_patient, items)
+                elif not self.profile_patient and time.monotonic() >= self.remote_at:
+                    self.remote_at = time.monotonic() + 2
+                    patients = self.store.rows(
+                        "SELECT id FROM patients WHERE coalesce(json_extract(data,'$.main_deleted'),0)=0 "
+                        "ORDER BY id"
+                    )
+                    if patients:
+                        target = patients[self.remote_cursor % len(patients)]["id"]
+                        self.remote_cursor += 1
+                        items = self.client.call(
+                            dict(op="history_remote", patient_id=target)
+                        )
+                        self.store.cache_remote_history(target, items)
                 ctx = self.store.current()
                 if ctx and not json.loads(ctx["draft"]).get("provisional"):
                     sid = ctx["id"]

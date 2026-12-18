@@ -1,11 +1,13 @@
 """Module 1 bench substitutes. No radio, hardware access or patient database."""
 import asyncio
 from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
 import hashlib
 import importlib.util
 import io
 import base64
 import json
+import os
 from pathlib import Path
 import shutil
 import socket
@@ -249,6 +251,15 @@ class HubTests(unittest.TestCase):
         self.assertEqual(live['station']['online'], False)
         self.assertEqual(live['station']['weight']['status'], 'waiting_for_station')
 
+    def test_live_reports_main_unit_utc_time(self):
+        before = datetime.now(timezone.utc)
+        live = self.app.dispatch(dict(op='live'), 'wifi')
+        after = datetime.now(timezone.utc)
+        stamp = datetime.fromisoformat(live['time'])
+        self.assertEqual(stamp.utcoffset(), timedelta(0))
+        self.assertLessEqual(before - timedelta(seconds=1), stamp)
+        self.assertLessEqual(stamp, after + timedelta(seconds=1))
+
     def test_live_station_status_stays_json_serialisable(self):
         class Connected:
             # Older bleak returns a truthy wrapper, not a bool.
@@ -257,6 +268,47 @@ class HubTests(unittest.TestCase):
         live = self.app.dispatch(dict(op='live'), 'wifi')
         self.assertIs(live['station']['online'], True)
         json.dumps(live)
+
+    def test_cloud_time_persists_and_is_served_to_tab(self):
+        future = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=2)
+        self.app.radio.save_cloud_time(future.isoformat(), cloud_synced=True)
+        saved = self.app.store.setting('cloud_time')
+        self.assertEqual((saved['time'], saved['cloud_synced']), (future.isoformat(), True))
+        reply = self.command('time')
+        self.assertIs(reply['cloud_synced'], True)
+        self.assertLess(abs((datetime.fromisoformat(reply['time']) - future).total_seconds()), 2)
+        live = self.app.dispatch(dict(op='live'), 'wifi')
+        self.assertIs(live['time_cloud_synced'], True)
+        self.assertLess(abs((datetime.fromisoformat(live['time']) - future).total_seconds()), 2)
+        # A fallback response still aligns the clock but is not marked as
+        # cloud-derived, so Module 1 keeps retrying for cloud time.
+        self.app.radio.save_cloud_time(future.isoformat(), cloud_synced=False)
+        self.assertIs(self.command('time')['cloud_synced'], False)
+        self.app.store.db.close()
+        self.boot()
+        self.assertIs(self.app.radio.cloud_synced, False)
+        self.assertLess(
+            abs((datetime.fromisoformat(self.app.radio.clock_now()) - future).total_seconds()),
+            2,
+        )
+
+    def test_discard_for_forgotten_patient_is_idempotent(self):
+        patient = self.command('register', name='Forgotten Fixture', age=30, sex='Other')
+        pid = patient['patient_id']
+        sid = self.command('open', patient_id=pid)['session_id']
+        self.app.radio.delete_patient(dict(patient_id=pid, deleted_at=utc_now(), revision=1))
+        self.assertIsNone(self.app.store.patient(pid))
+        request = dict(op='discard', id=uid(), patient_id=pid, session_id=sid)
+        result = self.app.dispatch(request, 'wifi')
+        self.assertEqual(result, dict(session_id=sid, discarded=True))
+        self.assertEqual(self.app.dispatch(request, 'bluetooth'), result)
+        # A fresh retry identifier for the same forgotten encounter also succeeds.
+        self.assertEqual(self.command('discard', patient_id=pid, session_id=sid), result)
+        self.assertIsNone(self.app.dispatch(dict(op='live'), 'wifi')['session'])
+        with self.assertRaisesRegex(ValueError, 'Select a registered patient'):
+            self.app.dispatch(dict(op='open', id=uid(), patient_id=pid), 'wifi')
+        with self.assertRaisesRegex(ValueError, 'deleted'):
+            self.app.dispatch(dict(op='open', id=sid, patient_id=pid), 'wifi')
 
     def test_tab_open_requires_idle_at_commit_and_replays_its_own_receipt(self):
         patient = self.command('register', name='Bench Fixture', age=30, sex='Other')
@@ -537,7 +589,10 @@ class HubTests(unittest.TestCase):
         with patch.object(subprocess, 'run', side_effect=local_subsystem):
             for _ in range(2):
                 self.media.send_original(name, digest, 'bench@gateway')
-        self.assertEqual((gateway/'originals'/name).read_bytes(), body)
+        final = gateway/'originals'/name
+        self.assertEqual(final.read_bytes(), body)
+        if os.name == 'posix':
+            self.assertEqual(final.stat().st_mode & 0o077, 0o040)
 
     @unittest.skipUnless(shutil.which('openssl'), 'OpenSSL required for TLS fixture')
     def test_tls_upload_download_and_live_display(self):

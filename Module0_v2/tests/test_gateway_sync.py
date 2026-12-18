@@ -12,12 +12,13 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'Module0_v2'))
 from patient_common import Store, event, merge, profile, utc_now
-from patient_gateway import FirestoreBackend, PatientGateway, cloud_profile
+from patient_gateway import FirestoreBackend, PatientGateway, cloud_profile, fetch_cloud_time
 
 SOURCE, DEST = '0013A200408DF0F0', '0013A200408DF0CE'
 
@@ -474,6 +475,53 @@ class GatewaySyncTests(unittest.TestCase):
         page = gateway.responses.get_nowait()
         self.assertEqual((len(page['patients']), page['more'], page['next_offset']), (2, False, 2))
         self.assertEqual(page['cursor'], gateway.store.dir_cursor())
+
+    def test_cloud_time_header_is_parsed_without_a_cloud_credential(self):
+        class Response:
+            headers = {'Date': 'Fri, 18 Dec 2026 10:00:00 GMT'}
+            def __enter__(self):
+                return self
+            def __exit__(self, *_):
+                pass
+        with patch('patient_gateway.urllib.request.urlopen', return_value=Response()):
+            self.assertEqual(fetch_cloud_time('https://example.test/', 1),
+                             datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc))
+        Response.headers = {}
+        with patch('patient_gateway.urllib.request.urlopen', return_value=Response()):
+            with self.assertRaises(ValueError):
+                fetch_cloud_time('https://example.test/', 1)
+
+    def test_cloud_time_is_persisted_and_served_to_module1(self):
+        fixed = datetime(2026, 12, 18, 10, 0, tzinfo=timezone.utc)
+        gateway = self.gateway()
+        with patch('patient_gateway.fetch_cloud_time', return_value=fixed):
+            self.assertEqual(gateway.refresh_cloud_time(), fixed.isoformat())
+        self.assertEqual(gateway.store.setting('cloud_time')['time'], fixed.isoformat())
+        request = event('time_request', SOURCE, 9, 1)
+        gateway.accept(request)
+        response = gateway.responses.get_nowait()
+        self.assertEqual((response['message_type'], response['request_id']),
+                         ('time_response', request['request_id']))
+        self.assertIs(response['cloud_synced'], True)
+        served = datetime.fromisoformat(response['time'])
+        self.assertLess(abs((served - fixed).total_seconds()), 1)
+        # A restarted gateway keeps serving the saved cloud time while the
+        # cloud clock is temporarily unreachable.
+        restarted = self.gateway()
+        self.assertEqual(restarted.gateway_time_info(), (fixed.isoformat(), True))
+        restarted.accept(event('time_request', SOURCE, 9, 2))
+        response = restarted.responses.get_nowait()
+        self.assertEqual((response['time'], response['cloud_synced']),
+                         (fixed.isoformat(), True))
+
+    def test_time_request_without_cloud_time_reports_local_fallback(self):
+        gateway = self.gateway()
+        before = datetime.now(timezone.utc)
+        gateway.accept(event('time_request', SOURCE, 9, 1))
+        response = gateway.responses.get_nowait()
+        self.assertIs(response['cloud_synced'], False)
+        served = datetime.fromisoformat(response['time'])
+        self.assertLess(abs((served - before).total_seconds()), 5)
 
 
 if __name__ == '__main__':

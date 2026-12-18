@@ -172,6 +172,13 @@ class Audio:
         self.error = "Recording was interrupted. Review the saved audio and restart recording if needed."
 
     def _commit(self, j, interrupted=False):
+        journal = self.store.get("audio_chunk")
+        if journal and journal.get("id") == j["id"]:
+            j = dict(
+                j,
+                at=journal.get("at", j["at"]),
+                clock_ms=journal.get("clock_ms", j.get("clock_ms")),
+            )
         path = Path(j["path"])
         with wave.open(str(path), "rb") as w:
             duration = round(w.getnframes() / w.getframerate(), 3)
@@ -189,7 +196,15 @@ class Audio:
             transcription_status="Queued for offline processing",
             **self.store.file_meta(path, "audio/wav"),
         )
-        self.store.event(j["session"], "audio", data, j["at"], str(path), j["id"])
+        self.store.event(
+            j["session"],
+            "audio",
+            data,
+            j["at"],
+            str(path),
+            j["id"],
+            clock_ms=j.get("clock_ms"),
+        )
         self.store.put("audio_chunk", None)
 
     def start(self, session, language, consent):
@@ -257,7 +272,8 @@ class Audio:
                 j = dict(
                     id=key,
                     path=str(path),
-                    at=now(),
+                    at=self.store.now(),
+                    clock_ms=self.store.clock_ms(),
                     session=self.session,
                     stream=self.stream,
                     index=self.index,
@@ -338,6 +354,10 @@ class Camera:
         self.preview_error = ""
         self.guard = threading.Lock()
         self.generation = 0
+        self.capture_clocks = {}
+
+    def clock_for(self, key):
+        return self.capture_clocks.pop(key, None)
 
     def lamp(self, on=True):
         raise OSError("This camera has no flash")
@@ -436,7 +456,9 @@ class Camera:
         self.store.space(4 * 1024 * 1024)
         key = uid()
         path = self.store.media / (key + ".jpg")
-        stamp = now()
+        clock = getattr(self.store, "now", now)
+        stamp = clock()
+        clock_ms = getattr(self.store, "clock_ms", lambda: 0)()
         try:
             for attempt in range(2):
                 if self.generation != generation:
@@ -465,6 +487,7 @@ class Camera:
                 if p.returncode == 0 and path.exists() and path.stat().st_size > 0:
                     with path.open("rb+") as image:
                         os.fsync(image.fileno())
+                    self.capture_clocks[key] = clock_ms
                     return dict(id=key, path=str(path), at=stamp)
                 time.sleep(0.25)
             raise OSError("Camera unavailable")

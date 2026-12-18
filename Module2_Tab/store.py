@@ -12,10 +12,13 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 SEXES = ("Female", "Male", "Other", "Prefer not to say")
 STAGES = ("local", "draft", "pending", "gateway", "uploaded")
+CLOCK_SYNC = "clock_sync"
+CLOCK_CORRECTION_SECONDS = 1.0
+CLOCK_AUTHORITY = -2147483648
 OPERATOR = dict.fromkeys(
     (
         "operator_id",
@@ -34,6 +37,52 @@ def uid():
 
 def now():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _parse_time(value):
+    parsed = value if isinstance(value, datetime) else datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        raise ValueError("Time must include a timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def _shift_time(value, delta_ms):
+    """Move a tab-written ISO timestamp by a measured clock delta."""
+    if not isinstance(value, str) or not value or not delta_ms:
+        return value
+    try:
+        shifted = _parse_time(value) + timedelta(milliseconds=delta_ms)
+    except (TypeError, ValueError):
+        return value
+    fraction = value.split(".", 1)[1] if "." in value else ""
+    digits = len(fraction.split("+", 1)[0].split("-", 1)[0].split("Z", 1)[0])
+    if 0 < digits <= 3:
+        return shifted.isoformat(timespec="milliseconds")
+    if digits:
+        return shifted.isoformat(timespec="microseconds")
+    return shifted.isoformat()
+
+
+def _shift_payload(data, delta_ms):
+    if not isinstance(data, dict):
+        return data
+    shifted = dict(data)
+    for key in ("captured_at", "started_at", "ended_at", "observed_at"):
+        if key in shifted:
+            shifted[key] = _shift_time(shifted[key], delta_ms)
+    return shifted
+
+
+def _tab_clock_event(kind, data):
+    """Older tab events from Module 1 sensor readings already used Module 1 time."""
+    if (
+        kind == "input"
+        and not data.get("skipped")
+        and data.get("captured_at")
+        and data.get("source")
+    ):
+        return False
+    return True
 
 
 def pack(obj):
@@ -75,11 +124,12 @@ class Store:
             CREATE TABLE IF NOT EXISTS patients(id TEXT PRIMARY KEY, data TEXT NOT NULL, search TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, patient TEXT NOT NULL REFERENCES patients(id),
                 started TEXT NOT NULL, ended TEXT, phase TEXT NOT NULL, released INTEGER NOT NULL DEFAULT 0,
-                fixed TEXT, draft TEXT NOT NULL DEFAULT '{}');
+                fixed TEXT, draft TEXT NOT NULL DEFAULT '{}', clock_ms INTEGER);
             CREATE UNIQUE INDEX IF NOT EXISTS one_encounter ON sessions((1)) WHERE phase IN ('active','saved');
             CREATE TABLE IF NOT EXISTS events(id TEXT PRIMARY KEY, session TEXT NOT NULL REFERENCES sessions(id),
                 kind TEXT NOT NULL, at TEXT NOT NULL, data TEXT NOT NULL, file TEXT, stage TEXT NOT NULL DEFAULT 'local',
-                detail TEXT NOT NULL DEFAULT '', receipt_at TEXT, original_state TEXT, withdrawn INTEGER NOT NULL DEFAULT 0);
+                detail TEXT NOT NULL DEFAULT '', receipt_at TEXT, original_state TEXT, withdrawn INTEGER NOT NULL DEFAULT 0,
+                clock_ms INTEGER);
             CREATE INDEX IF NOT EXISTS events_session ON events(session,at);
             CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, op TEXT NOT NULL, request TEXT NOT NULL,
                 file TEXT, done INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0,
@@ -93,6 +143,22 @@ class Store:
             CREATE TABLE IF NOT EXISTS remote_history(patient TEXT PRIMARY KEY, submission TEXT NOT NULL,
                 session TEXT, kind TEXT NOT NULL, captured TEXT NOT NULL, data TEXT NOT NULL);
         """)
+        for table in ("sessions", "events"):
+            if "clock_ms" not in {
+                row[1] for row in self.db.execute(f"PRAGMA table_info({table})")
+            }:
+                self.db.execute(
+                    f"ALTER TABLE {table} ADD COLUMN clock_ms INTEGER"
+                )
+        saved = self.get(CLOCK_SYNC, {}) or {}
+        try:
+            offset = saved.get("offset_s")
+            if offset is None:
+                offset = float(saved.get("offset_ms", 0)) / 1000.0
+            self.clock_offset = float(offset)
+        except (TypeError, ValueError):
+            self.clock_offset = 0.0
+        self._inflight = set()
         if os.name == "posix":
             self.root.chmod(0o700)
             (self.root / "tab.sqlite3").chmod(0o600)
@@ -106,6 +172,25 @@ class Store:
     def rows(self, sql, args=()):
         with self.lock:
             return [dict(row) for row in self.db.execute(sql, args)]
+
+    def clock_ms(self):
+        return round(self.clock_offset * 1000)
+
+    def begin_job(self, key):
+        with self.lock:
+            self._inflight.add(key)
+
+    def finish_job(self, key):
+        with self.lock:
+            self._inflight.discard(key)
+
+    def now(self):
+        """Authority-aligned tab time, offset from Module 1 when measured."""
+        if not self.clock_offset:
+            return now()
+        return (
+            datetime.now(timezone.utc) + timedelta(seconds=self.clock_offset)
+        ).isoformat(timespec="milliseconds")
 
     def get(self, key, default=None):
         row = self.rows("SELECT v FROM kv WHERE k=?", (key,))
@@ -152,26 +237,34 @@ class Store:
 
         The directory is read a page at a time, so a complete sweep is the only
         reliable statement that a registration is gone. Local drafts and
-        patients still referenced by a visit are kept.
+        patients still referenced by a visit keep their cached profile for
+        history, but are hidden from the selectable directory.
         """
         keep = set(keep)
         with self.transaction():
-            for row in self.rows("SELECT id FROM patients"):
+            for row in self.rows("SELECT id,data FROM patients"):
                 key = row["id"]
-                if (
-                    key in keep
-                    or key.startswith("draft-")
-                    or self.db.execute(
-                        "SELECT 1 FROM sessions WHERE patient=?", (key,)
-                    ).fetchone()
-                ):
+                if key in keep or key.startswith("draft-"):
                     continue
                 self.db.execute("DELETE FROM remote_history WHERE patient=?", (key,))
+                if self.db.execute(
+                    "SELECT 1 FROM sessions WHERE patient=? LIMIT 1", (key,)
+                ).fetchone():
+                    data = json.loads(row["data"])
+                    if not data.get("main_deleted"):
+                        data["main_deleted"] = True
+                        self.db.execute(
+                            "UPDATE patients SET data=? WHERE id=?",
+                            (pack(data), key),
+                        )
+                    continue
                 self.db.execute("DELETE FROM patients WHERE id=?", (key,))
 
     def patients(self, search="", offset=0):
         rows = self.rows(
-            "SELECT data FROM patients WHERE instr(search,?)>0 ORDER BY search LIMIT 12 OFFSET ?",
+            "SELECT data FROM patients WHERE instr(search,?)>0 "
+            "AND coalesce(json_extract(data,'$.main_deleted'),0)=0 "
+            "ORDER BY search LIMIT 12 OFFSET ?",
             (search.strip().casefold(), offset),
         )
         return [json.loads(row["data"]) for row in rows]
@@ -219,13 +312,13 @@ class Store:
                 raise ValueError(
                     "Finish the open encounter and select a saved patient."
                 )
-            key, start = uid(), now()
+            key, start = uid(), self.now()
             draft = dict(
                 consent=bool(consent), provisional=True, original_patient_ref=patient_id
             )
             self.db.execute(
-                "INSERT INTO sessions(id,patient,started,phase,draft) VALUES(?,?,?,'active',?)",
-                (key, patient_id, start, pack(draft)),
+                "INSERT INTO sessions(id,patient,started,phase,draft,clock_ms) VALUES(?,?,?,'active',?,?)",
+                (key, patient_id, start, pack(draft), self.clock_ms()),
             )
             if not patient_id.startswith("draft-"):
                 self._job(
@@ -255,11 +348,38 @@ class Store:
         return rows[0] if rows else None
 
     def retry(self, key, error):
+        text = str(error)[:180]
+        permanent = "select a registered patient" in text.casefold()
+        removed = False
         with self.transaction():
-            self.db.execute(
-                "UPDATE jobs SET attempts=attempts+1,error=?,due=?+min(60,2*(1<<min(attempts,5))) WHERE id=?",
-                (str(error)[:180], time.time(), key),
-            )
+            if permanent:
+                job = self.job(key)
+                self.db.execute(
+                    "UPDATE jobs SET attempts=attempts+1,error=?,done=-2 WHERE id=?",
+                    (text, key),
+                )
+                if job:
+                    req = json.loads(job["request"])
+                    if req.get("op") == "open":
+                        sid = req.get("id") or key
+                        self.db.execute(
+                            "UPDATE sessions SET phase='closed',ended=coalesce(ended,?) "
+                            "WHERE id=? AND phase IN ('active','saved') AND released=0 "
+                            "AND json_extract(draft,'$.provisional')=1",
+                            (self.now(), sid),
+                        )
+                    elif req.get("op") == "discard":
+                        sid = req.get("session_id")
+                        if sid:
+                            self._remove_encounter(sid)
+                            removed = True
+            else:
+                self.db.execute(
+                    "UPDATE jobs SET attempts=attempts+1,error=?,due=?+min(60,2*(1<<min(attempts,5))) WHERE id=?",
+                    (text, time.time(), key),
+                )
+        if removed:
+            self.clean_discarded_files()
 
     def wake(self):
         with self.transaction():
@@ -275,7 +395,7 @@ class Store:
             and stage not in STAGES[STAGES.index(old[0]) :]
         ):
             return
-        at = now()
+        at = self.now()
         self.db.execute(
             "INSERT OR IGNORE INTO receipts VALUES(?,?,?)", (key, stage, at)
         )
@@ -299,6 +419,34 @@ class Store:
         key = str(uuid.uuid5(uuid.UUID(event), "release"))
         if not self.job(key):
             self._job(dict(op="send", id=key, submission_id=event))
+
+    def _capture_ready(self, session, at):
+        draft = session["draft"]
+        if isinstance(draft, str):
+            draft = json.loads(draft)
+        if session["phase"] == "deleting" or draft.get("provisional"):
+            return False
+        return _parse_time(at) >= _parse_time(draft["authority_started_at"])
+
+    def _queue_capture(self, session_id, event):
+        if self.job(event["id"]):
+            return
+        rows = self.rows("SELECT * FROM sessions WHERE id=?", (session_id,))
+        if not rows or not self._capture_ready(rows[0], event["at"]):
+            return
+        ctx = rows[0]
+        self._job(
+            dict(
+                op="capture",
+                id=event["id"],
+                session_id=session_id,
+                patient_id=ctx["patient"],
+                captured_at=event["at"],
+                kind=event["kind"],
+                data=event["data"],
+            ),
+            event.get("file"),
+        )
 
     def complete(self, job, reply):
         req = json.loads(job["request"])
@@ -349,7 +497,7 @@ class Store:
                     self._remove_encounter(sid)
                 else:
                     # Another client already released data. Keep this visit in history.
-                    self.db.execute("UPDATE sessions SET phase='closed',ended=coalesce(ended,?) WHERE id=?", (now(), sid))
+                    self.db.execute("UPDATE sessions SET phase='closed',ended=coalesce(ended,?) WHERE id=?", (self.now(), sid))
                     self.db.execute("UPDATE jobs SET done=0 WHERE done=-1 AND " + self._session_jobs, (sid, sid))
             elif op == "open":
                 if (
@@ -368,21 +516,7 @@ class Store:
                     "UPDATE sessions SET draft=? WHERE id=?", (pack(draft), key)
                 )
                 for e in self.events(key):
-                    if datetime.fromisoformat(e["at"]) >= datetime.fromisoformat(
-                        reply["started_at"]
-                    ):
-                        self._job(
-                            dict(
-                                op="capture",
-                                id=e["id"],
-                                patient_id=ctx["patient"],
-                                session_id=key,
-                                kind=e["kind"],
-                                captured_at=e["at"],
-                                data=e["data"],
-                            ),
-                            e["file"],
-                        )
+                    self._queue_capture(key, e)
                 if ctx["phase"] == "closed":
                     self._job(
                         dict(
@@ -488,7 +622,7 @@ class Store:
                 "Media storage full. Save the encounter and contact maintenance."
             )
 
-    def _event(self, ctx, kind, data, at, key, file=None):
+    def _event(self, ctx, kind, data, at, key, file=None, tab_clock=True, clock_ms=None):
         draft = json.loads(ctx["draft"])
         payload = dict(
             data,
@@ -511,23 +645,53 @@ class Store:
             or len(json.dumps(payload, separators=(",", ":")).encode()) > 12000
         ):
             raise ValueError("Capture is too large. Use a shorter note or clip.")
+        stamp_clock = self.clock_ms() if tab_clock else CLOCK_AUTHORITY
+        if tab_clock and clock_ms is not None:
+            stamp_clock = int(clock_ms)
         self.db.execute(
-            "INSERT INTO events(id,session,kind,at,data,file) VALUES(?,?,?,?,?,?)",
-            (key, ctx["id"], kind, at, pack(payload), file),
+            "INSERT INTO events(id,session,kind,at,data,file,clock_ms) VALUES(?,?,?,?,?,?,?)",
+            (
+                key,
+                ctx["id"],
+                kind,
+                at,
+                pack(payload),
+                file,
+                stamp_clock,
+            ),
         )
-        if not draft.get("provisional") and datetime.fromisoformat(
-            at
-        ) >= datetime.fromisoformat(draft["authority_started_at"]):
+        if not draft.get("provisional") and self._capture_ready(
+            dict(draft=draft, phase=ctx["phase"]), at
+        ):
             self._job(req, file)
         return key
 
-    def event(self, session, kind, data, at=None, file=None, key=None):
+    def event(
+        self,
+        session,
+        kind,
+        data,
+        at=None,
+        file=None,
+        key=None,
+        tab_clock=True,
+        clock_ms=None,
+    ):
         with self.transaction():
             ctx = self.current()
             if not ctx or ctx["id"] != session or ctx["phase"] != "active":
                 raise ValueError("Capture belongs to a different or closed encounter.")
             self.space()
-            return self._event(ctx, kind, data, at or now(), key or uid(), file)
+            return self._event(
+                ctx,
+                kind,
+                data,
+                at or self.now(),
+                key or uid(),
+                file,
+                tab_clock=tab_clock,
+                clock_ms=clock_ms,
+            )
 
     def events(self, session):
         rows = self.rows(
@@ -606,7 +770,7 @@ class Store:
             if ctx["phase"] == "saved":
                 return ctx["fixed"]
             self.space()
-            stamp, key = now(), uid()
+            stamp, key = self.now(), uid()
             draft = json.loads(ctx["draft"])
             data = dict(
                 record_type="encounter_review",
@@ -677,6 +841,194 @@ class Store:
         if "rejected" in stages:
             return "rejected"
         return min(stages, key=STAGES.index) if stages else "local"
+
+    def sync_clock(self, authority_time, local_before=None, local_after=None):
+        """Measure Module 1's clock and correct unacknowledged tab timestamps.
+
+        Module 2 has no RTC. When it connects with a skewed clock, timestamps
+        recorded locally (including an active encounter, its pending jobs and
+        an in-progress audio chunk) are shifted by the measured delay before
+        capture jobs are reconsidered, so they stop failing the Module 1
+        session-time check.
+        """
+        try:
+            authority = _parse_time(authority_time)
+        except (TypeError, ValueError):
+            return dict(changed=False, offset_ms=self.clock_ms())
+        try:
+            before = (
+                _parse_time(local_before)
+                if local_before is not None
+                else datetime.now(timezone.utc)
+            )
+            after = (
+                _parse_time(local_after)
+                if local_after is not None
+                else datetime.now(timezone.utc)
+            )
+        except (TypeError, ValueError):
+            before = after = datetime.now(timezone.utc)
+        if after < before:
+            before, after = after, before
+        local_mid = before + (after - before) / 2
+        measured_ms = round((authority - local_mid).total_seconds() * 1000)
+        with self.transaction():
+            old_ms = self.clock_ms()
+            changed = abs(measured_ms - old_ms) >= round(
+                CLOCK_CORRECTION_SECONDS * 1000
+            )
+            # Ignore sub-second jitter in the measured offset, but still scan
+            # for records left at an older offset (for example a capture that
+            # was in flight during the previous correction).
+            target_ms = measured_ms if changed else old_ms
+            session_ids = []
+            for row in self.rows(
+                "SELECT id FROM sessions WHERE released=0 AND "
+                "(clock_ms IS NULL OR clock_ms != ?) AND "
+                "(phase IN ('active','saved') OR EXISTS("
+                "SELECT 1 FROM events e WHERE e.session=sessions.id AND e.stage='local'))",
+                (target_ms,),
+            ):
+                if row["id"] not in self._inflight:
+                    session_ids.append(row["id"])
+            for sid in session_ids:
+                rows = self.rows("SELECT * FROM sessions WHERE id=?", (sid,))
+                if not rows:
+                    continue
+                row = rows[0]
+                if sid in self._inflight:
+                    continue
+                legacy = row["clock_ms"] is None
+                delta = target_ms if legacy else target_ms - row["clock_ms"]
+                if delta == 0 and not legacy:
+                    continue
+                started = _shift_time(row["started"], delta)
+                ended = _shift_time(row["ended"], delta)
+                self.db.execute(
+                    "UPDATE sessions SET started=?,ended=?,clock_ms=? WHERE id=?",
+                    (started, ended, target_ms, sid),
+                )
+            event_ids = []
+            for row in self.rows(
+                "SELECT id FROM events WHERE stage='local' AND "
+                "(clock_ms IS NULL OR (clock_ms != ? AND clock_ms != ?))",
+                (target_ms, CLOCK_AUTHORITY),
+            ):
+                if row["id"] not in self._inflight:
+                    event_ids.append(row["id"])
+            for eid in event_ids:
+                rows = self.rows("SELECT * FROM events WHERE id=?", (eid,))
+                if not rows:
+                    continue
+                row = rows[0]
+                if (
+                    row["stage"] != "local"
+                    or row["clock_ms"] == CLOCK_AUTHORITY
+                    or eid in self._inflight
+                ):
+                    continue
+                data = json.loads(row["data"])
+                legacy = row["clock_ms"] is None
+                if legacy and not _tab_clock_event(row["kind"], data):
+                    self.db.execute(
+                        "UPDATE events SET clock_ms=? WHERE id=?",
+                        (CLOCK_AUTHORITY, eid),
+                    )
+                    continue
+                job = self.job(eid)
+                if job:
+                    if job["op"] != "capture" or job["done"]:
+                        continue
+                    error = (job["error"] or "").lower()
+                    # A capture accepted by Module 1 whose reply was lost is
+                    # replayed by digest. Changing its request would be
+                    # rejected as reusing an event ID with different content.
+                    if job["attempts"] > 0 and "outside session" not in error:
+                        continue
+                delta = target_ms if legacy else target_ms - row["clock_ms"]
+                if delta == 0:
+                    if legacy:
+                        self.db.execute(
+                            "UPDATE events SET clock_ms=? WHERE id=?",
+                            (target_ms, eid),
+                        )
+                    continue
+                new_at = _shift_time(row["at"], delta)
+                new_data = _shift_payload(data, delta)
+                self.db.execute(
+                    "UPDATE events SET at=?,data=?,clock_ms=? WHERE id=?",
+                    (new_at, pack(new_data), target_ms, eid),
+                )
+                sessions = self.rows(
+                    "SELECT * FROM sessions WHERE id=?", (row["session"],)
+                )
+                ready = bool(sessions) and self._capture_ready(
+                    sessions[0], new_at
+                )
+                if job:
+                    if ready:
+                        req = json.loads(job["request"])
+                        req["captured_at"] = new_at
+                        req["data"] = new_data
+                        if job["attempts"] > 0:
+                            self.db.execute(
+                                "UPDATE jobs SET request=?,due=0,error=NULL,attempts=0 "
+                                "WHERE id=? AND done=0",
+                                (pack(req), eid),
+                            )
+                        else:
+                            self.db.execute(
+                                "UPDATE jobs SET request=? WHERE id=? AND done=0",
+                                (pack(req), eid),
+                            )
+                    else:
+                        self.db.execute(
+                            "DELETE FROM jobs WHERE id=? AND done=0", (eid,)
+                        )
+                elif ready and sessions:
+                    ctx = sessions[0]
+                    self._job(
+                        dict(
+                            op="capture",
+                            id=eid,
+                            session_id=row["session"],
+                            patient_id=ctx["patient"],
+                            captured_at=new_at,
+                            kind=row["kind"],
+                            data=new_data,
+                        ),
+                        row["file"],
+                    )
+            journal = self.get("audio_chunk")
+            if journal and journal.get("clock_ms") != target_ms:
+                used = journal.get("clock_ms") or 0
+                delta = target_ms - used
+                self._put(
+                    "audio_chunk",
+                    dict(
+                        journal,
+                        at=_shift_time(journal.get("at"), delta),
+                        clock_ms=target_ms,
+                    ),
+                )
+            if changed:
+                self.clock_offset = target_ms / 1000.0
+                self._put(
+                    CLOCK_SYNC,
+                    dict(
+                        offset_s=self.clock_offset,
+                        offset_ms=target_ms,
+                        authority_at=authority.isoformat(),
+                        local_at=local_mid.isoformat(),
+                        synced_at=authority.isoformat(),
+                    ),
+                )
+        return dict(
+            changed=changed,
+            offset_ms=self.clock_ms(),
+            previous_offset_ms=old_ms,
+            measured_offset_ms=measured_ms,
+        )
 
     def file_meta(self, path, content_type):
         path = Path(path)

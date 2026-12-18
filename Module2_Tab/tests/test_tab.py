@@ -116,6 +116,444 @@ os._exit(19)
         self.assertIsNone(self.store.job(e))
         self.assertEqual(self.store.events(sid)[0]["at"], original)
 
+    def test_clock_behind_corrects_recorded_timestamps_and_requeues(self):
+        raw = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=18)
+        authority_start = raw + timedelta(hours=18, seconds=30)
+        authority_sync = raw + timedelta(hours=18, seconds=60)
+        pid = self.authority(self.reg())
+        with patch("store.now", return_value=raw.isoformat()):
+            sid = self.store.open(pid, False)
+        self.store.complete(
+            self.store.job(sid),
+            dict(
+                session_id=sid,
+                patient_id=pid,
+                started_at=authority_start.isoformat(),
+            ),
+        )
+        late = self.store.event(
+            sid,
+            "note",
+            dict(text="Recorded after authority start", quality="Entered"),
+            at=(raw + timedelta(seconds=40)).isoformat(),
+        )
+        older = self.store.event(
+            sid,
+            "note",
+            dict(text="Recorded before authority start", quality="Entered"),
+            at=(raw + timedelta(seconds=10)).isoformat(),
+        )
+        with patch("store.now", return_value=(raw + timedelta(seconds=50)).isoformat()):
+            fixed = self.store.finalize(sid, {"bp": {"state": "Unavailable"}})
+        chunk = uid()
+        self.store.put(
+            "audio_chunk",
+            dict(
+                id=chunk,
+                path=str(self.store.media / (chunk + ".wav")),
+                at=(raw + timedelta(seconds=45)).isoformat(),
+                clock_ms=0,
+                session=sid,
+                stream=uid(),
+                index=0,
+                language="bn",
+                gap=False,
+            ),
+        )
+        result = self.store.sync_clock(
+            authority_sync.isoformat(),
+            (raw + timedelta(seconds=59.9)).isoformat(),
+            (raw + timedelta(seconds=60.1)).isoformat(),
+        )
+        offset = timedelta(hours=18)
+        self.assertTrue(result["changed"])
+        self.assertEqual(self.store.clock_ms(), 18 * 60 * 60 * 1000)
+        self.assertEqual(
+            self.store.get("clock_sync")["offset_ms"], 18 * 60 * 60 * 1000
+        )
+        ctx = self.store.rows("SELECT * FROM sessions WHERE id=?", (sid,))[0]
+        self.assertEqual(datetime.fromisoformat(ctx["started"]), raw + offset)
+        events = {e["id"]: e for e in self.store.events(sid)}
+        self.assertEqual(
+            datetime.fromisoformat(events[late]["at"]),
+            raw + offset + timedelta(seconds=40),
+        )
+        self.assertEqual(
+            datetime.fromisoformat(events[older]["at"]),
+            raw + offset + timedelta(seconds=10),
+        )
+        late_job = self.store.job(late)
+        self.assertIsNotNone(late_job)
+        self.assertEqual(
+            json.loads(late_job["request"])["captured_at"], events[late]["at"]
+        )
+        self.assertIsNone(self.store.job(older))
+        self.assertEqual(events[older]["stage"], "local")
+        fixed_job = self.store.job(fixed)
+        self.assertIsNotNone(fixed_job)
+        fixed_data = events[fixed]["data"]
+        self.assertEqual(
+            datetime.fromisoformat(fixed_data["started_at"]), raw + offset
+        )
+        self.assertEqual(
+            datetime.fromisoformat(fixed_data["ended_at"]),
+            raw + offset + timedelta(seconds=50),
+        )
+        journal = self.store.get("audio_chunk")
+        self.assertEqual(
+            datetime.fromisoformat(journal["at"]),
+            raw + offset + timedelta(seconds=45),
+        )
+        self.assertEqual(journal["clock_ms"], 18 * 60 * 60 * 1000)
+
+    def test_clock_ahead_requeues_rejected_capture_without_changing_identity(self):
+        raw = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=1)
+        actual = raw - timedelta(hours=1)
+        authority_start = actual + timedelta(seconds=10)
+        pid = self.authority(self.reg())
+        with patch("store.now", return_value=raw.isoformat()):
+            sid = self.store.open(pid, False)
+        self.store.complete(
+            self.store.job(sid),
+            dict(
+                session_id=sid,
+                patient_id=pid,
+                started_at=authority_start.isoformat(),
+            ),
+        )
+        with patch("store.now", return_value=(raw + timedelta(seconds=20)).isoformat()):
+            event = self.store.event(
+                sid, "note", dict(text="Ahead clock", quality="Entered")
+            )
+        job = self.store.job(event)
+        self.assertIsNotNone(job)
+        self.store.retry(job["id"], "Capture time outside session")
+        result = self.store.sync_clock(
+            (actual + timedelta(seconds=30)).isoformat(),
+            (raw + timedelta(seconds=29.9)).isoformat(),
+            (raw + timedelta(seconds=30.1)).isoformat(),
+        )
+        self.assertTrue(result["changed"])
+        self.assertEqual(self.store.clock_ms(), -60 * 60 * 1000)
+        ctx = self.store.rows("SELECT * FROM sessions WHERE id=?", (sid,))[0]
+        self.assertEqual(datetime.fromisoformat(ctx["started"]), actual)
+        row = self.store.events(sid)[0]
+        self.assertEqual(row["id"], event)
+        self.assertEqual(
+            datetime.fromisoformat(row["at"]),
+            actual + timedelta(seconds=20),
+        )
+        updated = self.store.job(event)
+        self.assertEqual(updated["id"], event)
+        self.assertEqual(updated["op"], "capture")
+        self.assertEqual(updated["done"], 0)
+        self.assertEqual(updated["attempts"], 0)
+        self.assertIsNone(updated["error"])
+        self.assertEqual(
+            json.loads(updated["request"])["captured_at"], row["at"]
+        )
+
+    def test_clock_correction_survives_restart_with_persisted_offset(self):
+        raw = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=18)
+        authority_start = raw + timedelta(hours=17, seconds=30)
+        pid = self.authority(self.reg())
+        with patch("store.now", return_value=raw.isoformat()):
+            sid = self.store.open(pid, False)
+        self.store.complete(
+            self.store.job(sid),
+            dict(
+                session_id=sid,
+                patient_id=pid,
+                started_at=authority_start.isoformat(),
+            ),
+        )
+        event = self.store.event(
+            sid,
+            "note",
+            dict(text="Recorded while behind", quality="Entered"),
+            at=(raw + timedelta(seconds=10)).isoformat(),
+        )
+        self.store.sync_clock(
+            (raw + timedelta(hours=17)).isoformat(),
+            raw.isoformat(),
+            raw.isoformat(),
+        )
+        self.assertEqual(self.store.clock_ms(), 17 * 60 * 60 * 1000)
+        self.assertIsNone(self.store.job(event))
+        self.store.db.close()
+        self.store = Store(self.tmp.name)
+        self.assertEqual(self.store.clock_ms(), 17 * 60 * 60 * 1000)
+        result = self.store.sync_clock(
+            (raw + timedelta(hours=18)).isoformat(),
+            raw.isoformat(),
+            raw.isoformat(),
+        )
+        self.assertTrue(result["changed"])
+        self.assertEqual(self.store.clock_ms(), 18 * 60 * 60 * 1000)
+        ctx = self.store.rows("SELECT * FROM sessions WHERE id=?", (sid,))[0]
+        self.assertEqual(datetime.fromisoformat(ctx["started"]), raw + timedelta(hours=18))
+        row = self.store.events(sid)[0]
+        self.assertEqual(
+            datetime.fromisoformat(row["at"]),
+            raw + timedelta(hours=18, seconds=10),
+        )
+        job = self.store.job(event)
+        self.assertIsNotNone(job)
+        self.assertEqual(
+            json.loads(job["request"])["captured_at"], row["at"]
+        )
+
+    def test_inflight_capture_is_corrected_on_next_sync(self):
+        raw = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=18)
+        authority_start = raw + timedelta(hours=17, seconds=30)
+        pid = self.authority(self.reg())
+        with patch("store.now", return_value=raw.isoformat()):
+            sid = self.store.open(pid, False)
+        self.store.complete(
+            self.store.job(sid),
+            dict(
+                session_id=sid,
+                patient_id=pid,
+                started_at=authority_start.isoformat(),
+            ),
+        )
+        event = self.store.event(
+            sid,
+            "note",
+            dict(text="In flight during sync", quality="Entered"),
+            at=(raw + timedelta(seconds=10)).isoformat(),
+        )
+        self.store.begin_job(event)
+        first = self.store.sync_clock(
+            (raw + timedelta(hours=18)).isoformat(),
+            raw.isoformat(),
+            raw.isoformat(),
+        )
+        self.assertTrue(first["changed"])
+        self.assertEqual(
+            datetime.fromisoformat(self.store.events(sid)[0]["at"]),
+            raw + timedelta(seconds=10),
+        )
+        self.store.finish_job(event)
+        second = self.store.sync_clock(
+            (raw + timedelta(hours=18)).isoformat(),
+            raw.isoformat(),
+            raw.isoformat(),
+        )
+        self.assertFalse(second["changed"])
+        row = self.store.events(sid)[0]
+        self.assertEqual(
+            datetime.fromisoformat(row["at"]),
+            raw + timedelta(hours=18, seconds=10),
+        )
+        job = self.store.job(event)
+        self.assertIsNotNone(job)
+        self.assertEqual(json.loads(job["request"])["captured_at"], row["at"])
+
+    def test_legacy_measurement_time_is_not_shifted_with_tab_clock(self):
+        raw = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(hours=18)
+        actual = raw + timedelta(hours=18)
+        pid = self.authority(self.reg())
+        with patch("store.now", return_value=raw.isoformat()):
+            sid = self.store.open(pid, False)
+        self.store.complete(
+            self.store.job(sid),
+            dict(
+                session_id=sid,
+                patient_id=pid,
+                started_at=(actual - timedelta(seconds=5)).isoformat(),
+            ),
+        )
+        legacy = self.store.event(
+            sid,
+            "note",
+            dict(text="Legacy tab clock", quality="Entered"),
+            at=(raw + timedelta(seconds=10)).isoformat(),
+        )
+        measured = self.store.event(
+            sid,
+            "input",
+            dict(
+                test="hr",
+                value=72,
+                source="MAX30102",
+                captured_at=actual.isoformat(),
+                quality="good",
+            ),
+            at=actual.isoformat(),
+            tab_clock=False,
+        )
+        with self.store.transaction():
+            self.store.db.execute(
+                "UPDATE events SET clock_ms=NULL WHERE id IN (?,?)",
+                (legacy, measured),
+            )
+        self.store.sync_clock(
+            (actual + timedelta(seconds=20)).isoformat(),
+            (raw + timedelta(seconds=19.9)).isoformat(),
+            (raw + timedelta(seconds=20.1)).isoformat(),
+        )
+        rows = {e["id"]: e for e in self.store.events(sid)}
+        self.assertEqual(
+            datetime.fromisoformat(rows[legacy]["at"]),
+            actual + timedelta(seconds=10),
+        )
+        self.assertIsNotNone(self.store.job(legacy))
+        self.assertEqual(datetime.fromisoformat(rows[measured]["at"]), actual)
+        self.assertEqual(
+            json.loads(self.store.job(measured)["request"])["captured_at"],
+            actual.isoformat(),
+        )
+
+    def test_worker_poll_applies_module1_time(self):
+        class OnePoll:
+            def __init__(self):
+                self.calls = 0
+
+            def is_set(self):
+                self.calls += 1
+                return self.calls > 1
+
+            def wait(self, timeout):
+                return True
+
+        class Client:
+            def call(self, request, file=None):
+                self.requests.append(request)
+                return {
+                    "session": None,
+                    "time": (
+                        datetime.now(timezone.utc) + timedelta(seconds=30)
+                    ).isoformat(),
+                }
+
+            def __init__(self):
+                self.requests = []
+
+        client = Client()
+        workers = Workers(self.store, client)
+        workers.stop = OnePoll()
+        workers.signal.set()
+        workers.poll()
+        self.assertEqual(client.requests, [{"op": "live"}])
+        self.assertAlmostEqual(self.store.clock_ms(), 30000, delta=5000)
+        self.assertIn("time", workers.live)
+
+    def test_worker_poll_syncs_once_per_connection_and_resyncs_after_reconnect(self):
+        class Signal:
+            def wait(self, timeout):
+                return True
+            def clear(self):
+                pass
+        class Stop:
+            def __init__(self, runs):
+                self.runs = runs
+            def is_set(self):
+                if self.runs <= 0:
+                    return True
+                self.runs -= 1
+                return False
+        class Client:
+            def __init__(self, replies):
+                self.replies = list(replies)
+                self.requests = []
+            def call(self, request, file=None):
+                self.requests.append(request)
+                reply = self.replies.pop(0)
+                if isinstance(reply, Exception):
+                    raise reply
+                return dict(session=None, **reply)
+
+        base = datetime.now(timezone.utc).replace(microsecond=0)
+        aligned = dict(
+            time=(base + timedelta(seconds=30)).isoformat(),
+            time_cloud_synced=True,
+        )
+        client = Client(
+            [
+                aligned,
+                aligned,
+                OSError("main unit offline"),
+                dict(
+                    time=(base + timedelta(seconds=60)).isoformat(),
+                    time_cloud_synced=True,
+                ),
+            ]
+        )
+        workers = Workers(self.store, client)
+        workers.signal = Signal()
+        sync = self.store.sync_clock
+        with patch.object(self.store, "sync_clock", wraps=sync) as mocked:
+            workers.stop = Stop(2)
+            workers.poll()
+            self.assertEqual(mocked.call_count, 1)
+            self.assertTrue(workers.clock_synced)
+            workers.stop = Stop(1)
+            workers.poll()
+            self.assertFalse(workers.clock_synced)
+            workers.stop = Stop(1)
+            workers.poll()
+            self.assertEqual(mocked.call_count, 2)
+            self.assertTrue(workers.clock_synced)
+        self.assertAlmostEqual(self.store.clock_ms(), 60000, delta=5000)
+        self.assertEqual(len(client.requests), 4)
+
+    def test_worker_poll_resyncs_when_fallback_becomes_cloud_time(self):
+        class Signal:
+            def wait(self, timeout):
+                return True
+            def clear(self):
+                pass
+        class Stop:
+            def __init__(self, runs):
+                self.runs = runs
+            def is_set(self):
+                if self.runs <= 0:
+                    return True
+                self.runs -= 1
+                return False
+        class Client:
+            def __init__(self, replies):
+                self.replies = list(replies)
+            def call(self, request, file=None):
+                return dict(session=None, **self.replies.pop(0))
+
+        base = datetime.now(timezone.utc).replace(microsecond=0)
+        fallback = dict(
+            time=(base + timedelta(seconds=30)).isoformat(),
+            time_cloud_synced=False,
+        )
+        cloud = dict(
+            time=(base + timedelta(seconds=90)).isoformat(),
+            time_cloud_synced=True,
+        )
+        workers = Workers(self.store, Client([fallback, fallback, cloud, cloud]))
+        workers.signal = Signal()
+        sync = self.store.sync_clock
+        with patch.object(self.store, "sync_clock", wraps=sync) as mocked:
+            workers.stop = Stop(4)
+            workers.poll()
+        self.assertEqual(mocked.call_count, 2)
+        self.assertTrue(workers.clock_synced)
+        self.assertTrue(workers.clock_cloud_synced)
+        self.assertAlmostEqual(self.store.clock_ms(), 90000, delta=5000)
+
+    def test_persisted_clock_offset_keeps_time_when_main_unit_is_offline(self):
+        raw = datetime.now(timezone.utc).replace(microsecond=0)
+        self.store.sync_clock(
+            (raw + timedelta(hours=3)).isoformat(), raw.isoformat(), raw.isoformat()
+        )
+        self.store.db.close()
+        self.store = Store(self.tmp.name)
+        self.assertAlmostEqual(
+            (
+                datetime.fromisoformat(self.store.now())
+                - datetime.now(timezone.utc)
+            ).total_seconds(),
+            3 * 3600,
+            delta=5,
+        )
+
     def test_retakes_preserve_originals_and_context(self):
         sid = self.store.open(self.reg(), False)
         self.store.event(
@@ -293,6 +731,144 @@ os._exit(19)
         self.assertIsNone(self.store.remote_history(gone["patient_id"]))
         # A registration still waiting for its identifier must survive a sweep.
         self.assertIsNotNone(self.store.patient(draft))
+
+    def test_directory_prune_preserves_encounter_history_for_deleted_patient(self):
+        local = self.reg()
+        pid = self.authority(local)
+        sid = self.store.open(pid, False)
+        self.store.complete(
+            self.store.job(sid),
+            dict(session_id=sid, patient_id=pid, started_at=self.store.current()["started"]),
+        )
+        self.store.event(sid, "note", dict(text="Legacy visit", quality="Entered"))
+        self.store.cache_remote_history(
+            pid,
+            [
+                dict(
+                    submission_id=uid(),
+                    session_id=uid(),
+                    kind="note",
+                    captured_at="2026-12-15T06:00:00+00:00",
+                    data=dict(text="Old cloud entry"),
+                )
+            ],
+        )
+        self.store.prune(set())
+        cached = self.store.patient(pid)
+        self.assertIsNotNone(cached)
+        self.assertIs(cached.get("main_deleted"), True)
+        self.assertEqual(self.store.patients(), [])
+        self.assertEqual(self.store.current()["id"], sid)
+        self.assertEqual(len(self.store.events(sid)), 1)
+        self.assertIsNone(self.store.remote_history(pid))
+
+    def test_permanent_deleted_patient_jobs_terminate_and_clean_up(self):
+        local = self.reg()
+        pid = self.authority(local)
+        sid = self.store.open(pid, False)
+        self.store.retry(sid, "Select a registered patient")
+        self.assertEqual(self.store.job(sid)["done"], -2)
+        self.assertIsNone(self.store.current())
+        phase = self.store.rows("SELECT phase FROM sessions WHERE id=?", (sid,))[0]
+        self.assertEqual(phase["phase"], "closed")
+
+        local2 = self.reg()
+        pid2 = self.authority(local2, 2)
+        sid2 = self.store.open(pid2, False)
+        self.store.complete(
+            self.store.job(sid2),
+            dict(session_id=sid2, patient_id=pid2, started_at=self.store.current()["started"]),
+        )
+        path = self.store.media / "discard-fixture.jpg"
+        path.write_bytes(b"fixture")
+        self.store.event(sid2, "image", dict(quality="Original"), file=str(path))
+        self.store.discard(sid2)
+        discard = next(
+            row
+            for row in self.store.rows("SELECT * FROM jobs WHERE op='discard'")
+            if json.loads(row["request"])["session_id"] == sid2
+        )
+        self.store.retry(discard["id"], "Select a registered patient")
+        self.assertEqual(self.store.job(discard["id"])["done"], -2)
+        self.assertIsNone(self.store.job(sid2))
+        self.assertEqual(
+            self.store.rows("SELECT 1 FROM sessions WHERE id=?", (sid2,)), []
+        )
+        self.assertFalse(path.exists())
+
+        local3 = self.reg()
+        pid3 = self.authority(local3, 3)
+        sid3 = self.store.open(pid3, False)
+        self.store.retry(sid3, "Main unit offline")
+        retried = self.store.job(sid3)
+        self.assertEqual(retried["done"], 0)
+        self.assertEqual(retried["attempts"], 1)
+        self.assertGreater(retried["due"], time.time())
+
+    def test_background_polls_remote_history_for_directory_patients(self):
+        kept = [
+            dict(
+                self.patient,
+                patient_id=f"IMM-20261215-0000{n}",
+                name=f"Patient {n}",
+                profile_revision=0,
+            )
+            for n in (1, 2)
+        ]
+        self.store.cache(kept)
+
+        class Stop:
+            def __init__(self, runs):
+                self.runs = runs
+            def wait(self, timeout):
+                if self.runs <= 0:
+                    return True
+                self.runs -= 1
+                return False
+            def is_set(self):
+                return self.runs <= 0
+
+        class Client:
+            def __init__(self):
+                self.calls = []
+            def call(self, request, file=None):
+                self.calls.append(request)
+                if request["op"] == "patients":
+                    return kept
+                if request["op"] == "history_remote":
+                    pid = request["patient_id"]
+                    return [
+                        dict(
+                            submission_id=uid(),
+                            session_id=uid(),
+                            kind="note",
+                            captured_at="2026-12-18T06:00:00+00:00",
+                            data=dict(text="Cloud note for " + pid),
+                        )
+                    ]
+                raise AssertionError(request)
+
+        client = Client()
+        workers = Workers(self.store, client)
+        start = time.monotonic()
+        workers.observed = start
+        workers.remote_at = 0
+        workers.stop = Stop(2)
+        ticks = iter(range(1, 100))
+        with patch("link.time.monotonic", side_effect=lambda: start + next(ticks)):
+            workers.background()
+        history_calls = [
+            call for call in client.calls if call["op"] == "history_remote"
+        ]
+        self.assertEqual(
+            [call["patient_id"] for call in history_calls],
+            [kept[0]["patient_id"], kept[1]["patient_id"]],
+        )
+        for item in kept:
+            self.assertEqual(
+                self.store.remote_history(item["patient_id"])["data"]["text"],
+                "Cloud note for " + item["patient_id"],
+            )
 
     def test_directory_prune_requires_two_matching_complete_sweeps(self):
         kept = dict(self.patient, patient_id="IMM-20261215-00001", profile_revision=0)

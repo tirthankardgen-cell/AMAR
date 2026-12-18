@@ -413,7 +413,7 @@ class App(EncounterScreens):
     def update_home_clock(self):
         if self.screen != "home" or not hasattr(self, "home_greeting"):
             return
-        now = datetime.now()
+        now = datetime.fromisoformat(self.store.now()).astimezone()
         greeting = (
             "Good morning"
             if now.hour < 12
@@ -1476,7 +1476,7 @@ class App(EncounterScreens):
             if value.get_text() != storage_text:
                 value.set_text(storage_text)
 
-            now = datetime.now().astimezone()
+            now = datetime.fromisoformat(self.store.now()).astimezone()
             clock_text = now.strftime("%d %b %Y, ") + clock12(now, seconds=True)
             value = self.system_values["time"]
             if value.get_text() != clock_text:
@@ -1537,7 +1537,7 @@ class App(EncounterScreens):
                 approved[key] = True
                 self.save_config()
             record = dict(self.store.get("scale_calibration", {}))
-            record[key] = datetime.now().astimezone().isoformat()
+            record[key] = datetime.fromisoformat(self.store.now()).astimezone().isoformat()
             if self.scale_info:
                 record["station"] = self.scale_info
             self.store.put("scale_calibration", record)
@@ -2438,7 +2438,9 @@ def main():
     config_file = args.config / "device.json"
     config = json.loads(config_file.read_text()) if config_file.exists() else {}
     hw = Hardware(
-        str(config.get("buzzer_type", "active")).strip().lower() == "passive"
+        str(config.get("buzzer_type", "active")).strip().lower() == "passive",
+        clock=store.now,
+        clock_ms=store.clock_ms,
     )
     workers = Workers(store, MainUnit(args.config))
     app = App(store, workers, hw, config, args.config)

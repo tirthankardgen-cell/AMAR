@@ -541,7 +541,9 @@ class Buzzer:
 
 
 class Hardware:
-    def __init__(self, buzzer_passive=False):
+    def __init__(self, buzzer_passive=False, clock=None, clock_ms=None):
+        self.clock = clock or now
+        self.clock_ms = clock_ms or (lambda: 0)
         self.aim = Aim()
         self.buzzer = Buzzer(passive=buzzer_passive)
         self.local, self.ir = {}, {}
@@ -571,7 +573,7 @@ class Hardware:
                 self.local["tab_cpu_c"] = int(cpu.read_text()) / 1000
             except (OSError, ValueError):
                 pass
-        self.probed_at = now()
+        self.probed_at = self.clock()
 
     def poll(self):
         cycle = 0
@@ -589,7 +591,8 @@ class Hardware:
                         raise ValueError("Invalid IR sample")
                     self.ir = dict(
                         value=round(raw * 0.02 - 273.15, 2),
-                        captured_at=now(),
+                        captured_at=self.clock(),
+                        clock_ms=self.clock_ms(),
                         quality="good",
                     )
                 finally:
@@ -601,8 +604,8 @@ class Hardware:
 
 
 class Guide:
-    def __init__(self, key, approval):
-        self.key, self.approval = key, approval
+    def __init__(self, key, approval, clock=None):
+        self.key, self.approval, self.clock = key, approval, clock
         self.samples = deque(maxlen=24)
         self.latest = None
 
@@ -635,6 +638,10 @@ class Guide:
         if key == "bp" or key in GATES and not self.approval.get(key):
             self.reset()
             return self.gate(key, live), None
+
+        def stamp_age(stamp):
+            return age(stamp, self.clock()) if self.clock else age(stamp)
+
         reading = live.get("reading") or {}
         group, wave = {}, None
         if key == "temp":
@@ -681,8 +688,8 @@ class Guide:
         anchor = stamp if key == "temp" or not seen_at else seen_at
         if (
             not finite(val)
-            or not -2 <= age(anchor) <= 3
-            or age(anchor) > age(session["started"])
+            or not -2 <= stamp_age(anchor) <= 3
+            or stamp_age(anchor) > stamp_age(session["started"])
             or (key == "spo2" and not 0 < val <= 100)
             or (key != "temp" and val <= 0)
         ):
@@ -693,11 +700,11 @@ class Guide:
         if not self.samples or self.samples[-1][0] != stamp:
             if self.samples and (
                 stamp < self.samples[-1][0]
-                or age(self.samples[-1][0]) - age(stamp) > 2.2
+                or stamp_age(self.samples[-1][0]) - stamp_age(stamp) > 2.2
             ):
                 self.reset()
             self.samples.append((stamp, val))
-        while len(self.samples) > 1 and age(self.samples[0][0]) - age(stamp) > 4.5:
+        while len(self.samples) > 1 and stamp_age(self.samples[0][0]) - stamp_age(stamp) > 4.5:
             self.samples.popleft()
         if (
             max(v for _, v in self.samples) - min(v for _, v in self.samples)
@@ -712,8 +719,10 @@ class Guide:
             source=TESTS[key][2],
             captured_at=stamp,
             quality=quality or "good",
-            age_seconds=round(age(stamp), 2),
+            age_seconds=round(stamp_age(stamp), 2),
         )
+        if key == "temp":
+            result["clock_ms"] = ir.get("clock_ms")
         if wave and wave.get("values"):
             pairs = list(zip(wave["time_offset_ms"], wave["values"]))
             # Keep real points and their original time offsets. Preserve discontinuities.
@@ -728,6 +737,6 @@ class Guide:
             )
         if group.get("device_ms") is not None:
             result["device_ms"] = group["device_ms"]
-        stable = len(self.samples) >= 3 and age(self.samples[0][0]) - age(stamp) >= 3
+        stable = len(self.samples) >= 3 and stamp_age(self.samples[0][0]) - stamp_age(stamp) >= 3
         self.latest = result if stable else None
         return ("Reading stable" if stable else "Acquiring · keep still"), result

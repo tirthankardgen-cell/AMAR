@@ -164,6 +164,8 @@ class Controller:
                     cursor=self.store.setting('directory_cursor', 0),
                     history=self.db.execute('SELECT count(*) FROM m1_history').fetchone()[0],
                     media=self.db.execute("SELECT count(*) FROM m1_media WHERE direction='in' AND state='available'").fetchone()[0])
+                response['time'] = self.radio.clock_now()
+                response['time_cloud_synced'] = self.radio.cloud_synced
                 if context:
                     row = self.db.execute('SELECT data FROM m1_directory WHERE id=?', (context['patient_id'],)).fetchone()
                     response['patient'] = json.loads(row[0])
@@ -177,6 +179,8 @@ class Controller:
                     response['device_status'] = {n:s['status'] for n,s in idle['sensors'].items()}
                     response['device_status'].update({n:s['status'] for n,s in idle['module1'].items() if isinstance(s,dict)})
                 return response
+            if op == 'time':
+                return dict(time=self.radio.clock_now(), cloud_synced=self.radio.cloud_synced)
             if op == 'patients':
                 search = str(req.get('search', ''))[:80].strip().casefold()
                 return [json.loads(row[0]) for row in self.db.execute(
@@ -404,7 +408,11 @@ class Controller:
 
     def discard(self, req):
         sid, patient = identifier(req.get('session_id')), req.get('patient_id')
-        if not self.db.execute('SELECT 1 FROM patients WHERE id=?', (patient,)).fetchone():
+        if (not self.db.execute('SELECT 1 FROM patients WHERE id=?', (patient,)).fetchone()
+                and not self.store.tombstone(patient)
+                and not self.db.execute('SELECT 1 FROM m1_sessions WHERE id=? AND patient=? UNION ALL '
+                                        'SELECT 1 FROM m1_discards WHERE session=? AND patient=?',
+                                        (sid, patient, sid, patient)).fetchone()):
             raise ValueError('Select a registered patient')
         row = self.db.execute('SELECT patient FROM m1_sessions WHERE id=? UNION ALL '
                               'SELECT patient FROM m1_discards WHERE session=?', (sid, sid)).fetchone()

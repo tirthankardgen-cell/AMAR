@@ -76,8 +76,15 @@ the gateway keeps its own copy. The gateway never silently overwrites a correcti
   transcript, care, note and input captures from the gateway outbox, oldest first,
   without `original_base64`. A request with `latest` returns only the newest
   capture (`more=false`). Module 1 keeps that single latest row per patient in
-  `m1_history` and serves it through the `history_remote` op. Module 2 does not
-  display it yet.
+  `m1_history` and serves it through the `history_remote` op. Module 2 caches
+  the newest cloud entry per patient and shows it on the patient profile.
+- **Clock synchronization.** The gateway reads the HTTPS `Date` header from
+  `time_url` (default `https://firestore.googleapis.com/`), persists it in
+  `sync_state` as `cloud_time`, refreshes it periodically, and answers Module 1's
+  `time_request` with `time_response` carrying `time` and `cloud_synced`. Module 1
+  persists the measured offset and serves it through `live.time` and the
+  authenticated `time` op; if the gateway has no cloud time yet, it reports the
+  local fallback with `cloud_synced=false` so Module 1 keeps retrying.
 - **Images both ways.** Module 1 uploads originals through the SFTP inbox.
   The gateway publishes cloud originals (device and staff uploads) into the same
   inbox and lists them with `media_manifest_request`/`media_manifest_page`; Module 1
@@ -164,7 +171,7 @@ Production uses the default Firestore database and the `{project_id}.firebasesto
 
 Set `image_inbox` in the private gateway Firebase configuration to the finalized SFTP directory (default `/home/immortals-media/originals`). Grant the gateway service account object access to its bucket and file read access to this inbox. Small inline originals use the existing radio path. Audio continues through the existing media transport. Physical camera, SFTP and gateway service commissioning remain field checks.
 
-Module 0 now hosts that inbox on behalf of Module 1. The SFTP account `immortals-media` owns `/home/immortals-media` and writes only `originals/` through a forced `sftp-server` command; the directory is mode 2770 with group `immortals-media`, and the gateway service user `module0` is a member, so the gateway can publish cloud originals and read uploaded device originals. Module 1 pins the Module 0 host key in `~/.config/immortals-module1/gateway_known_hosts` and addresses the inbox as `immortals-media@module0.local`. A 20 kB upload and read-back through the Module 1 media functions matched by SHA-256 on 15 December 2026.
+Module 0 now hosts that inbox on behalf of Module 1. The SFTP account `immortals-media` owns `/home/immortals-media` and writes only `originals/` through a forced `sftp-server` command; the directory is mode 2770 with group `immortals-media`, and the gateway service user `module0` is a member. Module 1 sets each staged upload to mode `0640` before renaming it into `originals/`, and the gateway sets cloud-published inbox files to `0640`, so the gateway can publish cloud originals and read uploaded device originals. Module 1 pins the Module 0 host key in `~/.config/immortals-module1/gateway_known_hosts` and addresses the inbox as `immortals-media@module0.local`. A 20 kB upload and read-back through the Module 1 media functions matched by SHA-256 on 15 December 2026.
 
 Module 1's recording popup distinguishes **recorded locally**, **sending**,
 **saved on gateway**, and **saved in Firebase**. Failure to reach this gateway

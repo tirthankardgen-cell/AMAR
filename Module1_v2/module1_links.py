@@ -130,8 +130,12 @@ class Media:
             # OpenSSH rename refuses an existing target, so a retry after an
             # uncommitted upload removes the settled name first. The leading
             # "-" keeps a missing file from failing the batch.
+            # The inbox is group-writable but the gateway service user is only
+            # a group member, so the finalized original must be group-readable
+            # before Module 0 can upload it to Firebase Storage.
             commands = ('-mkdir originals\n' +
                         'put -f '+quoted(self.directory/name)+' originals/.'+name+'.part\n' +
+                        'chmod 0640 originals/.'+name+'.part\n' +
                         '-rm originals/'+name+'\n' +
                         'rename originals/.'+name+'.part originals/'+name+'\n' +
                         'get originals/'+name+' '+quoted(tmp/'readback')+'\n')

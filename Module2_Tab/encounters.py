@@ -274,7 +274,7 @@ class EncounterScreens:
             return False
 
         wave.connect("draw", draw)
-        guide = Guide(key, self.config.get("approved", {}))
+        guide = Guide(key, self.config.get("approved", {}), self.store.now)
 
         # The IR thermometer reads whatever sits in front of it, so the aiming
         # laser follows this screen. It is released by App.show() on any exit.
@@ -305,12 +305,20 @@ class EncounterScreens:
             if recorded["done"] or not unrecorded_reading(latest, recorded["at"]):
                 raise ValueError("This reading is already recorded.")
             d = dict(latest)
+            clock_ms = d.pop("clock_ms", None)
             d.update(text=desc[0], record_type="measurement")
             kind = "input"
             if key == "temp":
                 kind = "temperature"
                 d["object_c"] = d["value"]
-            self.store.event(sid, kind, d, d["captured_at"])
+            self.store.event(
+                sid,
+                kind,
+                d,
+                d["captured_at"],
+                tab_clock=key == "temp",
+                clock_ms=clock_ms,
+            )
             recorded["at"] = latest["captured_at"]
             recorded["done"] = True
             recorded["text"] = measurement_text(key, latest["value"], desc[1])
@@ -1062,6 +1070,7 @@ class EncounterScreens:
                         quality="Original",
                         **self.store.file_meta(photo["path"], "image/jpeg"),
                     )
+                    clock_for = getattr(self.camera, "clock_for", None)
                     self.store.event(
                         owner,
                         "image",
@@ -1069,6 +1078,7 @@ class EncounterScreens:
                         photo["at"],
                         photo["path"],
                         photo["id"],
+                        clock_ms=clock_for(photo["id"]) if clock_for else None,
                     )
             except Exception:
                 logging.exception("Photo persistence failed")

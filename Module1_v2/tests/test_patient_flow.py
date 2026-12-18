@@ -506,4 +506,29 @@ class PatientTests(unittest.TestCase):
         sender._received(dict(page, request_id='not-ours'))
         self.assertEqual(sender.store.setting('media_cursor:'+record['patient_id']), page['cursor'])
 
+    def test_time_response_persists_cloud_and_fallback_offsets(self):
+        sender = self.sender()
+        future = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=2)
+        sender._received(event('time_response', DEST, 5, 1, str(uuid.uuid4()),
+                               time=future.isoformat(), cloud_synced=True))
+        self.assertIs(sender.cloud_synced, True)
+        self.assertAlmostEqual(sender.clock_offset, 7200, delta=5)
+        saved = sender.store.setting('cloud_time')
+        self.assertEqual((saved['time'], saved['cloud_synced']), (future.isoformat(), True))
+        self.assertLess(
+            abs((datetime.fromisoformat(sender.clock_now()) - future).total_seconds()), 2
+        )
+        fallback = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(hours=1)
+        sender._received(event('time_response', DEST, 5, 2, str(uuid.uuid4()),
+                               time=fallback.isoformat(), cloud_synced=False))
+        self.assertIs(sender.cloud_synced, False)
+        self.assertAlmostEqual(sender.clock_offset, 3600, delta=5)
+        self.assertEqual(sender.store.setting('cloud_time')['cloud_synced'], False)
+        offset = sender.clock_offset
+        sender._received(event('time_response', DEST, 5, 3, str(uuid.uuid4()), time='not-a-time'))
+        self.assertEqual(sender.clock_offset, offset)
+        restarted = self.sender()
+        self.assertIs(restarted.cloud_synced, False)
+        self.assertAlmostEqual(restarted.clock_offset, 3600, delta=5)
+
 if __name__ == '__main__':unittest.main()

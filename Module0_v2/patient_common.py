@@ -335,6 +335,12 @@ def validate_event(message, source, session, sequence):
             raise ValueError('Invalid submission status')
         if not isinstance(message.get('detail', ''), str) or len(message.get('detail', '')) > 300:
             raise ValueError('Invalid submission detail')
+    elif kind == 'time_response':
+        date(message.get('time'))
+        if 'cloud_synced' in message and type(message.get('cloud_synced')) is not bool:
+            raise ValueError('Invalid time source')
+    elif kind == 'time_request':
+        pass
     elif kind != 'submission_status_request':
         raise ValueError('Unknown patient message')
     return message

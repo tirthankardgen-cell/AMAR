@@ -1,5 +1,6 @@
 """Manual snapshot submission. Sensor/UI workers never wait on radio delivery."""
 import copy
+from datetime import datetime, timedelta, timezone
 import json
 import logging
 from pathlib import Path
@@ -7,7 +8,7 @@ import queue
 import threading
 import time
 import uuid
-from patient_common import Store, Assembler, event, frames, operator_name, profile, utc_now
+from patient_common import Store, Assembler, date, event, frames, operator_name, profile, utc_now
 
 BASE = Path(__file__).resolve().parent
 
@@ -20,6 +21,23 @@ class PatientSender:
         self.lock = threading.RLock()
         self.session = int.from_bytes(uuid.uuid4().bytes[:4], 'big')
         self.sequence = 0
+        self.clock_offset = None
+        self.cloud_synced = False
+        saved_time = self.store.setting('cloud_time')
+        if isinstance(saved_time, dict):
+            try:
+                offset = saved_time.get('offset_s')
+                if isinstance(offset, bool) or not isinstance(offset, (int, float)):
+                    raise ValueError
+                offset = float(offset)
+                if offset != offset or abs(offset) > 10*365*86400:
+                    raise ValueError
+                self.clock_offset = offset
+                # Older records only existed for cloud-derived responses.
+                self.cloud_synced = bool(saved_time.get('cloud_synced', True))
+            except (TypeError, ValueError):
+                self.clock_offset = None
+                self.cloud_synced = False
         self.active = None
         self.controls = queue.Queue(maxsize=32)
         self.state = dict(enabled=True, status='Connecting to gateway', last_error=None,
@@ -80,6 +98,26 @@ class PatientSender:
         with self.lock:
             self.sequence = (self.sequence+1) & 0xffffffff
             return event(kind, config['sender_address'], self.session, self.sequence, request_id, **data)
+
+    def clock_now(self):
+        """Cloud-synchronized UTC time, or the local clock until first sync."""
+        if self.clock_offset is None:
+            return utc_now()
+        return (datetime.now(timezone.utc)+timedelta(seconds=self.clock_offset)).isoformat()
+
+    def save_cloud_time(self, value, cloud_synced=True):
+        authority = date(value).astimezone(timezone.utc)
+        local = datetime.now(timezone.utc)
+        offset = (authority-local).total_seconds()
+        cloud_synced = bool(cloud_synced)
+        with self.store.transaction():
+            self.store.save_setting('cloud_time', dict(time=authority.isoformat(), offset_s=offset,
+                                                        cloud_synced=cloud_synced,
+                                                        saved_at=local.isoformat()))
+        with self.lock:
+            self.clock_offset = offset
+            self.cloud_synced = cloud_synced
+        return authority.isoformat()
 
     def create_patient(self, name, age, sex, mobile_number=None, created_by=None):
         return self.store.create_patient(name, age, sex, self.config_loader()['sender_address'], mobile_number, created_by)
@@ -313,6 +351,11 @@ class PatientSender:
             self.remote_media(request['patient_id'], message)
             if message.get('cursor') is not None:
                 self.store.save_setting('media_cursor:'+request['patient_id'], message['cursor'])
+        elif kind == 'time_response':
+            try:
+                self.save_cloud_time(message.get('time'), message.get('cloud_synced', True))
+            except (TypeError, ValueError):
+                logging.warning('Gateway time response rejected')
         elif kind in ('submission_ack', 'submission_status'):
             state = message['state']
             if state == 'unknown':
@@ -330,7 +373,7 @@ class PatientSender:
         from digi.xbee.devices import XBeeDevice, RemoteXBeeDevice
         from digi.xbee.models.address import XBee64BitAddress
         next_submit, next_sync, next_status = 0., 0., 0.
-        next_push = next_history = next_media = 0.
+        next_push = next_history = next_media = next_time = 0.
         last_sent_key = None
         retry_control_at = 0.
         reported_error, log_again_at = None, 0.
@@ -371,6 +414,10 @@ class PatientSender:
                         outgoing = pending[0]
                         last_sent_key = outgoing['request_id']
                         next_submit = now+25
+                    elif now >= next_time:
+                        # Ask the gateway for cloud time; persist the offset so an
+                        # offline reboot still keeps the last known synchronized time.
+                        outgoing = self._event('time_request')
                     elif now >= next_push:
                         batch = self.store.pending_patients(8)
                         if batch:
@@ -433,6 +480,8 @@ class PatientSender:
                         with self.lock:
                             if outgoing['message_type'] == 'patient_submit':
                                 self.state['sent_snapshots'] += 1
+                        if outgoing['message_type'] == 'time_request':
+                            next_time = now + (3600 if self.cloud_synced else 120)
                     self.monitor.stop.wait(.02)
             except Exception as exc:
                 error = (type(exc).__name__, str(exc))

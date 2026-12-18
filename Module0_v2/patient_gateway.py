@@ -1,6 +1,7 @@
 """Durable patient submissions and an independent Firebase/Firestore worker."""
 import copy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import email.utils
 import hashlib
 import json
 import logging
@@ -10,6 +11,8 @@ import queue
 import re
 import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 from patient_common import Store, date, event, merge, mirror, profile, utc_now, validate_event
 from patient_images import image_job, upload_original
@@ -32,6 +35,28 @@ def iso_time(value):
     if isinstance(value, dict) and isinstance(value.get('seconds'), (int, float)):
         return datetime.fromtimestamp(value['seconds'], tz=timezone.utc).isoformat()
     raise ValueError('Invalid cloud time')
+
+
+def fetch_cloud_time(url, timeout):
+    """Read the authoritative UTC time from an HTTPS response Date header."""
+    request = urllib.request.Request(url, method='HEAD', headers={'User-Agent': 'AMAR-Module0/1'})
+    header = None
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            header = response.headers.get('Date')
+    except urllib.error.HTTPError as exc:
+        try:
+            header = exc.headers.get('Date') if exc.headers else None
+        finally:
+            exc.close()
+        if not header:
+            raise
+    if not header:
+        raise ValueError('Cloud response has no Date header')
+    value = email.utils.parsedate_to_datetime(header)
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def cloud_profile(key, data):
@@ -262,6 +287,15 @@ class PatientGateway:
         self.backend_factory = backend_factory
         self.responses = queue.Queue(maxsize=64)
         self.lock = threading.Lock()
+        self.time_url = self.config.get('time_url', 'https://firestore.googleapis.com/')
+        self.time_interval = float(self.config.get('time_sync_seconds', 300))
+        self.cloud_time, self.cloud_time_mono = None, None
+        saved_time = self.store.setting('cloud_time')
+        if isinstance(saved_time, dict):
+            try:
+                self.cloud_time = date(saved_time.get('time'))
+            except (TypeError, ValueError):
+                self.cloud_time = None
         self.session = int.from_bytes(uuid.uuid4().bytes[:4], 'big')
         self.sequence = 0
         self.state = dict(status='Connecting to Firebase', last_error=None, last_uploaded_at=None,
@@ -351,6 +385,9 @@ class PatientGateway:
             self.queue_media_refresh(patient)
             items, cursor, more, pending = self.media_page(patient, message['since'], message.get('limit', 8))
             self.respond('media_manifest_page', key, items=items, cursor=cursor, more=more, pending=pending)
+        elif kind == 'time_request':
+            value, synced = self.gateway_time_info()
+            self.respond('time_response', key, time=value, cloud_synced=synced)
         elif kind == 'submission_status_request':
             receipt = self.store.receipt(key)
             if receipt['state'] == 'pending':
@@ -392,6 +429,42 @@ class PatientGateway:
                 with self.lock:
                     self.state['unsaved_count'] += 1
                 self.respond('submission_ack', key, state='rejected', detail=str(exc)[:300])
+
+    def gateway_time_info(self):
+        """Current UTC time and whether it came from the cloud clock."""
+        with self.lock:
+            value, mono = self.cloud_time, self.cloud_time_mono
+        if value is None:
+            return utc_now(), False
+        if mono is not None:
+            value = value + timedelta(seconds=max(0.0, time.monotonic() - mono))
+        return value.astimezone(timezone.utc).isoformat(), True
+
+    def gateway_time(self):
+        """Current cloud-synchronized UTC time, persisted across restarts."""
+        return self.gateway_time_info()[0]
+
+    def refresh_cloud_time(self):
+        fetched = fetch_cloud_time(self.time_url, min(10, self.config.get('request_timeout_seconds', 10)))
+        if not isinstance(fetched, datetime) or fetched.tzinfo is None:
+            raise ValueError('Invalid cloud time')
+        fetched = fetched.astimezone(timezone.utc)
+        with self.lock:
+            self.cloud_time, self.cloud_time_mono = fetched, time.monotonic()
+        self.store.save_setting('cloud_time', dict(time=fetched.isoformat(), saved_at=utc_now()))
+        return fetched.isoformat()
+
+    def time_worker(self):
+        retry = 5.0
+        while not self.receiver.stop.is_set():
+            try:
+                self.refresh_cloud_time()
+                retry = 5.0
+                self.receiver.stop.wait(max(30.0, self.time_interval))
+            except Exception as exc:
+                logging.warning('Cloud time pending: %s: %s', type(exc).__name__, exc)
+                self.receiver.stop.wait(retry)
+                retry = min(60.0, retry * 2)
 
     def queue_patient_upload(self, record):
         raw = json.dumps(profile(record), allow_nan=False)
@@ -558,6 +631,8 @@ class PatientGateway:
                 if not path.exists():
                     temporary = inbox/('.part-'+uuid.uuid4().hex)
                     temporary.write_bytes(body)
+                    if os.name == 'posix':
+                        os.chmod(temporary, 0o640)
                     os.replace(temporary, path)
             with self.store.lock, self.store.db:
                 self.store.db.execute('INSERT INTO media_publish'
@@ -586,7 +661,7 @@ class PatientGateway:
                 with self.store.lock, self.store.db:
                     self.store.db.execute('DELETE FROM image_uploads WHERE id=?', (row[0],))
             except Exception as exc:
-                logging.warning('Image original pending: %s', type(exc).__name__)
+                logging.warning('Image original pending: %s: %s', type(exc).__name__, exc)
                 with self.store.lock, self.store.db:
                     self.store.db.execute('UPDATE image_uploads SET retry_at=? WHERE id=?', (time.time()+60, row[0]))
 
