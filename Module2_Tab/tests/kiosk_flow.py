@@ -195,11 +195,13 @@ def main():
             assert captured, name
 
         def field(name):
-            return next(
-                w
-                for w in children(app.content)
-                if isinstance(w, Gtk.Entry) and w.get_placeholder_text() == name
-            )
+            for w in children(app.content):
+                if isinstance(w, Gtk.Entry) and (
+                    w.get_accessible().get_name() == name
+                    or w.get_placeholder_text() == name
+                ):
+                    return w
+            raise AssertionError("Missing field: " + name)
 
         def combo(value):
             for w in children(app.content):
@@ -291,6 +293,26 @@ def main():
         snap("choose-patient")
         click("Add New Patient")
         snap("registration")
+        entries = [w for w in children(app.content) if isinstance(w, Gtk.Entry)]
+        assert [w.get_accessible().get_name() for w in entries[:3]] == [
+            "Full name",
+            "Age in years",
+            "Phone (optional)",
+        ], [w.get_accessible().get_name() for w in entries]
+        assert [w.get_placeholder_text() for w in entries[:3]] == [
+            "Enter patient name",
+            "Enter age",
+            "Enter phone number",
+        ], [w.get_placeholder_text() for w in entries]
+        age_pos = entries[1].translate_coordinates(app.window, 0, 0)
+        phone_pos = entries[2].translate_coordinates(app.window, 0, 0)
+        assert abs(age_pos[1] - phone_pos[1]) <= 1, (age_pos, phone_pos)
+        assert age_pos[0] + entries[1].get_allocated_width() < phone_pos[0]
+        for option in ("Male", "Female", "Other"):
+            assert button(option).get_allocated_height() >= 48, option
+        back = button("Back")
+        bx, by = back.translate_coordinates(app.window, 0, 0)
+        assert bx < 120 and by < 150, (bx, by)
         field("Age in years").set_text("34")
         # Permission states: denial instructions, explicit retry, then Not Now.
         app.config["camera_permission"] = "denied"
@@ -362,15 +384,40 @@ def main():
         settle()
         click("q", app.keys)
         assert full.get_text() == "q"
+        click("Shift", app.keys)
+        click("Q", app.keys)
+        assert full.get_text() == "qQ"
+        click("Shift", app.keys)
+        click("Space", app.keys)
+        assert full.get_text() == "qQ "
+        click("Backspace", app.keys)
+        assert full.get_text() == "qQ"
+        click("?123", app.keys)
+        click("!", app.keys)
+        assert full.get_text() == "qQ!"
+        click("ABC", app.keys)
+        click("Backspace", app.keys)
+        assert full.get_text() == "qQ"
+        click("Enter", app.keys)
+        settle()
+        assert app.window.get_focus() is field("Age in years"), "Enter must advance"
+        assert app.keyboard.numeric, "Age field should open numeric keyboard"
         full.set_text("Example Visitor")
+        app.keyboard.show(full, False, "en")
+        settle()
         snap("letter-keyboard")
         field("Age in years").set_text("34")
-        combo("Prefer not to say")
+        click("Male")
+        assert store.get("registration_form", {}).get("sex") == "Male"
+        assert button("Male").get_style_context().has_class("sex-active")
         app.keyboard.show(field("Phone (optional)"), True, "en")
         settle()
+        assert app.keyboard.numeric
         click("+", app.keys)
         click("1", app.keys)
         assert field("Phone (optional)").get_text() == "+1"
+        click("Backspace", app.keys)
+        assert field("Phone (optional)").get_text() == "+"
         field("Phone (optional)").set_text("")
         # Both the focused input and submit action must be inside the display with the keyboard open.
         focused = field("Phone (optional)")
@@ -382,6 +429,7 @@ def main():
         )
         snap("keyboard")
         click("Done", app.keys)
+        assert not app.keyboard.root.get_visible()
         click("Save patient")
         assert app.screen == "confirm"
         snap("identity-and-consent")
@@ -708,16 +756,50 @@ def main():
         click("System Settings")
         assert app.screen == "preferences", app.screen
         snap("settings")
-        assert any(
-            isinstance(w, Gtk.CheckButton) and w.get_label() == "Sound feedback"
-            for w in children(app.content)
-        ), "Sound feedback setting missing"
+        # The kiosk sidebar carries Back at its bottom and the right card owns
+        # the only scrollbar; the shared footer stays hidden on this screen.
+        assert not app.footer.get_visible(), "App Settings should not show the shared footer"
+        back_button = button("Back")
+        assert back_button.translate_coordinates(app.window, 0, 0)[0] < 280
+        assert app.scroll.get_vadjustment().get_upper() <= (
+            app.scroll.get_vadjustment().get_page_size() + 1
+        ), "Outer page must not scroll on App Settings"
+        for category in (
+            "General",
+            "Notifications & Alerts",
+            "Media",
+            "Data & Records",
+            "Users & Access",
+            "About",
+        ):
+            assert button(category).get_allocated_height() >= 48, category
+        assert app.prefs_stack.get_visible_child_name() == "general"
+        assert app.prefs_card.get_vadjustment().get_upper() >= (
+            app.prefs_card.get_vadjustment().get_page_size()
+        )
+        assert app.sound_switch.get_mapped() and (
+            app.sound_switch.get_accessible().get_name() == "Sound Feedback"
+        ), "Sound Feedback setting missing"
+        # Every existing control remains wired through the preference store.
+        app.sound_switch.set_active(False)
+        settle()
+        assert store.get("preferences")["sound"] is False
+        app.sound_switch.set_active(True)
+        settle()
+        assert store.get("preferences")["sound"] is True
+        click("Notifications & Alerts")
+        assert app.prefs_stack.get_visible_child_name() == "alerts"
+        assert app.prefs_card.get_vadjustment().get_value() == 0
+        click("General")
+        assert app.prefs_stack.get_visible_child_name() == "general"
         # Developer option: tap the whole header, confirm, exit kiosk mode, then return.
+        click("About")
+        assert app.prefs_stack.get_visible_child_name() == "about"
         assert not app.developer_body.get_visible()
         click("Developer options", app.content)
         assert app.developer_body.get_visible()
-        adj = app.scroll.get_vadjustment()
-        _, body_y = app.developer_body.translate_coordinates(app.content, 0, 0)
+        adj = app.prefs_card.get_vadjustment()
+        _, body_y = app.developer_body.translate_coordinates(app.prefs_card, 0, 0)
         assert adj.get_value() + adj.get_page_size() >= (
             body_y + app.developer_body.get_allocated_height() - 2
         ), "Developer options body not revealed after opening"
@@ -733,6 +815,9 @@ def main():
         assert app._kiosk_mode and app.on_delete_event() is True
         if not app._wayland:
             assert not app.window.get_decorated()
+        click("General")
+        assert app.prefs_stack.get_visible_child_name() == "general"
+        settle(0.4)
         viewport()
         app.go("languages")
         settle()
@@ -744,8 +829,11 @@ def main():
         assert adj.get_value() > 0
         adj.set_value(0)
         click(LANGUAGES["bn"][0])
-        combo("Dark")
+        app.theme_buttons["Dark"][0].clicked()
+        settle()
+        assert store.get("preferences")["theme"] == "Dark"
         combo("Larger")
+        assert store.get("preferences")["size"] == "Larger"
         app.home()
         settle()
         snap("bengali-dark")

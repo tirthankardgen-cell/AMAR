@@ -56,7 +56,7 @@ def clear(container):
         child.destroy()
 
 
-def palette(dark, large):
+def palette(dark, large, animations=True):
     bg, card, ink, muted, line, fill, soft, teal, teal_dark, header, header_line = (
         (
             "#161b1d",
@@ -85,6 +85,27 @@ def palette(dark, large):
             "#202629",
             "#3c464a",
         )
+    )
+    motion = (
+        """
+    button, combobox button, switch, switch slider, entry {
+      transition-property: background-color, border-color, color, box-shadow;
+      transition-duration: 160ms;
+      transition-timing-function: ease-out;
+    }
+    .prefs-nav, .prefs-seg, .prefs-control, .prefs-setting-card {
+      transition-property: background-color, border-color, color, box-shadow;
+      transition-duration: 180ms;
+      transition-timing-function: ease-out;
+    }
+    .prefs-sidebar, .prefs-card, .settings-card {
+      transition-property: background-color, border-color;
+      transition-duration: 240ms;
+      transition-timing-function: ease-out;
+    }
+    """
+        if animations
+        else ""
     )
     return f"""
     * {{font-family:'Manrope','Manrope ExtraLight','Noto Sans','Noto Sans Bengali','Noto Sans Devanagari',Sans; font-size:{19 if large else 16}px;}}
@@ -295,7 +316,37 @@ def palette(dark, large):
     .camera-review-note label {{color:#eef5f4;font-weight:600;font-size:0.92em;}}
     .camera-review-message {{background:#3a2424;border:1px solid #6b3c3c;border-radius:10px;padding:8px 14px;}}
     .camera-review-message label {{color:#ffd7d2;font-weight:600;}}
-    .keyboard {{background:{fill};padding:3px 8px;}} .keyboard button {{min-width:38px;padding:0 4px;}}
+    .patient-page {{padding:0 18px 6px 18px;}}
+    .patient-heading {{min-height:48px;}}
+    button.patient-back {{background:transparent;border:0;box-shadow:none;min-width:48px;min-height:48px;padding:0;border-radius:12px;}}
+    button.patient-back:hover,button.patient-back:active {{background:{fill};}}
+    .patient-title {{font-size:{1.9 if large else 1.7}em;font-weight:800;color:{ink};}}
+    .patient-label {{font-size:{0.92 if large else 0.86}em;font-weight:700;color:{'#aebdbc' if dark else '#46525c'};}}
+    entry.patient-entry {{background:{card};border:1px solid {line};border-radius:12px;min-height:46px;
+      padding:0 14px;font-size:{1.04 if large else 0.98}em;color:{ink};}}
+    entry.patient-entry:focus {{border-color:{teal};box-shadow:inset 0 0 0 1px {teal};}}
+    button.sex-option {{background:{card};border:1px solid {line};border-radius:12px;min-height:{48 if large else 46}px;padding:0 12px;}}
+    button.sex-option:hover {{background:{soft};border-color:{'#4a6b6b' if dark else '#b9d9d3'};}}
+    button.sex-option.sex-active {{background:{'#1c3a38' if dark else '#d9f2ef'};border-color:{'#2f7f77' if dark else '#79cbc3'};}}
+    button.sex-option.sex-active label {{color:{teal};font-weight:700;}}
+    .sex-icon {{border-radius:15px;min-width:28px;min-height:28px;}}
+    .sex-icon-active {{background:{teal};}}
+    .keyboard {{background:{'#182226' if dark else '#ecf2f5'};padding:7px 10px;}}
+    .keyboard button {{min-height:46px;min-width:0;padding:0 4px;border-radius:10px;
+      background-color:{'#243136' if dark else '#fcfdfe'};
+      border:1px solid {'#33454a' if dark else '#dfe8ec'};
+      box-shadow:0 1px 1px {'rgba(0,0,0,0.25)' if dark else 'rgba(16,52,58,0.05)'};}}
+    .keyboard button label {{font-size:{1.02 if large else 0.98}em;font-weight:600;color:{ink};}}
+    .keyboard button:hover {{background-color:{'#2c3c41' if dark else '#f4f8fa'};}}
+    .keyboard button.kbd-func {{background-color:{'#2b393e' if dark else '#dde5eb'};border-color:{'#3a4c51' if dark else '#d4dee5'};}}
+    .keyboard button.kbd-func:hover,.keyboard button.kbd-func:active {{background-color:{'#34464c' if dark else '#d3dde5'};}}
+    .keyboard button.kbd-func label {{color:{'#dcebe9' if dark else '#24343a'};font-weight:600;}}
+    .keyboard button.kbd-primary {{background-image:linear-gradient(to bottom, #1a978c, #0c7d73);border-color:#0a6c64;}}
+    .keyboard button.kbd-primary:hover,.keyboard button.kbd-primary:active {{background-image:linear-gradient(to bottom, #168a80, #096d64);}}
+    .keyboard button.kbd-primary label {{color:#ffffff;font-weight:700;}}
+    .keyboard button.kbd-active {{background-color:{teal};border-color:{teal};}}
+    .keyboard button.kbd-active label {{color:#ffffff;}}
+    .keyboard button.kbd-space label {{font-weight:500;}}
     checkbutton {{min-height:48px;}} check {{min-height:24px;min-width:24px;}}
     dialog .dialog-action-area button {{min-height:48px;}}
     scrollbar, scrollbar trough {{background:transparent;border:0;box-shadow:none;}}
@@ -308,13 +359,82 @@ def palette(dark, large):
       border:0;border-radius:8px;box-shadow:none;background:{'#819c9c' if dark else '#809393'};}}
     scrollbar.vertical:hover slider, scrollbar.vertical.dragging slider {{
       min-width:6px;margin:2px;background:{'#b3cdca' if dark else '#526d6d'};}}
+    .prefs-page {{padding:0;}}
+    .prefs-title {{font-size:{34 if large else 30}px;font-weight:800;color:{ink};}}
+    .prefs-sub {{font-size:{1.0 if large else 0.94}em;color:{muted};}}
+    .prefs-sidebar {{background:{'#1b2a2c' if dark else '#eaf4f2'};border:1px solid {line};border-radius:16px;padding:8px;}}
+    .prefs-nav {{background:transparent;border:1px solid transparent;border-radius:11px;min-height:44px;padding:0 12px;}}
+    .prefs-nav:hover {{background:{fill};}}
+    .prefs-nav label {{font-size:{1.0 if large else 0.94}em;font-weight:600;color:{ink};}}
+    .prefs-nav-active {{background:{teal};border-color:{teal};}}
+    .prefs-nav-active:hover {{background:{teal_dark};border-color:{teal_dark};}}
+    .prefs-nav-active label {{color:#ffffff;font-weight:700;}}
+    .prefs-nav-sep {{background:{line};min-height:1px;margin:0 10px;}}
+    .prefs-back {{min-height:44px;border-radius:10px;padding:0 18px;}}
+    .prefs-card {{background:{card};border:1px solid {line};border-radius:16px;}}
+    .prefs-card viewport {{background:{card};}}
+    .prefs-card-content {{padding:{18 if large else 16}px {22 if large else 20}px;}}
+    .prefs-general {{padding:4px 12px 6px 12px;}}
+    .prefs-banner {{background-image:linear-gradient(to right, #075f58, #0b7b70 58%, #0f9384);
+      border:1px solid #075f58;border-radius:16px;}}
+    .prefs-banner-content {{padding:{7 if large else 6}px 14px;}}
+    .prefs-banner-icon {{background:#d9f0eb;border-radius:13px;}}
+    .prefs-banner .prefs-banner-title {{font-size:{1.58 if large else 1.44}em;font-weight:800;color:#ffffff;}}
+    .prefs-banner .prefs-banner-sub {{font-size:{0.9 if large else 0.84}em;color:rgba(255,255,255,0.86);}}
+    .prefs-setting-card {{background:{card};border:1px solid {line};border-radius:14px;
+      padding:{6 if large else 5}px 12px 5px 10px;
+      box-shadow:0 1px 2px {'rgba(10,43,40,0.06)' if not dark else 'rgba(0,0,0,0.18)'};}}
+    .prefs-setting-card:hover {{border-color:{'#4a6b6b' if dark else '#b9d9d3'};}}
+    .prefs-setting-icon {{background:{'#203c3c' if dark else '#e1f3ef'};border-radius:12px;}}
+    .prefs-setting-title {{font-size:{1.04 if large else 1.0}em;font-weight:700;color:{ink};}}
+    .prefs-setting-sub {{font-size:{0.92 if large else 0.86}em;color:{muted};}}
+    .prefs-setting-aa {{font-size:{1.34 if large else 1.24}em;font-weight:800;color:{teal};}}
+    .prefs-configure {{padding:0 12px;}}
+    .prefs-configure label {{color:{teal};font-weight:700;}}
+    .prefs-section-title {{font-size:{1.86 if large else 1.72}em;font-weight:800;color:{ink};}}
+    .prefs-section-sub {{font-size:{1.0 if large else 0.94}em;color:{muted};}}
+    .prefs-row-aa {{font-size:{1.3 if large else 1.2}em;font-weight:800;color:{teal};}}
+    .prefs-row-title {{font-size:{1.0 if large else 0.96}em;font-weight:700;color:{ink};}}
+    .prefs-row-sub {{font-size:{0.88 if large else 0.84}em;color:{muted};}}
+    .prefs-divider {{background:{line};min-height:1px;margin:2px 0;}}
+    .prefs-control {{min-height:44px;border-radius:10px;padding:0 14px;}}
+    .prefs-outline {{background:{card};border:1px solid {teal};}}
+    .prefs-outline label {{color:{teal};font-weight:700;}}
+    .prefs-outline:hover,.prefs-outline:active {{background:{fill};}}
+    .prefs-dropdown {{background:{card};border:1px solid {line};border-radius:10px;min-height:44px;padding:0 14px;}}
+    .prefs-dropdown label {{font-weight:600;color:{ink};}}
+    .prefs-dropdown:hover,.prefs-dropdown:active {{background:{soft};border-color:{teal};}}
+    combobox.prefs-combo button {{min-height:44px;border-radius:10px;padding:0 12px;}}
+    .prefs-segment {{background:{fill};border:1px solid {line};border-radius:11px;padding:3px;}}
+    .prefs-seg {{background:transparent;border:1px solid transparent;border-radius:8px;min-height:44px;padding:0 10px;}}
+    .prefs-seg label {{font-size:{0.94 if large else 0.88}em;font-weight:600;color:{ink};}}
+    .prefs-seg:hover {{background:{soft};}}
+    .prefs-seg-active {{background:{teal};border-color:{teal};}}
+    .prefs-seg-active:hover {{background:{teal_dark};border-color:{teal_dark};}}
+    .prefs-seg-active label {{color:#ffffff;font-weight:700;}}
+    switch {{background:{line};border:1px solid {line};border-radius:14px;min-width:48px;min-height:26px;padding:0;}}
+    switch:checked {{background:{teal};border-color:{teal};}}
+    switch slider {{background:#ffffff;border:0;border-radius:12px;min-width:24px;min-height:24px;margin:1px;box-shadow:none;}}
+    switch:disabled {{opacity:0.45;}}
+    .prefs-toggle-item {{min-height:48px;padding:0 4px;}}
+    .prefs-toggle-item label {{font-size:{0.96 if large else 0.90}em;color:{ink};}}
+    .prefs-footnote {{font-size:{0.84 if large else 0.80}em;color:{muted};}}
+    .prefs-info-card {{background:{soft};border:1px solid {line};border-radius:12px;padding:12px 14px;}}
+    .prefs-info-title {{font-size:{1.0 if large else 0.95}em;font-weight:700;color:{ink};}}
+    .prefs-info-text {{font-size:{0.9 if large else 0.86}em;color:{muted};}}
+    {motion}
     """.encode()
 
 
 class Keyboard:
+    """Touch keyboard with Gboard-style rows for every bundled script."""
+
     def __init__(self, root, tr):
         self.root, self.tr, self.entry = root, tr, None
-        self.shift, self.symbols, self.lang, self.numeric = False, False, "en", False
+        self.shift = self.symbols = self.punct = False
+        self.lang = "en"
+        self.numeric = False
+        self.dark = False
 
     def hide(self):
         self.root.hide()
@@ -323,69 +443,402 @@ class Keyboard:
     def show(self, entry, numeric, language):
         if self.entry is entry and self.root.get_visible():
             return
-        self.entry, self.numeric, self.lang = entry, numeric, language
-        self.symbols, self.shift = False, False
-        self.preferred = language
+        self.entry, self.numeric = entry, bool(numeric)
+        self.lang = language if language in LANGUAGES else "en"
+        self.shift = self.symbols = self.punct = False
         self.draw()
         GLib.idle_add(
             lambda: (entry.grab_focus(), False)[1] if entry.get_parent() else False
         )
 
+    def _icon_color(self, primary=False, active=False):
+        if primary or active:
+            return "#ffffff"
+        return "#dcebe9" if self.dark else "#33464d"
+
+    def _row(self, indent=0, spacing=6):
+        row = box(spacing=spacing)
+        row.set_hexpand(True)
+        if indent:
+            row.set_margin_start(indent)
+        self.root.add(row)
+        return row
+
+    def _key(
+        self,
+        row,
+        caption,
+        call,
+        *,
+        kind="normal",
+        icon=None,
+        accessible=None,
+        expand=True,
+        width=None,
+        active=False,
+        extra_class=None,
+    ):
+        w = Gtk.Button()
+        css_class(w, "kbd-key")
+        if kind == "func":
+            css_class(w, "kbd-func")
+        elif kind == "primary":
+            css_class(w, "kbd-primary")
+        if active:
+            css_class(w, "kbd-active")
+        if extra_class:
+            css_class(w, extra_class)
+        if icon:
+            w.set_image(icon_image(icon, 20, self._icon_color(kind == "primary", active)))
+            w.set_always_show_image(True)
+        else:
+            w.set_label(caption)
+        w.set_focus_on_click(False)
+        name = accessible if accessible is not None else (caption or "")
+        w.get_accessible().set_name(name)
+        if width:
+            w.set_size_request(width, -1)
+        w.connect("clicked", lambda *_: call())
+        row.pack_start(w, expand, expand, 0)
+        return w
+
+    def _language_label(self):
+        return LANGUAGES[self.lang][0].split(" ? ")[0]
+
+    def _toggle(self, attr):
+        setattr(self, attr, not getattr(self, attr))
+        self.draw()
+
+    def _toggle_symbols(self):
+        self.symbols = not self.symbols
+        self.punct = False
+        self.shift = False
+        self.draw()
+
+    def _toggle_punct(self):
+        self.punct = not self.punct
+        self.symbols = False
+        self.shift = False
+        self.draw()
+
+    def _char_row(self, chars, uppercase=False):
+        row = self._row()
+        for c in chars:
+            shown = c.upper() if uppercase and self.lang == "en" else c
+            self._key(row, shown, lambda v=shown: self.insert(v))
+        return row
+
+    def _draw_latin(self):
+        row = self._row()
+        for c in "qwertyuiop":
+            shown = c.upper() if self.shift else c
+            self._key(row, shown, lambda v=shown: self.insert(v))
+        self._key(
+            row,
+            "",
+            lambda: self.insert(None),
+            kind="func",
+            icon="delete",
+            accessible=self.tr("Backspace"),
+            expand=False,
+            width=68,
+        )
+
+        row = self._row(indent=30)
+        for c in "asdfghjkl":
+            shown = c.upper() if self.shift else c
+            self._key(row, shown, lambda v=shown: self.insert(v))
+        self._key(
+            row,
+            "",
+            self.advance,
+            kind="primary",
+            icon="enter",
+            accessible=self.tr("Enter"),
+            expand=False,
+            width=96,
+        )
+
+        row = self._row()
+        self._key(
+            row,
+            "",
+            lambda: self._toggle("shift"),
+            kind="func",
+            icon="shift",
+            accessible=self.tr("Shift"),
+            expand=False,
+            width=72,
+            active=self.shift,
+        )
+        for c in "zxcvbnm":
+            shown = c.upper() if self.shift else c
+            self._key(row, shown, lambda v=shown: self.insert(v))
+        self._key(row, ".", lambda: self.insert("."))
+        self._key(
+            row,
+            "",
+            self.hide,
+            kind="func",
+            icon="chevron-down",
+            accessible=self.tr("Hide keyboard"),
+            expand=False,
+            width=72,
+        )
+
+        row = self._row()
+        self._key(
+            row,
+            "?123",
+            self._toggle_symbols,
+            kind="func",
+            accessible="?123",
+            expand=False,
+            width=84,
+        )
+        self._key(row, ",", lambda: self.insert(","), expand=False, width=68)
+        self._key(
+            row,
+            self._language_label(),
+            lambda: self.insert(" "),
+            accessible=self.tr("Space"),
+            extra_class="kbd-space",
+        )
+        self._key(
+            row,
+            "",
+            self._toggle_punct,
+            kind="func",
+            icon="smile",
+            accessible=self.tr("Symbols"),
+            expand=False,
+            width=64,
+        )
+        self._key(
+            row,
+            self.tr("Done"),
+            self.hide,
+            kind="primary",
+            accessible=self.tr("Done"),
+            expand=False,
+            width=110,
+        )
+
+    def _draw_numeric(self):
+        row = self._row()
+        for digit in "1234567890":
+            self._key(row, digit, lambda v=digit: self.insert(v))
+        row = self._row()
+        self._key(row, "+", lambda: self.insert("+"))
+        self._key(
+            row,
+            "",
+            lambda: self.insert(None),
+            kind="func",
+            icon="delete",
+            accessible=self.tr("Backspace"),
+        )
+        self._key(
+            row,
+            "",
+            self.advance,
+            kind="primary",
+            icon="enter",
+            accessible=self.tr("Enter"),
+        )
+        self._key(
+            row,
+            self.tr("Done"),
+            self.hide,
+            kind="primary",
+            accessible=self.tr("Done"),
+        )
+
+    def _draw_script(self, rows):
+        for chars in rows:
+            self._char_row(chars)
+        row = self._row()
+        self._key(
+            row,
+            "?123",
+            self._toggle_symbols,
+            kind="func",
+            accessible="?123",
+            expand=False,
+            width=76,
+        )
+        self._key(
+            row,
+            "",
+            lambda: self._toggle("shift"),
+            kind="func",
+            icon="shift",
+            accessible=self.tr("Shift"),
+            expand=False,
+            width=58,
+            active=self.shift,
+        )
+        self._key(row, ",", lambda: self.insert(","), expand=False, width=52)
+        self._key(
+            row,
+            self._language_label(),
+            lambda: self.insert(" "),
+            accessible=self.tr("Space"),
+            extra_class="kbd-space",
+        )
+        self._key(
+            row,
+            "",
+            self._toggle_punct,
+            kind="func",
+            icon="smile",
+            accessible=self.tr("Symbols"),
+            expand=False,
+            width=54,
+        )
+        self._key(
+            row,
+            "",
+            lambda: self.insert(None),
+            kind="func",
+            icon="delete",
+            accessible=self.tr("Backspace"),
+            expand=False,
+            width=58,
+        )
+        self._key(
+            row,
+            "",
+            self.advance,
+            kind="primary",
+            icon="enter",
+            accessible=self.tr("Enter"),
+            expand=False,
+            width=62,
+        )
+        self._key(
+            row,
+            self.tr("Done"),
+            self.hide,
+            kind="primary",
+            accessible=self.tr("Done"),
+            expand=False,
+            width=78,
+        )
+
+    def _draw_mode_bottom(self, punct_active=False):
+        row = self._row()
+        back = self._toggle_symbols if self.symbols else self._toggle_punct
+        self._key(
+            row,
+            "ABC",
+            back,
+            kind="func",
+            accessible="ABC",
+            expand=False,
+            width=86,
+        )
+        self._key(row, ",", lambda: self.insert(","), expand=False, width=62)
+        self._key(
+            row,
+            self._language_label(),
+            lambda: self.insert(" "),
+            accessible=self.tr("Space"),
+            extra_class="kbd-space",
+        )
+        self._key(
+            row,
+            "",
+            self._toggle_punct,
+            kind="func",
+            icon="smile",
+            accessible=self.tr("Symbols"),
+            expand=False,
+            width=60,
+            active=punct_active,
+        )
+        self._key(
+            row,
+            "",
+            lambda: self.insert(None),
+            kind="func",
+            icon="delete",
+            accessible=self.tr("Backspace"),
+            expand=False,
+            width=60,
+        )
+        self._key(
+            row,
+            "",
+            self.advance,
+            kind="primary",
+            icon="enter",
+            accessible=self.tr("Enter"),
+            expand=False,
+            width=64,
+        )
+        self._key(
+            row,
+            self.tr("Done"),
+            self.hide,
+            kind="primary",
+            accessible=self.tr("Done"),
+            expand=False,
+            width=90,
+        )
+
+    def _draw_symbols(self):
+        for chars in ("1234567890", ".,?!@#%+-/()", "'\"_:;=&"):
+            self._char_row(chars)
+        self._draw_mode_bottom()
+
+    def _draw_punctuation(self):
+        for chars in ("!@#$%^&*()-", "=+[]{};:'\"", "<>,.?/\\|`~"):
+            self._char_row(chars)
+        self._draw_mode_bottom(punct_active=True)
+
     def draw(self):
         clear(self.root)
+        script = LANGUAGES[self.lang][1]
         if self.numeric:
-            rows = ["1234567890+"]
+            self._draw_numeric()
         elif self.symbols:
-            rows = ["1234567890", ".,?!@#%+-/()", "'\"_:;=&"]
-        elif self.shift and LANGUAGES[self.lang][1] in MARKS:
-            rows = MARKS[LANGUAGES[self.lang][1]]
+            self._draw_symbols()
+        elif self.punct:
+            self._draw_punctuation()
+        elif script == "Latin":
+            self._draw_latin()
+        elif self.shift and script in MARKS:
+            self._draw_script(MARKS[script])
         else:
-            rows = KEYS[LANGUAGES[self.lang][1]]
-
-        def key(row, caption, call, expand=True):
-            w = Gtk.Button(label=caption)
-            if caption in ("⇧", "⌫"):
-                w.set_label("")
-                w.set_image(
-                    icon_image("shift" if caption == "⇧" else "delete", 20)
-                )
-                w.set_always_show_image(True)
-                w.get_accessible().set_name(caption)
-            w.set_focus_on_click(False)
-            w.connect("clicked", lambda *_: call())
-            row.pack_start(w, expand, expand, 0)
-
-        for letters in rows:
-            row = box(spacing=3)
-            self.root.add(row)
-            for c in letters:
-                char = c.upper() if self.shift and self.lang == "en" else c
-                key(row, char, lambda v=char: self.insert(v))
-        controls = box(spacing=4)
-        self.root.add(controls)
-        if not self.numeric:
-
-            def toggle(attr):
-                setattr(self, attr, not getattr(self, attr))
-                self.draw()
-
-            key(controls, "⇧", lambda: toggle("shift"))
-            key(controls, "123 / ?!", lambda: toggle("symbols"))
-
-            def switch():
-                self.lang = (
-                    "en"
-                    if self.lang != "en"
-                    else (self.preferred if self.preferred != "en" else "hi")
-                )
-                self.shift = self.symbols = False
-                self.draw()
-
-            key(controls, LANGUAGES[self.lang][0].split(" · ")[0], switch)
-            key(controls, self.tr("Space"), lambda: self.insert(" "))
-        key(controls, "⌫", lambda: self.insert(None))
-        key(controls, self.tr("Done"), self.hide)
+            self._draw_script(KEYS[script])
         self.root.show_all()
+
+    def advance(self):
+        entry = self.entry
+        if entry is None:
+            return
+        entries = []
+
+        def walk(widget):
+            if (
+                isinstance(widget, Gtk.Entry)
+                and widget.get_mapped()
+                and widget.get_sensitive()
+                and widget.get_editable()
+            ):
+                entries.append(widget)
+            if isinstance(widget, Gtk.Container):
+                for child in widget.get_children():
+                    walk(child)
+
+        walk(entry.get_toplevel())
+        if entry in entries:
+            index = entries.index(entry)
+            if index + 1 < len(entries):
+                entries[index + 1].grab_focus()
+                return
+        self.hide()
 
     def insert(self, char):
         entry = self.entry

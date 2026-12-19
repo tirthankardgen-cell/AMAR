@@ -205,6 +205,12 @@ Optional fields, subject to the project's privacy policy:
 
 Keep the initial form short. Do not add unnecessary sensitive questions to the registration screen.
 
+**Superseding update, 18 December 2026:** the implemented **Add New Patient** screen follows `docs/planning/ui/module2-tab/AMAR Add New Patient Keyboard Screen.png`. The content panel has a left-chevron **Back** beside the **Add New Patient** title, then **Full name** (`Enter patient name`), side-by-side **Age in years** (`Enter age`) and **Phone (optional)** (`Enter phone number`) with leading user, calendar and phone outline icons, and **Sex** as three equal rounded touch cards: **Male** (selected pale teal with a teal user badge), **Female** (Venus outline) and **Other** (circle outline). The existing optional **Patient photo** flow stays below the sex row, and **Edit patient** reuses the same form with a top **Back** and **Save changes**. The data layer still accepts the approved project sex choices including `Prefer not to say` for stored records, even though the compact registration screen presents the three reference cards. Validation, draft persistence, camera return and Save routing are unchanged. Field labels remain the accessible names while the visible placeholders use the supplied hint copy.
+
+### Virtual keyboard implementation
+
+**Superseding update, 18 December 2026:** the touch keyboard matches the supplied Add New Patient reference with separated rounded near-white keys and differentiated functional keys. The English layout has `q w e r t y u i o p` + **Backspace**, indented `a s d f g h j k l` + teal **Enter**, **Shift** + `z x c v b n m` + `.` + **Hide keyboard**, and `?123`, comma, a wide **Space** key labelled with the active language, a punctuation/symbols key and teal **Done**; there is no suggestion bar or predictive chips. **Shift** toggles letter case, `?123` and its **ABC** return switch symbols/punctuation, **Backspace** deletes, **Space** inserts a space, **Enter** advances to the next focusable entry or hides the keyboard, and **Done** / **Hide keyboard** dismiss it. Age and phone fields open a numeric layout with digits, `+`, **Backspace**, **Enter** and **Done**. The other bundled scripts use their `languages.py` native rows with the same functional keys. Keys do not take focus on click, focus changes redraw the keyboard, and focusing a field scrolls it clear of the keyboard while the footer Save action stays reachable. Motion remains limited to the app's short reduced-motion-aware CSS transitions and the `gtk-enable-animations=false` opt-out.
+
 ### Patient photo capture
 
 **Superseding update, 17 December 2026:** the implemented camera flow starts with an app camera-access permission step that is separate from the per-subject/per-document consent. **Not Now** or **Back** returns to the registration draft without discarding it, and the photo stays optional without a **Skip Photo** button on the camera page. The camera page asks for explicit permission to photograph before enabling **Open Camera**; preview starts only after consent. It shows honest states for unavailable hardware, disconnected camera, denied access and capture errors with an explicit retry path. Live preview uses the single rear camera with no source-flip, document-scan or gallery placeholders; supported controls (**Grid** and the real **Ratio** set; the Pi Camera Module has no lamp, so no **Flash** control appears) sit on the right, the shutter is bottom-right and **Back** is bottom-left. Review offers only **Retake** and **Use This Photo**. Retake deletes the rejected file and reopens preview; accepting persists the original JPEG against the patient or encounter and releases the camera when leaving the screen.
@@ -545,6 +551,25 @@ Show the status of the control unit, main suitcase, scale station, and gateway s
 
 ### App Settings
 
+**Superseding update, 18 December 2026:** the implemented page uses the supplied
+`docs/planning/ui/module2-tab/Modern AMAR General Settings Interface.png`
+reference: a fixed six-category sidebar (**General**, **Notifications & Alerts**,
+**Media**, **Data & Records**, **Users & Access**, **About**) with **Back** at the
+bottom, and a white rounded right card that is the only scrolling area. There is
+no **1 of 3** / **Next** pagination and no duplicate header. The shared taskbar
+stays unchanged. **General** uses a compact full-width teal **General Settings**
+banner carrying a pale-teal icon container, white title and description and a
+subtle tonal wave accent, followed by five individually separated white cards
+with pale-teal icon containers, teal outline icons and right-aligned controls for
+**Weight & Height Station** / **Configure**, **Display Theme** (System / Light /
+Dark), **Interface Language**, **Text Size** and **Sound Feedback**. The existing
+Theme (System / Light / Dark), interface language, text size, Weight & Height
+Station link, sound volume and ten function switches, camera quality, audio
+language, local patient-records link, consent note and **Developer options**
+disclosure are preserved under the new categories; no mockup-only setting is
+invented. The banner cards fit 1024 x 600 without right-card scrolling and the
+right card owns its scrollbar at smaller heights.
+
 Include:
 - Theme: **System / Light / Dark** (at minimum, explicit Light and Dark modes).
 - Interface language: English, Bengali, Hindi; more languages can be added later.
@@ -632,6 +657,16 @@ The 11 December 2026 identity uses the supplied AMAR artwork across the kiosk an
 - Use numeric keypad layouts for age, PIN, and numeric fields.
 - Ensure the keyboard does not cover the active field or the Save/Continue button.
 - Support English and the configured Bengali/Hindi input method when available; a basic language-aware text entry route should be planned even if the initial POC ships with English input.
+
+**Superseding update, 18 December 2026:** the implemented keyboard follows
+`docs/planning/ui/module2-tab/AMAR Add New Patient Keyboard Screen.png`: three
+letter rows with separated rounded near-white keys, teal Enter and Done keys,
+differentiated functional keys, a wide Space key labelled with the active
+language, no suggestion bar or predictive chips, a numeric layout for Age and
+Phone, and native-script rows for the other 22 languages. Shift, `?123` / `ABC`,
+punctuation, Backspace, Space, Enter, Done and Hide keyboard work on the active
+entry, and focusing a field scrolls it clear of the keyboard while keeping the
+footer Save action visible. Details are in section 6.3 above.
 
 ## 9. Data, persistence, and event identity
 

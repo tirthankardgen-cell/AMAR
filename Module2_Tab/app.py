@@ -5,6 +5,7 @@ import argparse
 from datetime import datetime
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import shutil
@@ -49,6 +50,14 @@ STATUS_ICON_COLORS = {
     "status-off": "#ff6b63",
 }
 LANGS = {"en": "English", "bn": "বাংলা", "hi": "हिन्दी"}
+PREF_CATEGORIES = (
+    ("general", "General", "gear"),
+    ("alerts", "Notifications & Alerts", "bell"),
+    ("media", "Media", "camera"),
+    ("data", "Data & Records", "database"),
+    ("access", "Users & Access", "users"),
+    ("about", "About", "info"),
+)
 SCALE_STATES = {
     "ready": "Ready",
     "collecting": "Starting up",
@@ -183,7 +192,7 @@ class App(EncounterScreens):
                 18 if side in ("start", "end") else 12
             )
         self.scroll.add(self.content)
-        self.keys = css_class(box(True, 3), "keyboard")
+        self.keys = css_class(box(True, 5), "keyboard")
         self.root.pack_start(self.keys, False, False, 0)
         self.keyboard = Keyboard(self.keys, self.t)
         self.footer = css_class(box(spacing=8), "footer")
@@ -454,7 +463,19 @@ class App(EncounterScreens):
             )
         )
         self.dark = bool(dark)
-        self.style.load_from_data(palette(dark, self.pref.get("size") == "Larger"))
+        animations = bool(
+            Gtk.Settings.get_default().get_property("gtk-enable-animations")
+        )
+        self.animations = animations
+        self.style.load_from_data(
+            palette(
+                dark,
+                self.pref.get("size") == "Larger",
+                animations=animations,
+            )
+        )
+        if hasattr(self, "keyboard"):
+            self.keyboard.dark = self.dark
 
     def tone(self, name, preview=False):
         """Play one named cue. Sound failures never reach the operator."""
@@ -643,21 +664,49 @@ class App(EncounterScreens):
         self.footer.get_style_context().remove_class("home-footer")
         self.footer.get_style_context().remove_class("settings-footer")
         full_bleed = screen in ("camera", "camera-permission")
-        side = 0 if full_bleed else (26 if screen in ("home", "hardware", "settings") else 18)
-        edge = 0 if full_bleed else (14 if screen == "home" else 4 if screen == "hardware" else 8 if screen == "settings" else 12)
+        side = 0 if full_bleed else (
+            26 if screen in ("home", "hardware", "settings", "preferences") else 18
+        )
+        edge = 0 if full_bleed else (
+            14
+            if screen == "home"
+            else 4
+            if screen == "hardware"
+            else 8
+            if screen in ("settings", "preferences", "register", "edit")
+            else 12
+        )
         for edge_name in ("start", "end"):
             getattr(self.content, "set_margin_" + edge_name)(side)
         for edge_name in ("top", "bottom"):
             getattr(self.content, "set_margin_" + edge_name)(edge)
-        self.content.set_spacing(0 if full_bleed else 9)
+        self.content.set_spacing(0 if full_bleed or screen == "preferences" else 9)
         self.content.set_valign(Gtk.Align.FILL if full_bleed else Gtk.Align.FILL)
+        self.content.set_vexpand(screen == "preferences")
+        self.scroll.set_policy(
+            Gtk.PolicyType.EXTERNAL,
+            Gtk.PolicyType.NEVER
+            if screen == "preferences"
+            else Gtk.PolicyType.AUTOMATIC,
+        )
+        self.scroll.set_overlay_scrolling(screen != "preferences")
         self.keyboard.hide()
         clear(self.content)
         clear(self.footer)
         self.message.hide()
         self.message_until = 0
         self.top_state.set_text("")
-        if screen not in ("startup", "home", "recover", "saved", "camera", "camera-permission"):
+        if screen not in (
+            "startup",
+            "home",
+            "recover",
+            "saved",
+            "camera",
+            "camera-permission",
+            "preferences",
+            "register",
+            "edit",
+        ):
             back = self.button("Back", self.back)
             css_class(back, "footer-action")
             self.footer.add(back)
@@ -1140,8 +1189,144 @@ class App(EncounterScreens):
             raise ValueError("Select a saved patient.")
         self.patient_form(patient)
 
+    def reveal_widget(self, widget):
+        if widget is None or not widget.get_parent():
+            return False
+        adj = self.scroll.get_vadjustment()
+        if adj is None:
+            return False
+        result = widget.translate_coordinates(self.scroll, 0, 0)
+        if not result:
+            return False
+        y = result[1]
+        height = widget.get_allocated_height()
+        page = adj.get_page_size()
+        top_pad, bottom_pad = 4, 8
+        if y < top_pad:
+            adj.set_value(max(adj.get_lower(), adj.get_value() + y - top_pad))
+        elif y + height > page - bottom_pad:
+            target = adj.get_value() + y + height - page + bottom_pad
+            adj.set_value(
+                min(adj.get_upper() - page, max(adj.get_lower(), target))
+            )
+        return False
+
+    def patient_field(
+        self,
+        title,
+        value,
+        changed,
+        icon_name,
+        numeric=False,
+        limit=1024,
+        placeholder="",
+    ):
+        wrapper = box(True, 3)
+        wrapper.set_hexpand(True)
+        caption = label(self.t(title), "patient-label", False)
+        wrapper.pack_start(caption, False, False, 0)
+        entry = Gtk.Entry()
+        entry.set_max_length(limit)
+        entry.set_text("" if value is None else str(value))
+        entry.set_placeholder_text(self.t(placeholder or title))
+        entry.set_hexpand(True)
+        css_class(entry, "patient-entry")
+        tint = "#aebdbc" if getattr(self, "dark", False) else "#5e6b77"
+        entry.set_icon_from_pixbuf(
+            Gtk.EntryIconPosition.PRIMARY, icon_pixels(icon_name, 20, tint)
+        )
+        entry.set_icon_activatable(Gtk.EntryIconPosition.PRIMARY, False)
+        entry.get_accessible().set_name(self.t(title))
+        entry.set_tooltip_text(self.t(title))
+        entry.connect("changed", lambda e: self.act(lambda: changed(e.get_text())))
+
+        def focus_in(e, _event):
+            self.keyboard.show(e, numeric, self.pref.get("language", "en"))
+            GLib.timeout_add(50, self.reveal_widget, wrapper)
+            return False
+
+        def press(e, _event):
+            self.keyboard.show(e, numeric, self.pref.get("language", "en"))
+            GLib.timeout_add(50, self.reveal_widget, wrapper)
+            return False
+
+        entry.connect("focus-in-event", focus_in)
+        entry.connect("button-press-event", press)
+        entry.connect("activate", lambda *_: self.keyboard.hide())
+        wrapper.pack_start(entry, False, False, 0)
+        return wrapper, entry
+
+    def sex_selector(self, form, set_value, initial):
+        wrapper = box(True, 3)
+        wrapper.set_hexpand(True)
+        wrapper.pack_start(
+            label(self.t("Sex"), "patient-label", False), False, False, 0
+        )
+        row = box(spacing=14)
+        row.set_hexpand(True)
+        row.set_homogeneous(True)
+        wrapper.pack_start(row, False, False, 0)
+        teal = "#37c2b5" if getattr(self, "dark", False) else "#08766d"
+        muted = "#aebdbc" if getattr(self, "dark", False) else "#5e6b77"
+        buttons = {}
+
+        def paint(value):
+            for key, (button, holder, image, icon_name) in buttons.items():
+                active = key == value
+                context = button.get_style_context()
+                context.remove_class("sex-active")
+                if active:
+                    context.add_class("sex-active")
+                holder_context = holder.get_style_context()
+                holder_context.remove_class("sex-icon-active")
+                badge = active and key == "Male"
+                if badge:
+                    holder_context.add_class("sex-icon-active")
+                tint = "#ffffff" if badge else (teal if active else muted)
+                image.set_from_pixbuf(icon_pixels(icon_name, 20, tint))
+
+        def select(value):
+            self.keyboard.hide()
+            self.tone("tap")
+            self.act(lambda: set_value("sex", value))
+            paint(value)
+
+        for key, icon_name in (
+            ("Male", "user"),
+            ("Female", "female"),
+            ("Other", "circle"),
+        ):
+            button = Gtk.Button()
+            css_class(button, "sex-option")
+            button.set_hexpand(True)
+            button.set_focus_on_click(False)
+            button.get_accessible().set_name(self.t(key))
+            button.set_tooltip_text(self.t(key))
+            inner = box(spacing=8)
+            inner.set_halign(Gtk.Align.CENTER)
+            inner.set_valign(Gtk.Align.CENTER)
+            holder = box()
+            css_class(holder, "sex-icon")
+            holder.set_size_request(28, 28)
+            holder.set_valign(Gtk.Align.CENTER)
+            image = icon_image(icon_name, 20, muted)
+            image.set_halign(Gtk.Align.CENTER)
+            image.set_valign(Gtk.Align.CENTER)
+            holder.pack_start(image, True, True, 0)
+            inner.pack_start(holder, False, False, 0)
+            caption = label(self.t(key), None, False)
+            caption.set_valign(Gtk.Align.CENTER)
+            inner.pack_start(caption, False, False, 0)
+            button.add(inner)
+            button.connect("clicked", lambda *_, v=key: select(v))
+            row.pack_start(button, True, True, 0)
+            buttons[key] = (button, holder, image, icon_name)
+        paint(initial if initial in buttons else None)
+        return wrapper
+
     def patient_form(self, patient=None):
-        self.heading("Edit patient" if patient else "Add New Patient", self.identity(patient) if patient else None)
+        title = "Edit patient" if patient else "Add New Patient"
+        self.top_state.set_text(self.t(title))
         if patient:
             form = dict(patient, mobile=patient.get("mobile_number", ""))
         else:
@@ -1152,28 +1337,95 @@ class App(EncounterScreens):
             if patient is None:
                 self.store.put("registration_form", form)
 
-        for title, k, number in (
-            ("Full name", "name", False),
-            ("Age in years", "age", True),
-            ("Phone (optional)", "mobile", True),
-        ):
-            self.field(
-                title,
-                form.get(k, ""),
-                lambda v, key=k: set_value(key, v),
-                number,
-                80 if k == "name" else 16,
-            )
-        self.select(
-            "Sex",
-            {k: k for k in ("Select", *SEXES)},
-            form.get("sex", "Select"),
-            lambda v: set_value("sex", v),
+        dark = getattr(self, "dark", False)
+        page = css_class(box(True, 7), "patient-page")
+        page.set_hexpand(True)
+        self.content.add(page)
+
+        heading = box(spacing=6)
+        css_class(heading, "patient-heading")
+        heading.set_valign(Gtk.Align.CENTER)
+        back = Gtk.Button()
+        css_class(back, "patient-back")
+        back.set_focus_on_click(False)
+        back.set_size_request(48, 48)
+        back.set_image(icon_image("back", 26, "#f2f8f7" if dark else "#202428"))
+        back.set_always_show_image(True)
+        back.get_accessible().set_name(self.t("Back"))
+        back.set_tooltip_text(self.t("Back"))
+        back.connect("clicked", lambda *_: (self.tone("tap"), self.act(self.back))[1])
+        heading.pack_start(back, False, False, 0)
+        if patient:
+            words = box(True, 0)
+            words.set_valign(Gtk.Align.CENTER)
+            words.pack_start(label(self.t(title), "patient-title", False), False, False, 0)
+            words.pack_start(label(self.identity(patient), "small"), False, False, 0)
+            heading.pack_start(words, False, False, 0)
+        else:
+            title_label = label(self.t(title), "patient-title", False)
+            title_label.set_valign(Gtk.Align.CENTER)
+            heading.pack_start(title_label, False, False, 0)
+        page.pack_start(heading, False, False, 0)
+
+        name_box, _name_entry = self.patient_field(
+            "Full name",
+            form.get("name", ""),
+            lambda v: set_value("name", v),
+            "user",
+            False,
+            80,
+            "Enter patient name",
         )
+        page.pack_start(name_box, False, False, 0)
+
+        row = box(spacing=18)
+        row.set_hexpand(True)
+        row.set_homogeneous(True)
+        age_box, _age_entry = self.patient_field(
+            "Age in years",
+            form.get("age", ""),
+            lambda v: set_value("age", v),
+            "calendar",
+            True,
+            16,
+            "Enter age",
+        )
+        phone_box, _phone_entry = self.patient_field(
+            "Phone (optional)",
+            form.get("mobile", ""),
+            lambda v: set_value("mobile", v),
+            "phone",
+            True,
+            16,
+            "Enter phone number",
+        )
+        row.pack_start(age_box, True, True, 0)
+        row.pack_start(phone_box, True, True, 0)
+        page.pack_start(row, False, False, 0)
+
+        page.pack_start(
+            self.sex_selector(form, set_value, form.get("sex")),
+            False,
+            False,
+            0,
+        )
+
         if patient is None:
+            photo_row = box(spacing=12)
             if form.get("portrait"):
-                self.content.add(picture(form["portrait"]["path"]))
-            self.content.add(self.button("Patient photo", lambda: self.open_camera("portrait")))
+                photo_row.pack_start(
+                    picture(form["portrait"]["path"], width=120, height=80),
+                    False,
+                    False,
+                    0,
+                )
+            photo = self.button(
+                "Patient photo", lambda: self.open_camera("portrait")
+            )
+            css_class(photo, "outline-action")
+            photo.set_valign(Gtk.Align.CENTER)
+            photo_row.pack_start(photo, False, False, 0)
+            page.pack_start(photo_row, False, False, 0)
 
         def save():
             if patient:
@@ -2166,113 +2418,587 @@ class App(EncounterScreens):
         refresh()
 
     def page_preferences(self, _):
-        self.heading("App Settings")
-        station = self.button(
-            "Weight & Height Station",
-            lambda: self.go("scale"),
-            icon="weight",
-        )
-        css_class(station, "outline-action")
-        self.content.add(station)
+        self.top_state.set_text(self.t("Settings"))
+        teal = "#37c2b5" if getattr(self, "dark", False) else "#08766d"
+        layout = getattr(self, "pref_category", "general")
+        if layout not in [key for key, _, _ in PREF_CATEGORIES]:
+            layout = "general"
 
-        def change(k, v):
-            self.pref[k] = v
+        page = css_class(box(True, 0), "prefs-page")
+        page.set_hexpand(True)
+        page.set_vexpand(True)
+        self.content.add(page)
+
+        heading = box(True, 1)
+        heading.set_margin_bottom(6)
+        heading.add(label(self.t("Settings"), "prefs-title", False))
+        heading.add(
+            label(
+                self.t(
+                    "Configure the AMAR Field Unit, display and application preferences."
+                ),
+                "prefs-sub",
+            )
+        )
+        page.add(heading)
+
+        body = box(spacing=14)
+        body.set_hexpand(True)
+        body.set_vexpand(True)
+        page.add(body)
+
+        sidebar = css_class(box(True, 2), "prefs-sidebar")
+        sidebar.set_size_request(228, -1)
+        sidebar.set_valign(Gtk.Align.FILL)
+        body.pack_start(sidebar, False, False, 0)
+
+        def change(key, value):
+            self.pref[key] = value
             self.store.put("preferences", self.pref)
             self.apply_theme()
-            if k == "sound_volume":
+            if key == "sound_volume":
                 self.tone("saved")
-            if k == "language":
+            if key == "language":
                 self.set_direction()
                 self.resume_button.set_label(self.t("Return to Encounter"))
                 GLib.idle_add(lambda: (self.show("preferences"), False)[1])
+            if key == "theme":
+                GLib.idle_add(lambda: (self.show("preferences"), False)[1])
 
-        self.select(
-            "Theme",
-            ["System", "Light", "Dark"],
-            self.pref.get("theme", "Light"),
-            lambda v: change("theme", v),
+        card = Gtk.ScrolledWindow()
+        css_class(card, "prefs-card")
+        card.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        card.set_overlay_scrolling(False)
+        card.set_kinetic_scrolling(True)
+        card.set_hexpand(True)
+        card.set_vexpand(True)
+        self.prefs_card = card
+        body.pack_start(card, True, True, 0)
+
+        stack = Gtk.Stack()
+        stack.set_transition_type(
+            Gtk.StackTransitionType.CROSSFADE
+            if getattr(self, "animations", True)
+            else Gtk.StackTransitionType.NONE
         )
-        self.content.add(
-            self.button(
-                self.t("Interface language")
-                + "    ·    "
-                + LANGUAGES[self.pref.get("language", "en")][0],
-                lambda: self.go("languages"),
-                icon="keyboard",
+        stack.set_transition_duration(200)
+        stack.set_vhomogeneous(False)
+        stack.set_hhomogeneous(True)
+        stack.set_hexpand(True)
+        stack.set_vexpand(True)
+        self.prefs_stack = stack
+        card.add(stack)
+
+        def page_content():
+            content = css_class(box(True, 0), "prefs-card-content")
+            content.set_hexpand(True)
+            return content
+
+        def divider():
+            rule = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+            return css_class(rule, "prefs-divider")
+
+        def section_head(icon_name, title, subtitle):
+            head = box(spacing=12)
+            image = icon_image(icon_name, 30, teal)
+            image.set_valign(Gtk.Align.START)
+            head.pack_start(image, False, False, 0)
+            words = box(True, 1)
+            words.set_hexpand(True)
+            words.add(label(self.t(title), "prefs-section-title", False))
+            words.add(label(self.t(subtitle), "prefs-section-sub"))
+            head.pack_start(words, True, True, 0)
+            return head
+
+        def row(icon_name, title, subtitle, control=None, trailing=None):
+            outer = box(True, 0)
+            line = css_class(box(spacing=12), "prefs-row")
+            line.set_valign(Gtk.Align.CENTER)
+            if icon_name == "Aa":
+                icon = label("Aa", "prefs-row-aa", False)
+            else:
+                icon = icon_image(icon_name, 26, teal)
+            icon.set_valign(Gtk.Align.CENTER)
+            icon.set_size_request(30, -1)
+            line.pack_start(icon, False, False, 0)
+            words = box(True, 1)
+            words.set_hexpand(True)
+            words.set_valign(Gtk.Align.CENTER)
+            words.add(label(self.t(title), "prefs-row-title"))
+            if subtitle:
+                words.add(label(self.t(subtitle), "prefs-row-sub"))
+            line.pack_start(words, True, True, 0)
+            if control is not None:
+                control.set_valign(Gtk.Align.CENTER)
+                line.pack_end(control, False, False, 0)
+            if trailing is not None:
+                trailing.set_valign(Gtk.Align.CENTER)
+                line.pack_end(trailing, False, False, 0)
+            outer.add(line)
+            return outer
+
+        def banner_head(icon_name, title, subtitle):
+            banner = Gtk.Overlay()
+            inner = css_class(box(spacing=14), "prefs-banner")
+            css_class(inner, "prefs-banner-content")
+            inner.set_valign(Gtk.Align.CENTER)
+            holder = css_class(box(), "prefs-banner-icon")
+            holder.set_size_request(48, 48)
+            holder.set_valign(Gtk.Align.CENTER)
+            holder.set_halign(Gtk.Align.CENTER)
+            icon = icon_image(icon_name, 26, "#08766d")
+            icon.set_halign(Gtk.Align.CENTER)
+            icon.set_valign(Gtk.Align.CENTER)
+            holder.pack_start(icon, True, True, 0)
+            inner.pack_start(holder, False, False, 0)
+            words = box(True, 1)
+            words.set_hexpand(True)
+            words.set_valign(Gtk.Align.CENTER)
+            words.add(label(self.t(title), "prefs-banner-title", False))
+            words.add(label(self.t(subtitle), "prefs-banner-sub"))
+            inner.pack_start(words, True, True, 0)
+            banner.add(inner)
+
+            waves = Gtk.DrawingArea()
+            waves.set_halign(Gtk.Align.FILL)
+            waves.set_valign(Gtk.Align.FILL)
+            waves.set_hexpand(True)
+            waves.set_vexpand(True)
+
+            def draw_waves(widget, cr):
+                w = widget.get_allocated_width()
+                h = widget.get_allocated_height()
+                if w < 4 or h < 4:
+                    return False
+                radius = 16
+                cr.new_sub_path()
+                cr.arc(w - radius, radius, radius, -math.pi / 2, 0)
+                cr.arc(w - radius, h - radius, radius, 0, math.pi / 2)
+                cr.arc(radius, h - radius, radius, math.pi / 2, math.pi)
+                cr.arc(radius, radius, radius, math.pi, math.pi * 1.5)
+                cr.close_path()
+                cr.clip()
+                cr.move_to(w * 0.58, h)
+                cr.curve_to(w * 0.70, h * 0.52, w * 0.86, h * 0.88, w, h * 0.45)
+                cr.line_to(w, h)
+                cr.close_path()
+                cr.set_source_rgba(0.0, 0.17, 0.15, 0.14)
+                cr.fill()
+                cr.move_to(w * 0.72, 0)
+                cr.curve_to(w * 0.77, h * 0.34, w * 0.90, h * 0.22, w, h * 0.48)
+                cr.line_to(w, 0)
+                cr.close_path()
+                cr.set_source_rgba(1, 1, 1, 0.07)
+                cr.fill()
+                cr.set_line_width(1.2)
+                cr.move_to(w * 0.63, h * 0.86)
+                cr.curve_to(w * 0.77, h * 0.58, w * 0.89, h * 0.72, w * 1.01, h * 0.20)
+                cr.set_source_rgba(1, 1, 1, 0.14)
+                cr.stroke()
+                return False
+
+            waves.connect("draw", draw_waves)
+            banner.add_overlay(waves)
+            return banner
+
+        def setting_card(icon_name, title, subtitle, control):
+            card = css_class(box(spacing=12), "prefs-setting-card")
+            card.set_hexpand(True)
+            holder = css_class(box(), "prefs-setting-icon")
+            holder.set_size_request(48, 48)
+            holder.set_valign(Gtk.Align.CENTER)
+            if icon_name == "Aa":
+                glyph = label("Aa", "prefs-setting-aa", False)
+                glyph.set_halign(Gtk.Align.CENTER)
+                glyph.set_valign(Gtk.Align.CENTER)
+                holder.pack_start(glyph, True, True, 0)
+            else:
+                image = icon_image(icon_name, 24, teal)
+                image.set_halign(Gtk.Align.CENTER)
+                image.set_valign(Gtk.Align.CENTER)
+                holder.pack_start(image, True, True, 0)
+            card.pack_start(holder, False, False, 0)
+            words = box(True, 0)
+            words.set_hexpand(True)
+            words.set_valign(Gtk.Align.CENTER)
+            words.add(label(self.t(title), "prefs-setting-title", False))
+            words.add(label(self.t(subtitle), "prefs-setting-sub"))
+            card.pack_start(words, True, True, 0)
+            if control is not None:
+                control.set_valign(Gtk.Align.CENTER)
+                card.pack_end(control, False, False, 0)
+            return card
+
+        def dropdown(choices, initial, changed, width=152):
+            combo = Gtk.ComboBoxText()
+            css_class(combo, "prefs-combo")
+            values = list(choices)
+            for key in values:
+                combo.append(
+                    key,
+                    self.t(choices[key])
+                    if isinstance(choices, dict)
+                    else self.t(key),
+                )
+            combo.set_active_id(initial if initial in values else values[0])
+            combo.set_size_request(width, 48)
+            combo.connect(
+                "changed", lambda widget: self.act(lambda: changed(widget.get_active_id()))
+            )
+            return combo
+
+        # --- General -----------------------------------------------------
+        general = css_class(page_content(), "prefs-general")
+        general.add(
+            banner_head(
+                "gear",
+                "General Settings",
+                "Basic application and display preferences.",
             )
         )
-        self.select(
-            "Text size",
+        general_cards = box(True, 6)
+        general_cards.set_margin_top(6)
+        general.add(general_cards)
+
+        station = Gtk.Button()
+        station.set_size_request(-1, 48)
+        station.set_valign(Gtk.Align.CENTER)
+        css_class(station, "prefs-control")
+        css_class(station, "prefs-outline")
+        css_class(station, "prefs-configure")
+        station_inner = box(spacing=8)
+        station_inner.set_valign(Gtk.Align.CENTER)
+        station_inner.pack_start(icon_image("gear", 18, teal), False, False, 0)
+        station_inner.pack_start(
+            label(self.t("Configure"), "prefs-configure-text", False),
+            False,
+            False,
+            0,
+        )
+        station_inner.pack_start(
+            icon_image("chevron-right", 16, teal), False, False, 0
+        )
+        station.add(station_inner)
+        station.get_accessible().set_name(self.t("Weight & Height Station"))
+        station.set_tooltip_text(self.t("Weight & Height Station"))
+        station.connect(
+            "clicked",
+            lambda *_: (self.tone("tap"), self.act(lambda: self.go("scale")))[1],
+        )
+        general_cards.add(
+            setting_card(
+                "weight",
+                "Weight & Height Station",
+                "Connect and configure the measurement station",
+                station,
+            )
+        )
+
+        theme_box = css_class(box(spacing=0), "prefs-segment")
+        self.theme_buttons = {}
+        theme_buttons = self.theme_buttons
+        for key, icon_name in (
+            ("System", "monitor"),
+            ("Light", "sun"),
+            ("Dark", "moon"),
+        ):
+            segment = Gtk.Button()
+            css_class(segment, "prefs-seg")
+            segment.set_size_request(-1, 48)
+            inner = box(spacing=6)
+            inner.set_valign(Gtk.Align.CENTER)
+            segment_icon = icon_image(icon_name, 16, teal)
+            segment_icon.set_valign(Gtk.Align.CENTER)
+            inner.pack_start(segment_icon, False, False, 0)
+            inner.pack_start(label(self.t(key), None, False), False, False, 0)
+            segment.add(inner)
+            caption = self.t(key)
+            segment.get_accessible().set_name(caption)
+            segment.set_tooltip_text(caption)
+            segment.connect(
+                "clicked", lambda *_, value=key: change("theme", value)
+            )
+            theme_box.pack_start(segment, True, True, 0)
+            theme_buttons[key] = (segment, segment_icon, icon_name)
+        current_theme = self.pref.get("theme", "Light")
+        for key, (segment, segment_icon, icon_name) in theme_buttons.items():
+            active = key == current_theme
+            if active:
+                css_class(segment, "prefs-seg-active")
+            segment_icon.set_from_pixbuf(
+                icon_pixels(
+                    icon_name, 16, "#ffffff" if active else teal
+                )
+            )
+        general_cards.add(
+            setting_card(
+                "sun",
+                "Display Theme",
+                "Choose system or light/dark appearance",
+                theme_box,
+            )
+        )
+
+        language_code = self.pref.get("language", "en")
+        language_name = LANGUAGES[language_code][0].split(" · ")[0]
+        language = self.button(
+            language_name,
+            lambda: self.go("languages"),
+            icon="chevron-down",
+            literal=True,
+        )
+        language.set_image_position(Gtk.PositionType.RIGHT)
+        css_class(language, "prefs-control")
+        css_class(language, "prefs-dropdown")
+        language.set_size_request(148, 48)
+        child = language.get_child()
+        if isinstance(child, Gtk.Label):
+            child.set_line_wrap(False)
+            child.set_ellipsize(Pango.EllipsizeMode.END)
+            child.set_max_width_chars(16)
+        language.get_accessible().set_name(self.t("Interface language"))
+        language.set_tooltip_text(self.t("Interface language"))
+        general_cards.add(
+            setting_card(
+                "keyboard",
+                "Interface Language",
+                "Language for the application interface",
+                language,
+            )
+        )
+
+        text_size = dropdown(
             ["Standard", "Larger"],
             self.pref.get("size", "Standard"),
-            lambda v: change("size", v),
+            lambda value: change("size", value),
+            width=140,
         )
-        sound = Gtk.CheckButton(label=self.t("Sound feedback"))
-        sound.set_active(bool(self.pref.get("sound", True)))
-        self.content.add(sound)
-        volume = self.select(
-            "Volume",
+        general_cards.add(
+            setting_card(
+                "Aa",
+                "Text Size",
+                "Adjust the size of text across the application",
+                text_size,
+            )
+        )
+
+        sound_switch = Gtk.Switch()
+        sound_switch.set_valign(Gtk.Align.CENTER)
+        sound_switch.set_halign(Gtk.Align.CENTER)
+        sound_switch.set_active(bool(self.pref.get("sound", True)))
+        sound_switch.get_accessible().set_name(self.t("Sound Feedback"))
+        sound_switch.set_tooltip_text(self.t("Sound Feedback"))
+        self.sound_switch = sound_switch
+        general_cards.add(
+            setting_card(
+                "volume-2",
+                "Sound Feedback",
+                "Play sounds for taps, actions and notifications",
+                sound_switch,
+            )
+        )
+        stack.add_named(general, "general")
+
+        # --- Notifications & Alerts --------------------------------------
+        alerts = page_content()
+        alerts.add(
+            section_head(
+                "bell",
+                "Notifications & Alerts",
+                "Sound cues, volume and alert preferences.",
+            )
+        )
+        alerts.add(divider())
+        volume = dropdown(
             list(tones.VOLUMES),
             self.pref.get("sound_volume", "Normal"),
-            lambda v: change("sound_volume", v),
+            lambda value: change("sound_volume", value),
+            width=140,
         )
-        self.text("Saves and errors always use full output.", "small")
-        groups = Gtk.Grid(column_spacing=9, row_spacing=4, column_homogeneous=True)
-        self.content.add(groups)
-        toggles = {}
+        alerts.add(
+            row(
+                "volume-2",
+                "Volume",
+                "Saves and errors always use full output.",
+                volume,
+            )
+        )
+        alerts.add(divider())
+        function_switches = []
 
         def set_function(key, active):
             selected = dict(self.pref.get("sound_functions") or {})
             selected[key] = active
             change("sound_functions", selected)
 
+        functions = Gtk.Grid(
+            column_spacing=16, row_spacing=2, column_homogeneous=True
+        )
+        functions.set_margin_top(4)
         for index, (key, text) in enumerate(tones.FUNCTIONS):
-            w = Gtk.CheckButton(label=self.t(text))
-            w.set_active(
+            item = css_class(box(spacing=8), "prefs-toggle-item")
+            item.set_hexpand(True)
+            caption = self.t(text)
+            item.pack_start(label(caption, None, False), True, True, 0)
+            toggle = Gtk.Switch()
+            toggle.set_valign(Gtk.Align.CENTER)
+            toggle.set_halign(Gtk.Align.CENTER)
+            toggle.set_active(
                 bool((self.pref.get("sound_functions") or {}).get(key, True))
             )
-            w.connect(
-                "toggled",
-                lambda widget, k=key: self.act(
+            toggle.get_accessible().set_name(caption)
+            toggle.connect(
+                "notify::active",
+                lambda widget, _spec, k=key: self.act(
                     lambda: set_function(k, widget.get_active())
                 ),
             )
-            groups.attach(w, index % 2, index // 2, 1, 1)
-            toggles[key] = w
-
-        def sound_sensitive(*_):
-            on = sound.get_active()
-            works = bool(self.hw.buzzer.volume_supported)
-            volume.set_sensitive(on and works)
-            for widget in toggles.values():
-                widget.set_sensitive(on)
-
-        def sound_changed(widget):
-            change("sound", widget.get_active())
-            sound_sensitive()
-            if widget.get_active():
-                self.tone("saved")
-
-        sound.connect("toggled", sound_changed)
-        sound_sensitive()
+            item.pack_end(toggle, False, False, 0)
+            functions.attach(item, index % 2, index // 2, 1, 1)
+            function_switches.append(toggle)
+        alerts.add(functions)
         if not self.hw.buzzer.volume_supported:
-            self.text("This buzzer output has no volume control.", "small")
-        self.select(
-            "Camera quality",
+            note = box(True, 0)
+            note.set_margin_top(4)
+            note.add(
+                label(
+                    self.t("This buzzer output has no volume control."),
+                    "prefs-footnote",
+                )
+            )
+            alerts.add(note)
+        stack.add_named(alerts, "alerts")
+
+        # --- Media -------------------------------------------------------
+        media = page_content()
+        media.add(
+            section_head(
+                "camera",
+                "Media",
+                "Camera and spoken-language preferences.",
+            )
+        )
+        media.add(divider())
+        quality = dropdown(
             ["Standard", "High"],
             self.pref.get("quality", "High"),
-            lambda v: change("quality", v),
+            lambda value: change("quality", value),
+            width=140,
         )
-        self.select(
-            "Audio language",
+        media.add(
+            row(
+                "camera",
+                "Camera quality",
+                "Resolution and compression for captured photos.",
+                quality,
+            )
+        )
+        media.add(divider())
+        audio_language = dropdown(
             LANGS,
             self.pref.get("audio_language", "en"),
-            lambda v: change("audio_language", v),
+            lambda value: change("audio_language", value),
+            width=148,
         )
-        self.text(
-            "Each encounter requires its own recording consent. Operator accounts are reserved for a later release.",
-            "small",
+        media.add(
+            row(
+                "mic",
+                "Audio language",
+                "Spoken language processed for encounter audio.",
+                audio_language,
+            )
         )
+        stack.add_named(media, "media")
+
+        # --- Data & Records ----------------------------------------------
+        data = page_content()
+        data.add(
+            section_head(
+                "database",
+                "Data & Records",
+                "Saved patients and local encounter records on this tab.",
+            )
+        )
+        data.add(divider())
+        records = self.button(
+            "Open Patient Records",
+            lambda: self.go("patients", "records"),
+            icon="folder-user",
+        )
+        css_class(records, "prefs-control")
+        css_class(records, "prefs-outline")
+        data.add(
+            row(
+                "database",
+                "Patient Records",
+                "Search saved patients and review their visits on this tab.",
+                records,
+            )
+        )
+        data.add(divider())
+        info = css_class(box(True, 2), "prefs-info-card")
+        info.set_margin_top(8)
+        info.add(label(self.t("Local records"), "prefs-info-title"))
+        info.add(
+            label(
+                self.t(
+                    "Encounter data and original media remain on this tab until they are released to the gateway."
+                ),
+                "prefs-info-text",
+            )
+        )
+        data.add(info)
+        stack.add_named(data, "data")
+
+        # --- Users & Access ----------------------------------------------
+        access = page_content()
+        access.add(
+            section_head(
+                "users",
+                "Users & Access",
+                "Consent and operator access on the AMAR Field Unit.",
+            )
+        )
+        access.add(divider())
+        consent = css_class(box(True, 2), "prefs-info-card")
+        consent.set_margin_top(8)
+        consent.add(label(self.t("Consent and accounts"), "prefs-info-title"))
+        consent.add(
+            label(
+                self.t(
+                    "Each encounter requires its own recording consent. Operator accounts are reserved for a later release."
+                ),
+                "prefs-info-text",
+            )
+        )
+        access.add(consent)
+        stack.add_named(access, "access")
+
+        # --- About -------------------------------------------------------
+        about = page_content()
+        about.add(
+            section_head(
+                "info",
+                "About",
+                "Application information and maintenance options.",
+            )
+        )
+        about.add(divider())
+
+        def version_value():
+            value = label("AMAR Tab " + VERSION, "prefs-row-sub", False)
+            value.set_valign(Gtk.Align.CENTER)
+            return value
+
+        about.add(
+            row(
+                "layers",
+                "Application Version",
+                "Module 2 — Operator Display",
+                version_value(),
+            )
+        )
+        about.add(divider())
 
         developer_body = box(True, 6)
         css_class(developer_body, "developer-body")
@@ -2292,9 +3018,81 @@ class App(EncounterScreens):
         css_class(self.kiosk_toggle, "outline-action")
         developer_body.add(self.kiosk_toggle)
         self.developer_body = developer_body
-        self.content.add(
-            self.disclosure("Developer options", developer_body, style="developer-options")
+        disclosure = self.disclosure(
+            "Developer options", developer_body, style="developer-options"
         )
+        disclosure.set_margin_top(6)
+        about.add(disclosure)
+        stack.add_named(about, "about")
+
+        # --- Sidebar navigation ------------------------------------------
+        self.pref_nav = {}
+        nav_box = box(True, 1)
+        sidebar.pack_start(nav_box, False, True, 0)
+        for index, (key, title, icon_name) in enumerate(PREF_CATEGORIES):
+            if index:
+                rule = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+                css_class(rule, "prefs-nav-sep")
+                nav_box.pack_start(rule, False, True, 0)
+            nav = Gtk.Button()
+            css_class(nav, "prefs-nav")
+            nav.set_size_request(-1, 48)
+            nav_row = box(spacing=12)
+            nav_row.set_valign(Gtk.Align.CENTER)
+            nav_icon = icon_image(icon_name, 22, teal)
+            nav_icon.set_valign(Gtk.Align.CENTER)
+            nav_label = label(self.t(title), None, False)
+            nav_label.set_valign(Gtk.Align.CENTER)
+            nav_row.pack_start(nav_icon, False, False, 0)
+            nav_row.pack_start(nav_label, False, False, 0)
+            nav.add(nav_row)
+            caption = self.t(title)
+            nav.get_accessible().set_name(caption)
+            nav.set_tooltip_text(caption)
+            nav.connect("clicked", lambda *_, k=key: select_category(k))
+            nav_box.pack_start(nav, False, True, 0)
+            self.pref_nav[key] = (nav, nav_icon, nav_label, icon_name)
+
+        back = self.button("Back", self.back, icon="back")
+        css_class(back, "prefs-back")
+        back.set_size_request(136, 48)
+        back.set_halign(Gtk.Align.START)
+        back.set_margin_top(6)
+        sidebar.pack_end(back, False, False, 0)
+
+        def select_category(key):
+            self.pref_category = key
+            stack.set_visible_child_name(key)
+            for name, (nav, nav_icon, nav_label, icon_name) in self.pref_nav.items():
+                context = nav.get_style_context()
+                active = name == key
+                context.remove_class("prefs-nav-active")
+                if active:
+                    context.add_class("prefs-nav-active")
+                nav_icon.set_from_pixbuf(
+                    icon_pixels(icon_name, 22, "#ffffff" if active else teal)
+                )
+            card.get_vadjustment().set_value(0)
+
+        def sync_sound():
+            on = sound_switch.get_active()
+            works = bool(self.hw.buzzer.volume_supported)
+            volume.set_sensitive(on and works)
+            for widget in function_switches:
+                widget.set_sensitive(on)
+
+        def sound_changed(*_):
+            change("sound", sound_switch.get_active())
+            sync_sound()
+            if sound_switch.get_active():
+                self.tone("saved")
+
+        sound_switch.connect("notify::active", sound_changed)
+        sync_sound()
+        # Gtk.Stack ignores set_visible_child_name() until its pages are shown;
+        # show the stack pages first so the preserved category is restored.
+        stack.show_all()
+        select_category(layout)
 
     def disclosure(self, title, body, style=None, arrow_color=None):
         """Touch-friendly disclosure: the whole header row toggles its body."""
@@ -2338,8 +3136,13 @@ class App(EncounterScreens):
         """Scroll just enough to bring an opened disclosure body into view."""
         if not body.get_visible():
             return False
-        adj = self.scroll.get_vadjustment()
-        _, y = body.translate_coordinates(self.content, 0, 0)
+        if self.screen == "preferences":
+            target = self.prefs_card
+            _, y = body.translate_coordinates(target, 0, 0)
+        else:
+            target = self.scroll
+            _, y = body.translate_coordinates(self.content, 0, 0)
+        adj = target.get_vadjustment()
         height = body.get_allocated_height() or body.get_preferred_height()[0]
         needed = y + height + 12 - adj.get_page_size()
         if needed > adj.get_value():

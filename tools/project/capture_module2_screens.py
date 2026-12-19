@@ -112,7 +112,11 @@ def main():
             capture_png(out / (name + ".png"))
             print("captured", name, flush=True)
             # Long pages continue below the fold; record the bottom as well.
-            adj = app.scroll.get_vadjustment()
+            adj = (
+                app.prefs_card.get_vadjustment()
+                if app.screen == "preferences"
+                else app.scroll.get_vadjustment()
+            )
             if scroll and adj.get_upper() > adj.get_page_size() + 1:
                 adj.set_value(adj.get_upper() - adj.get_page_size())
                 settle(0.25)
@@ -159,11 +163,13 @@ def main():
             assert captured, name
 
         def field(name):
-            return next(
-                w
-                for w in children(app.content)
-                if isinstance(w, Gtk.Entry) and w.get_placeholder_text() == name
-            )
+            for w in children(app.content):
+                if isinstance(w, Gtk.Entry) and (
+                    w.get_accessible().get_name() == name
+                    or w.get_placeholder_text() == name
+                ):
+                    return w
+            raise AssertionError("Missing field: " + name)
 
         def combo(value):
             for w in children(app.content):
@@ -195,7 +201,7 @@ def main():
         full.set_text("Example Visitor")
         snap("letter-keyboard")
         field("Age in years").set_text("34")
-        combo("Prefer not to say")
+        click("Male")
         app.keyboard.show(field("Phone (optional)"), True, "en")
         settle()
         click("+", app.keys)
@@ -339,6 +345,23 @@ def main():
         click("System Settings")
         assert app.screen == "preferences", app.screen
         snap("settings")
+        for category, stem in (
+            ("Notifications & Alerts", "settings-alerts"),
+            ("Media", "settings-media"),
+            ("Data & Records", "settings-data"),
+            ("Users & Access", "settings-access"),
+            ("About", "settings-about"),
+        ):
+            click(category)
+            snap(stem)
+        click("Developer options", app.content)
+        pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+        pointer.warp(Gdk.Screen.get_default(), 1, 1)
+        for popup in Gtk.Window.list_toplevels():
+            if popup is not app.window and popup.get_visible():
+                popup.hide()
+        snap("settings-about-expanded")
+        click("General")
         click("Weight & Height Station")
         snap("weight-station-offline")
         worker.live = dict(

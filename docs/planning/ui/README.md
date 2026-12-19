@@ -14,6 +14,8 @@ does not need to search other folders or repositories.
 | `module2-tab/camera-permission.png` | `AMAR Camera Permission Screen.png` | Camera permission/consent screen reference for the Module 2 kiosk. |
 | `module2-tab/registration-camera-interface.png` | `AMAR Registration Camera Interface.png` | Patient registration camera interface reference for the Module 2 kiosk. |
 | `module2-tab/AMAR Field Unit System Settings.png` | `AMAR Field Unit System Settings.png` | Device & System Settings layout reference for the Module 2 kiosk (one integrated AMAR Field Unit panel, System Information card and four-action bottom bar). |
+| `module2-tab/Modern AMAR General Settings Interface.png` | `Modern AMAR General Settings Interface.png` | App Settings layout reference for the Module 2 kiosk (fixed six-category sidebar, compact teal General Settings banner and five preference cards with station, display theme, interface language, text size and sound feedback controls). |
+| `module2-tab/AMAR Add New Patient Keyboard Screen.png` | `AMAR Add New Patient Keyboard Screen.png` | Add New Patient form and on-screen keyboard reference for the Module 2 kiosk (Full name, side-by-side Age and Phone fields, Sex option cards, Patient photo and Gboard-style keyboard rows). |
 
 Implementation and design notes: [UI workflow specification](../AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md),
 [Module 2 tab guide](../../../Module2_Tab/README.md) and

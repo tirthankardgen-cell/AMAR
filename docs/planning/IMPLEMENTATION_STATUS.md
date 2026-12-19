@@ -202,7 +202,50 @@ acceptance is established by this document adoption.
   it, **Exit kiosk mode** shows its confirmation and leaves a decorated window,
   **Return to kiosk mode** restores fullscreen, and **Feedback tones** opens and
   scrolls into view. Camera/sensor checks and true finger-on-glass tests remain
-  open. Body temperature, automatic capture, directory pruning and the 15 December tab
+  open. On 18 December 2026 the laptop source gained the redesigned **App
+  Settings** page matching
+  `docs/planning/ui/module2-tab/Modern AMAR General Settings Interface.png`: a
+  fixed six-category sidebar (**General**, **Notifications & Alerts**, **Media**,
+  **Data & Records**, **Users & Access**, **About**) with **Back** anchored at its
+  bottom, a fixed shared taskbar, and a right content card that owns the only
+  vertical scrollbar. Existing settings, handlers, persistence, localization and
+  the **Developer options** disclosure were preserved; no pagination or **Next**
+  control exists. CSS transitions and the category cross-fade respect
+  `gtk-enable-animations=false`. Module 2 syntax checks, the 87 unit tests, the
+  full WSL2 GTK `kiosk_flow` run and the 58-image offscreen 1024 x 600 capture
+  driver passed; a 1024 x 560 probe confirmed the right card scrolls while the
+  outer page does not. The General category was then refined to a compact teal
+  **General Settings** banner with a tonal wave accent and five individually
+  separated white preference cards matching the supplied card reference, with
+  the content fitting without a right-card scrollbar at 1024 x 600. The **Add
+  New Patient** and **Edit patient** forms were also redesigned on 18 December
+  to match `docs/planning/ui/module2-tab/AMAR Add New Patient Keyboard Screen.png`:
+  a top-left **Back** beside the heading, **Full name** with user icon, side-by-side
+  **Age in years** (calendar icon) and **Phone (optional)** (phone icon), **Sex**
+  as three equal rounded **Male** / **Female** / **Other** option cards with a
+  pale-teal selected state, and the existing optional **Patient photo** flow below.
+  The on-screen keyboard was rebuilt with Gboard-style letter rows, Backspace,
+  teal Enter and Done, Shift, `?123` / `ABC`, punctuation, a wide Space labelled
+  with the active language, a Hide keyboard key, numeric layouts for Age/Phone and
+  native-script rows for the other 22 languages; focusing a field scrolls it into
+  view while the footer Save stays accessible. Field labels, placeholders,
+  accessible names, draft persistence, validation, camera return and Save/Back
+  routing were preserved. The [18 December gallery](../../artifacts/screenshots/module2/2026-12-18/README.md)
+  records seven light-theme App Settings category captures plus Add New Patient,
+  letter-keyboard, numeric-keyboard and Edit patient captures. A WSL dark/Larger
+  probe rendered the patient form, numeric keyboard and General settings without
+  clipping. Later on 18 December 2026 the tab received release
+  `712f00bc8656c55593a2` (110 source files, SHA-256 verified) through Module 1's
+  jump path (`192.168.137.88` -> `10.73.1.25:22`), the `/home/pi/Desktop/AMAR_Tab`
+  symlink switched from `207c45cd19cbb6b6dedf`, and the kiosk `app.py` restarted
+  as pid 1937 while `lightdm` stayed active. Physical-tab 1024 x 600 `grim`
+  captures showed the new **General Settings** banner and five cards and the new
+  **Add New Patient** form and keyboard; virtual touch injection opened **Device
+  & System Settings**, **App Settings** and **Add New Patient**. These screens
+  remain **Implemented but not fully verified** on the physical tab: true
+  finger-on-glass touch, camera, audio, buzzer and full field acceptance stay
+  open. Body
+  temperature, automatic capture, directory pruning and the 15 December tab
   release are **Implemented but not fully verified**. The tab, the Module 0
   dashboard and AMAR Connect display the MLX90614 reading as **Body temperature**
   in Fahrenheit while `object_c` stays in Celsius on the wire, in SQLite and in
@@ -241,6 +284,16 @@ acceptance is established by this document adoption.
   The single INA219 is now allocated to the Module 1 pack, so the tab has no
   battery monitor. Verify its actual screen/processor load and the regulator
   ratings.
+  On 18 December 2026 local source added automatic clock alignment: Module 1
+  `live` returns its UTC time, the tab measures the offset from the `live`
+  round trip, uses aligned timestamps for new captures, and shifts unaccepted
+  local sessions, events, pending capture requests and the active audio chunk
+  when the offset changes, requeueing captures that now fall inside the session.
+  Module 2 unit tests pass locally; real tab-to-Module 1 automatic correction
+  and the speech flow after a skewed boot remain to be verified after a source
+  deployment. Earlier manual clock correction restored live Bengali
+  transcription on the tab, but the local safeguard changes are not yet
+  synchronized to either Pi.
   [Tab wiring](../hardware/MODULE2_TAB_WIRING.md)
 
 - **Module 3 — ESP32 weight and height station.** Firmware is **Implemented

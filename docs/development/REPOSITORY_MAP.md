@@ -112,16 +112,21 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/icons/amar-icon.png` | AMAR cross app icon used in the kiosk header, derived from the project favicon. |
 | `Module2_Tab/icons/amar-logo.png` | AMAR logo with tagline and ECG line shown on the startup splash. |
 | `Module2_Tab/icons/back.svg` | SVG UI icon: back navigation arrow (Lucide, bundled offline). |
+| `Module2_Tab/icons/bell.svg` | SVG UI icon: notifications and alerts settings category (Lucide, bundled offline). |
 | `Module2_Tab/icons/bp.svg` | SVG UI icon: blood-pressure test card (Lucide, bundled offline). |
 | `Module2_Tab/icons/calendar.svg` | SVG UI icon: calendar and record-again action (Lucide, bundled offline). |
 | `Module2_Tab/icons/camera.svg` | SVG UI icon: camera capture action (Lucide, bundled offline). |
 | `Module2_Tab/icons/check.svg` | SVG UI icon: confirmation / saved state (Lucide, bundled offline). |
-| `Module2_Tab/icons/chevron-down.svg` | SVG UI icon: dropdown chevron (Lucide, bundled offline). |
+| `Module2_Tab/icons/chevron-down.svg` | SVG UI icon: dropdown chevron and hide-keyboard action (Lucide, bundled offline). |
+| `Module2_Tab/icons/chevron-right.svg` | SVG UI icon: forward navigation chevron on settings actions (Lucide, bundled offline). |
 | `Module2_Tab/icons/chevron.svg` | SVG UI icon: navigation chevron (Lucide, bundled offline). |
+| `Module2_Tab/icons/circle.svg` | SVG UI icon: other sex option icon (Lucide, bundled offline). |
 | `Module2_Tab/icons/clock.svg` | SVG UI icon: time and history (Lucide, bundled offline). |
 | `Module2_Tab/icons/cloud.svg` | SVG UI icon: cloud sync state (Lucide, bundled offline). |
 | `Module2_Tab/icons/database.svg` | SVG UI icon: local storage and system information (Lucide, bundled offline). |
 | `Module2_Tab/icons/delete.svg` | SVG UI icon: delete action (Lucide, bundled offline). |
+| `Module2_Tab/icons/enter.svg` | SVG UI icon: keyboard enter key (Lucide, bundled offline). |
+| `Module2_Tab/icons/female.svg` | SVG UI icon: female sex option icon (Lucide, bundled offline). |
 | `Module2_Tab/icons/file-text.svg` | SVG UI icon: document capture permission row (Lucide, bundled offline). |
 | `Module2_Tab/icons/flask.svg` | SVG UI icon: laboratory result / measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/folder-user.svg` | SVG UI icon: patient records directory (Lucide, bundled offline). |
@@ -130,6 +135,7 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/icons/grid.svg` | SVG UI icon: camera framing grid overlay (Lucide, bundled offline). |
 | `Module2_Tab/icons/height.svg` | SVG UI icon: height measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/hr.svg` | SVG UI icon: heart-rate measurement (Lucide, bundled offline). |
+| `Module2_Tab/icons/info.svg` | SVG UI icon: about and information settings category (Lucide, bundled offline). |
 | `Module2_Tab/icons/keyboard.svg` | SVG UI icon: on-screen keyboard and language input (Lucide, bundled offline). |
 | `Module2_Tab/icons/layers.svg` | SVG UI icon: layers / summary card and system information (Lucide, bundled offline). |
 | `Module2_Tab/icons/map-pin.svg` | SVG UI icon: location and GPS state (Lucide, bundled offline). |
@@ -137,17 +143,23 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/icons/minus.svg` | SVG UI icon: unavailable / neutral module status (Lucide, bundled offline). |
 | `Module2_Tab/icons/monitor-off.svg` | SVG UI icon: disconnected main-unit status with diagonal strike (Lucide, bundled offline). |
 | `Module2_Tab/icons/monitor.svg` | SVG UI icon: main-unit monitoring and display-unit status (Lucide, bundled offline). |
+| `Module2_Tab/icons/moon.svg` | SVG UI icon: dark display theme choice (Lucide, bundled offline). |
 | `Module2_Tab/icons/notes.svg` | SVG UI icon: operator notes (Lucide, bundled offline). |
+| `Module2_Tab/icons/phone.svg` | SVG UI icon: phone number field icon (Lucide, bundled offline). |
 | `Module2_Tab/icons/play.svg` | SVG UI icon: start recording / resume (Lucide, bundled offline). |
 | `Module2_Tab/icons/records.svg` | SVG UI icon: patient records (Lucide, bundled offline). |
 | `Module2_Tab/icons/screening.svg` | SVG UI icon: start screening action (Lucide, bundled offline). |
 | `Module2_Tab/icons/settings.svg` | SVG UI icon: app settings / system settings (Lucide, bundled offline). |
 | `Module2_Tab/icons/shield-check.svg` | SVG UI icon: camera privacy assurance row (Lucide, bundled offline). |
-| `Module2_Tab/icons/shift.svg` | SVG UI icon: next/previous navigation (Lucide, bundled offline). |
+| `Module2_Tab/icons/shift.svg` | SVG UI icon: next/previous navigation and keyboard shift key (Lucide, bundled offline). |
+| `Module2_Tab/icons/smile.svg` | SVG UI icon: keyboard punctuation/symbols key (Lucide, bundled offline). |
 | `Module2_Tab/icons/spo2.svg` | SVG UI icon: SpO2 measurement (Lucide, bundled offline). |
+| `Module2_Tab/icons/sun.svg` | SVG UI icon: light and display appearance theme choice (Lucide, bundled offline). |
 | `Module2_Tab/icons/sync.svg` | SVG UI icon: synchronization and refresh state (Lucide, bundled offline). |
 | `Module2_Tab/icons/target.svg` | SVG UI icon: aiming light and calibration target (Lucide, bundled offline). |
 | `Module2_Tab/icons/temp.svg` | SVG UI icon: temperature measurement (Lucide, bundled offline). |
+| `Module2_Tab/icons/user.svg` | SVG UI icon: patient name field and selected sex option icon (Lucide, bundled offline). |
+| `Module2_Tab/icons/users.svg` | SVG UI icon: users and access settings category (Lucide, bundled offline). |
 | `Module2_Tab/icons/volume-2.svg` | SVG UI icon: buzzer/audio on (Lucide, bundled offline). |
 | `Module2_Tab/icons/volume-x.svg` | SVG UI icon: buzzer/audio muted (Lucide, bundled offline). |
 | `Module2_Tab/icons/weight.svg` | SVG UI icon: weight measurement (Lucide, bundled offline). |
@@ -453,8 +465,9 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/planning/ui/brand/amar-app-icon.png` | Source square AMAR app icon/favicon; input to favicon, Next.js app icons and PWA icons (original: amar-favicon.png). |
 | `docs/planning/ui/brand/amar-lockup-ecg.png` | Source AMAR name lockup with ECG accent; input to brand assets and social preview (original: AMAR Medical Logo with ECG Accent.png). |
 | `docs/planning/ui/brand/amar-wordmark.png` | Source AMAR+ Medical Technology wordmark with cross; input to AMAR-Connect scripts/generate-brand-assets.mjs and the root README logo (original: AMAR+ Medical Technology Logo.png). |
+| `docs/planning/ui/module2-tab/AMAR Add New Patient Keyboard Screen.png` | Supplied Module 2 Add New Patient form and on-screen keyboard reference render (Full name, side-by-side Age and Phone fields, Sex option cards and Gboard-style keyboard rows). |
 | `docs/planning/ui/module2-tab/AMAR Field Unit System Settings.png` | Supplied Module 2 Device & System Settings reference render (AMAR Field Unit panel, System Information card and bottom action bar). |
-| `docs/planning/ui/module2-tab/Modern AMAR General Settings Interface.png` | Supplied Module 2 General Settings reference render (section sidebar, General Settings card with station, display theme, interface language, text size and sound feedback controls). |
+| `docs/planning/ui/module2-tab/Modern AMAR General Settings Interface.png` | Supplied Module 2 General Settings reference render (section sidebar, compact teal General Settings banner and five preference cards with station, display theme, interface language, text size and sound feedback controls). |
 | `docs/planning/ui/module2-tab/camera-permission.png` | Supplied Module 2 camera permission/consent screen reference render (original: AMAR Camera Permission Screen.png). |
 | `docs/planning/ui/module2-tab/hardware-diagnostics.png` | Supplied Module 2 Tab Hardware diagnostics reference render (original: Tab Hardware Diagnostics Dashboard.png). |
 | `docs/planning/ui/module2-tab/kiosk-dashboard.png` | Supplied Module 2 kiosk home-screen reference render (original: AMAR Screening Kiosk Dashboard.png). |
@@ -725,6 +738,18 @@ Tracked evidence summaries and the allowlisted Module 2 kiosk screenshot galleri
 | `artifacts/screenshots/module2/2026-12-17/weight-station-live.png` | Module 2 kiosk capture (17 December 2026) of the live weight station screen. |
 | `artifacts/screenshots/module2/2026-12-17/weight-station-offline-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled offline weight station screen. |
 | `artifacts/screenshots/module2/2026-12-17/weight-station-offline.png` | Module 2 kiosk capture (17 December 2026) of the offline weight station screen. |
+| `artifacts/screenshots/module2/2026-12-18/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 18 December 2026. |
+| `artifacts/screenshots/module2/2026-12-18/edit-patient.png` | Module 2 kiosk capture (18 December 2026) of the patient edit form. |
+| `artifacts/screenshots/module2/2026-12-18/keyboard.png` | Module 2 kiosk capture (18 December 2026) of the on-screen keyboard. |
+| `artifacts/screenshots/module2/2026-12-18/letter-keyboard.png` | Module 2 kiosk capture (18 December 2026) of the letter keyboard layout. |
+| `artifacts/screenshots/module2/2026-12-18/registration.png` | Module 2 kiosk capture (18 December 2026) of the patient registration form. |
+| `artifacts/screenshots/module2/2026-12-18/settings-about-expanded.png` | Module 2 kiosk capture (18 December 2026) of the app settings About category with Developer options expanded. |
+| `artifacts/screenshots/module2/2026-12-18/settings-about.png` | Module 2 kiosk capture (18 December 2026) of the app settings About category. |
+| `artifacts/screenshots/module2/2026-12-18/settings-access.png` | Module 2 kiosk capture (18 December 2026) of the app settings Users & Access category. |
+| `artifacts/screenshots/module2/2026-12-18/settings-alerts.png` | Module 2 kiosk capture (18 December 2026) of the app settings Notifications & Alerts category. |
+| `artifacts/screenshots/module2/2026-12-18/settings-data.png` | Module 2 kiosk capture (18 December 2026) of the app settings Data & Records category. |
+| `artifacts/screenshots/module2/2026-12-18/settings-media.png` | Module 2 kiosk capture (18 December 2026) of the app settings Media category. |
+| `artifacts/screenshots/module2/2026-12-18/settings.png` | Module 2 kiosk capture (18 December 2026) of the app settings screen. |
 | `artifacts/validation/BOM_RESEARCH_2026-11-16.md` | Tracked 16 November 2026 BOM research validation summary. |
 | `artifacts/validation/PURCHASE_BOM_2026-11-16.md` | Tracked 16 November 2026 purchase-costing validation summary. |
 
