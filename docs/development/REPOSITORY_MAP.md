@@ -435,6 +435,8 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/development/organization/2026-12-16-moves.json` | Move record for the 16 December 2026 consolidation of loose root planning, CAD and UI files (targets updated after the same-day UI/brand nesting); also records the two superseded STL exports. |
 | `docs/development/organization/2026-12-16-ui-brand-moves.json` | Move record for nesting the Module 2 UI renders into docs/planning/ui/module2-tab/ and moving the three brand source PNGs out of the root into docs/planning/ui/brand/. |
 | `docs/development/organization/2026-12-17-esp32-camera-archive.json` | Verified archive record for preserving the retired ESP32-CAM firmware and guide under archive/source-snapshots/module2-esp32-camera/. |
+| `docs/development/organization/2026-12-24-supporting-documents.json` | Placement record and checksums for the supporting project dossier and proposed pin map. |
+| `docs/hardware/AMAR_Module1_Wiring_and_Pin_Mapping.md` | Supplementary proposed Module 1 pin assignments. Check the current Module 1 wiring guide before use. |
 | `docs/hardware/MODULE-1_WIRING_GUIDE.pdf` | Printable standalone wiring guide for Module 1. |
 | `docs/hardware/MODULE-2_WIRING_GUIDE.pdf` | Printable standalone wiring guide for Module 2. |
 | `docs/hardware/MODULE1_MAIN_WIRING.md` | Module 1 (Pi 5 main unit) wiring, pin map, power/sensor connections and build notes. |
@@ -458,11 +460,12 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/planning/AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md` | Device UI workflow specification and the supplied-reference alignment notes for the Module 2 kiosk screens. |
 | `docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md` | Proposed Module 1 to Module 0 dual-connectivity implementation plan (planning only unless status says otherwise). |
 | `docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md` | Governing master project plan: requirements, architecture, modules, acceptance and appendices. Read before planning or changing work. |
+| `docs/planning/AMAR_PROJECT_DOSSIER.md` | 19 December supporting context for engineering and planning, with local access details removed. |
 | `docs/planning/AMAR_WEBSITE_ARCHITECTURE.md` | Website architecture, roles, data access and deployment plan for AMAR Connect. |
 | `docs/planning/IMPLEMENTATION_STATUS.md` | Implementation status mapping requirements to Done and verified / Implemented but not fully verified / In progress / Not started, with evidence gaps. |
 | `docs/planning/MODULE2_TAB_AUDIBLE_FEEDBACK_PLAN.md` | Plan for Module 2 tab audible cues/buzzer feedback. |
 | `docs/planning/ui/README.md` | Index explaining the supplied UI and brand reference images, their original names and placement rules by module. |
-| `docs/planning/ui/brand/amar-app-icon.png` | Source square AMAR app icon/favicon; input to favicon, Next.js app icons and PWA icons (original: amar-favicon.png). |
+| `docs/planning/ui/brand/amar-app-icon.png` | Original square AMAR app icon retained as a reference for the compact mark (original: amar-favicon.png). |
 | `docs/planning/ui/brand/amar-lockup-ecg.png` | Source AMAR name lockup with ECG accent; input to brand assets and social preview (original: AMAR Medical Logo with ECG Accent.png). |
 | `docs/planning/ui/brand/amar-wordmark.png` | Source AMAR+ Medical Technology wordmark with cross; input to AMAR-Connect scripts/generate-brand-assets.mjs and the root README logo (original: AMAR+ Medical Technology Logo.png). |
 | `docs/planning/ui/module2-tab/AMAR Add New Patient Keyboard Screen.png` | Supplied Module 2 Add New Patient form and on-screen keyboard reference render (Full name, side-by-side Age and Phone fields, Sex option cards and Gboard-style keyboard rows). |
@@ -824,7 +827,7 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/scripts/bootstrap-staff.ts` | CLI to bootstrap the existing staff admin identity and issue an invite link against the Firebase project. |
 | `AMAR-Connect/scripts/check-versions.mjs` | Checks the latest npm versions of core packages and writes the version audit report. |
 | `AMAR-Connect/scripts/download-node.mjs` | Downloads and SHA-256-verifies the pinned portable Windows Node runtime into .tools. |
-| `AMAR-Connect/scripts/generate-brand-assets.mjs` | Generates the website wordmark, ECG logo, social preview, favicon and app icons from the source PNGs in ../docs/planning/ui/brand/ using sharp. |
+| `AMAR-Connect/scripts/generate-brand-assets.mjs` | Builds the website wordmark, ECG lockup, compact cross icon and social card using the supplied artwork and sharp. |
 | `AMAR-Connect/scripts/staff-release.mjs` | Vercel ignore/build guard that holds production deployment until the hosted staff Firebase configuration is ready. |
 | `AMAR-Connect/scripts/with-node.ps1` | PowerShell wrapper that runs npm/node with the website's portable Node 26 runtime first on PATH. |
 | `AMAR-Connect/src/app/about/page.tsx` | Public About page describing the AMAR platform. |
@@ -863,14 +866,14 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/src/app/public-health/page.tsx` | AMAR Public Health page for government departments with contact link to the AMAR GitHub issues. |
 | `AMAR-Connect/src/app/robots.ts` | Next.js robots.txt rules (blocks private/dashboard areas). |
 | `AMAR-Connect/src/components/app-shell.tsx` | Authenticated application shell: navigation, role-aware links and page framing. |
-| `AMAR-Connect/src/components/patient-admin.tsx` | Patient edit and delete actions with audited confirmation. |
+| `AMAR-Connect/src/components/patient-admin.tsx` | Patient PDF downloads, demographic editing, portrait upload and deletion confirmation. |
 | `AMAR-Connect/src/components/patient-detail.tsx` | Full patient record component: profile, latest readings, visit history, transcription and PDF export. |
 | `AMAR-Connect/src/components/patient-directory.tsx` | Continuous searchable patient directory component. |
 | `AMAR-Connect/src/components/patient-navigation.tsx` | Patient record section tabs and navigation hook. |
 | `AMAR-Connect/src/components/phone-verification.tsx` | Phone-factor verification component used for mobile identity checks. |
 | `AMAR-Connect/src/components/public-site.tsx` | Public website chrome and pages (navigation, footer, home sections, GitHub link). |
-| `AMAR-Connect/src/components/staff-admin.tsx` | Super-admin staff overview, invitations and authorization UI. |
-| `AMAR-Connect/src/components/staff-login.tsx` | Staff sign-in form and shared profile fields. |
+| `AMAR-Connect/src/components/staff-admin.tsx` | Administrator request decisions, membership, invitations, sites, consent and activity log. |
+| `AMAR-Connect/src/components/staff-login.tsx` | Staff sign-in, self-service access requests and profile fields. |
 | `AMAR-Connect/src/components/staff-operations.tsx` | Device-operator workspace UI for intake and attached images. |
 | `AMAR-Connect/src/components/staff-profile.tsx` | Clinician/staff profile editor UI. |
 | `AMAR-Connect/src/components/ui.tsx` | Shared status pills, data messages, loading panels and launch screen primitives. |
@@ -885,8 +888,8 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/src/lib/patient-profile.ts` | Patient profile input validation, sex values, name/age/sex/operator helpers and the website registrar namespace. |
 | `AMAR-Connect/src/lib/preview.ts` | Static fictional demo fixtures that never write to Firebase or present as live readings. |
 | `AMAR-Connect/src/lib/site-metadata.ts` | Site URL, project/platform names, theme color, description and page metadata helper. |
-| `AMAR-Connect/src/lib/staff-auth.ts` | Client Firebase Auth sign-in helper with in-memory persistence and emulator support. |
-| `AMAR-Connect/src/lib/staff-client.ts` | Authorized staff API request wrapper and friendly error messages. |
+| `AMAR-Connect/src/lib/staff-auth.ts` | Firebase Auth client for temporary enrollment, persistent sign-in, explicit sign-out and local emulation. |
+| `AMAR-Connect/src/lib/staff-client.ts` | Staff requests, renewable sessions, sign-out, image transfer and user-facing errors. |
 | `AMAR-Connect/src/lib/staff.ts` | Staff roles, review roles, portal names, workspace sections and shared authorization helpers. |
 | `AMAR-Connect/src/lib/trace.ts` | ECG/optical waveform trace geometry, SVG path and plot helpers. |
 | `AMAR-Connect/src/lib/use-patients.ts` | React hooks loading the patient directory, record views and demo fixtures. |

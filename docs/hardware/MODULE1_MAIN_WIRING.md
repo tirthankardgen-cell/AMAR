@@ -3,13 +3,21 @@
 Parts and wiring for **one battery-powered Module 1 suitcase unit**, checked against the owner's 10 December 2026 stock update. The main pack runs the Pi 5, its USB Zigbee radio, sensors, actuators and both charging docks. The tab and scale each run from their own cell when detached. The gateway has its own supply. “Stock” is the project-wide recorded quantity. [Stock ledger](bom/Inventory.md) · [Inventory workbook](bom/Inventory.xlsx)
 
 ```text
-Orange pack -> matched protection -> fuse -> DC switch -> switched positive
-Each branch below takes switched positive and protected pack return.
-  +-- Pi buck + USB-C source -> Pi 5 -> USB/CP2102 -> XBee )) Zigbee (( gateway
-  +-- XL4015 12 V -----------> three drivers -> pump, valve 1, valve 2
-  +-- tab LM2596 5 V --------> branch current limit -> two-pin tab dock
-  +-- scale LM2596 5 V ------> branch current limit -> two-pin scale dock
+Single AC inlet -> fuse/switch -> AC distribution
+  +-- 16.8 V CC/CV charger -> fuse -> BMS P+ (owner-confirmed 4S 40 A, balance)
+  |                                     BMS P- -> DC return
+  |                                     BMS B-/B1/B2/B3/B+ -> 4S 14.8 V, 5,200 mAh pack
+  +-- 24 V / 5 A SMPS -> fuse -> MBR4045PT D1 anode
+  |                                      D1/D2 common cathode -> DC bus +
+  BMS P+ -> fuse -> INA219 shunt -> DC switch -> MBR4045PT D2 anode
+  DC bus + feeds four branches:
+    +-- Pi buck + USB-C source -> Pi 5 -> USB/CP2102 -> XBee )) Zigbee (( gateway
+    +-- XL4015 12 V -----------> three drivers -> pump, valve 1, valve 2
+    +-- tab LM2596 5 V --------> branch current limit -> two-pin tab dock
+    +-- scale LM2596 5 V ------> branch current limit -> two-pin scale dock
 ```
+
+With AC present, D1 feeds the DC bus from the 24 V SMPS while the charger charges the pack through the BMS; D2 blocks the battery from the bus. With AC absent, D1 blocks the SMPS and D2 feeds the bus from the battery. This is a proposed design update dated 19 December 2026 and has not been assembled or tested. The BMS, charger and pack series count are owner-confirmed; confirm the actual pack chemistry label, charger current limit, BMS pad markings and reverse-current behaviour before connection.
 
 **Choose the ECG wiring first.** With the current Module 1 v2 software, keep the AD8232 on ADS1115 A0/A1/A2 and leave the battery divider disconnected. The isolated Nano circuit and battery monitor are a later, coordinated hardware/software change. Use an ECG simulator for either circuit and a pressure-rated rigid vessel for the BP bench. Human-connected ECG and cuff operation require separate electrical and pressure-safety acceptance. [Implementation status](../planning/IMPLEMENTATION_STATUS.md)
 
@@ -19,16 +27,20 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 
 | Item and quantity | When it is needed |
 |---|---|
-| Main DC fuse and holder — 1 set | At the main pack output. Select the rating after identifying the pack and measuring peak load. |
-| Pack-matched protection/BMS — 1 | Required for portable use if the pack lacks verified cell protection and low-voltage cutoff. Choose the series count from the pack label. |
+| Main DC fuse and holder — 1 set | At the main pack output and on the charger and SMPS feeds. Select ratings after measuring peak load. |
+| Pack-matched protection/BMS — 1 | Owner-confirmed 4S 40 A, 14.8/16.8 V BMS with balance and common P+/P− terminals. Not in the 10 December ledger; confirm pad labels and balance order. |
 | Pi 5 battery-to-USB-C source — 1 | The blue buck is owned. If it regulates at full load, complete it with compatible 5 V / 5 A source negotiation if absent. Otherwise use one complete Pi-rated DC supply. |
 | 5 V dock current limiters — up to 2 | One protected output per dock. Fit a limiter on each branch whose buck lacks suitable protection at the contact rating. |
-| Pack-compatible balance charger — 1 | The older build guide mentions an external charger. Locate it and confirm the pack match before purchasing. |
+| 4S 16.8 V CC/CV charger — 1 | Owner-confirmed CC/CV charger for the 4S 14.8 V, 5,200 mAh pack. Confirm charge current, PE and reverse-current behaviour. Not in the 10 December ledger. |
+| Fused AC inlet, DPST mains switch and AC terminal block — 1 set | Single AC supply port for the charger and 24 V SMPS. Not in the inventory; keep all mains parts in an enclosed AC box. |
+| DC fuse holders and fuses — 1 set | Charger, SMPS, battery, Pi, actuator and dock branch fuses. Not in the inventory. |
+| Heatsink and insulating kit, plus converter heatsinks if absent — 1 set | For the MBR4045PT diode-OR (about 3 W at 6 A) and the XL4015/LM2596 boards at 24 V input. Not in the inventory. |
+| Relay or extra Schottky — 1, only if the charger backfeeds | One 24 V coil relay (with 1N4007 clamp) or a suitably rated series Schottky if the unpowered charger draws current from the pack. The relay is not in inventory. |
 | Small NPN transistor — 1 | Buzzer switch, for example a 2N2222 of sufficient current rating. |
 | Pressure manifold — 1 assembly | For the proposed BP circuit. Include a metering orifice for Valve 1 if it lacks an integral restriction. Check the pump's built-in non-return action before deciding on an external check valve. |
 | Reference gauge, pressure-rated rigid vessel and ECG simulator — 1 each | Bench equipment. Borrow or locate these before testing the pressure and ECG circuits. |
 
-**For specific revisions.** Lid charging needs one matched solar charge controller. The isolated ECG revision may need one EL817 package adapter if its footprint does not fit. The battery-sense revision needs one power-off-safe ADC input disconnect or protector. A 12 V buck-boost or 3.3 V-compatible actuator drivers are replacements only if the owned XL4015 or IRF520N boards fail their load checks.
+**For specific revisions.** Lid charging needs one matched solar charge controller. The isolated ECG revision may need one EL817 package adapter if its footprint does not fit. The battery-sense revision needs one power-off-safe ADC input disconnect or protector. The single-AC power-path revision uses one MBR4045PT as the dual diode-OR; the three identified packages were otherwise assigned one each to Module 1 actuator clamps, Module 2 and Module 3. If the diode-OR takes one package, the Module 1 actuator clamp must use a verified onboard driver clamp or another suitably rated diode from owner-confirmed stock. A 12 V buck-boost or 3.3 V-compatible actuator drivers are replacements only if the owned XL4015 or IRF520N boards fail their load checks.
 
 **Earlier sensor build.** Module 1 v2 polls a BMP180 and a DHT22, one each. Both were historically documented and neither has a stock row. Check the assembled Module 1 main unit before sourcing. The directly connected IR sensor also needs locating if retaining the old recording gate while the inventoried GY-906 is on the tab.
 
@@ -60,7 +72,7 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 | HiClass 12 V DC pump | 1 | 1. Measure start/run current within the pump's rating. |
 | KING SHENG 12 V normally closed valves | 2 | 2 coils, each with its own driver. Both close on loss of power. |
 | IRF520N driver modules | 3 billed, one board marking confirmed | 3 switching channels, one per load. Qualify 3.3 V control or fit suitable drivers. |
-| MBR4045PT dual Schottky rectifiers | 3 packages | 1 available for actuator clamps after reserving 1 each for the tab and scale. Check onboard clamps on all three drivers. |
+| MBR4045PT dual Schottky rectifiers | 3 packages | 2 reserved for the tab and scale. One is proposed as the D1/D2 AC/battery diode-OR, which moves Module 1 actuator clamps to verified onboard clamps or another suitable diode from stock. Verify pinout and heatsink. |
 | 5 V buzzer | 2 | 1 for Module 1 with an external transistor, 1 allocated to the Module 2 tab. Identify active/passive type and current. |
 
 ## Pick list — power and charging docks
@@ -68,13 +80,13 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 | Inventory item | Stock | Pick for one Module 1 |
 |---|---|---|
 | Pi 5 USB-C wall adapter | 1, owner-confirmed | Bench testing only. Read its output profiles and check its cable. Portable operation uses the battery-fed Pi supply. |
-| 24 V, 5 A switched-mode supply | 1 | Bench DC input for suitably rated converters. Remove for the battery test. |
+| 24 V, 5 A switched-mode supply | 1 | Owned bench supply, now proposed as the AC-present source into the MBR4045PT diode-OR for all four converter branches. Keep the Pi on its separate bench adapter only while the power path is being qualified. |
 | XL4015-style CC/CV buck | 1 | 1 for the regulated 12 V rail. Set voltage and current limit before fitting loads. |
 | LM2596 bucks | 3 billed, one board marking confirmed | Pick 2. Each takes power from the switched pack and supplies one separately protected 5.0 V dock. Verify both boards and their continuous output current. |
 | Magnetic pogo-pin connectors | 2 complete two-pin mating pairs | Fit one pair between case and tab and one between case and scale. Each has a case half and a device half. Verify orientation and contact ratings. |
-| Orange main drone battery | 1 | 1 for portable power after label and connector identification. The 4S, 14.8 V, 5,200 mAh description is provisional. |
+| Orange main drone battery | 1 | Owner-confirmed 4S, 14.8 V nominal, 5,200 mAh pack. Confirm the actual chemistry label, connector and per-cell limits. |
 | Solar panel | 1 | 1 for the proposed lid charging input. The nominal 12 V, 500 mA description needs label/measurement confirmation. |
-| Toggle switch | 1 | 1 on the protected battery output if its DC and inrush ratings suit the complete load. |
+| Toggle switch | 1 | 1 on the protected battery output only if its DC and inrush ratings suit the complete load. Not a mains switch. |
 | Blue DC-DC buck board | 1 | Candidate for the portable Pi supply only. Model, continuous rating and Pi 5 power delivery are unconfirmed. |
 
 The DS18B20 and XL6009E1 stay spare. The GY-906, camera, microphones, aiming emitter and display belong to the tab. The single INA219 is allocated to the main pack, so the tab has no battery monitor. The one owned MT3608 goes to the scale. The tab needs another suitably rated booster. Each detachable unit has one TP4056 and one dual Schottky on its side of the dock. [Tab wiring](MODULE2_TAB_WIRING.md) · [Scale wiring](MODULE3_SCALE_WIRING.md)
@@ -97,7 +109,7 @@ Pi header numbers below are **physical pins**. GPIO numbers use **BCM**. “Host
 | Source terminal | Destination terminal(s) and return |
 |---|---|
 | Owned Pi wall adapter | To Pi 5 USB-C power socket for testing. Check its rating against the load. Disconnect the battery USB-C source first. Insert the boot microSD. Pin 1 or 17 supplies host 3.3 V. Pin 2 supplies host 5 V for the buzzer and isolated converter primary. |
-| 24 V supply DC + / − | With the battery disconnected, substitute this DC input at the XL4015 and the two dock bucks only after checking each board's input rating. Use an enclosed, appropriately earthed supply. Keep the Pi on its separate bench adapter. |
+| 24 V supply DC + / − | In the proposed single-AC path, +24 V goes through F_PS_DC and D1 to BUS + and 0 V to BUS −, feeding all four converter branches. For initial bench checks with the battery disconnected, substitute this DC input at the XL4015 and the two dock bucks only after checking each board's input rating and keeping the Pi on its separate bench adapter. Use an enclosed, appropriately earthed supply. |
 | XL4015 OUT+ / OUT− | Set to 12.0 V. Feed the three actuator driver power inputs. Return pump and coil currents directly to this rail return. Join host-referenced driver control ground to Pi GND at one point. |
 | Each LM2596 OUT+ / OUT− | Set each to 5.0 V and feed only its own current-limited dock branch. Keep the two positive outputs and the Pi 5 V output separate. |
 | Grounds on the carrier | Route host sensors and control returns to host GND. Keep the ECG secondary copper, ISO GND and all isolated test connections clear of host GND, the 12 V return, docks, chassis and USB. |
@@ -246,14 +258,103 @@ Room air -> pump IN     Pump OUT -> common pressure manifold
 
 Confirm the pressure range of the sensor, vessel, tubing and fittings before testing. Use the rigid vessel until the release functions have been demonstrated. Keep human cuff use pending separate safety and measurement validation.
 
+## Single-AC-inlet power path and BMS pins — proposed 19 December 2026
+
+This replaces the separate bench-only SMPS feed and external-charger assumption for the assembled suitcase. It is a design proposal using owner-confirmed parts and has not been built or tested. One AC inlet feeds both the 16.8 V CC/CV charger and the 24 V / 5 A SMPS. A dual Schottky diode-OR selects the SMPS when AC is present and the protected pack when AC fails; no relay is needed for source changeover.
+
+**Power schematic**
+
+```text
+Single AC inlet (L, N, PE)
+  |
+  +-- F_AC 3.15 A slow-blow -- SW1 DPST -- AC distribution
+        +-- charger L/N (F_CH_AC 2 A) -- 16.8 V CC/CV charger
+        |                                 OUT+ -- F_CH_DC 5 A -- [blocking diode if needed] -- BMS P+
+        |                                 OUT- ---------------------------------------------- BMS P-
+        +-- SMPS L/N (F_PS_AC 2 A) ---- 24 V / 5 A SMPS
+                                           +24 V -- F_PS_DC 5 A -- D1 anode
+                                           0 V ---------------------+-- BUS -
+PE -> chassis earth stud, charger PE, SMPS PE
+
+4S 14.8 V, 5,200 mAh pack: B- -> BMS B-, B1/B2/B3 -> cell junctions, B+ -> BMS B+
+BMS (4S 40 A, balance, common port):
+  P+ -> F_BAT 15 A -> INA219 VIN+ -> INA219 VIN- -> DC switch -> D2 anode
+  P- -> BUS -
+D1 and D2: one MBR4045PT dual common-cathode package; common cathode (pin 2/tab) -> BUS +
+
+BUS + / BUS - feed four parallel branches: Pi buck, 12 V XL4015, tab LM2596 and scale LM2596.
+```
+
+**BMS board pad connections**
+
+The 4S 40 A board uses balance/main pads plus common charger/load pads. Match the marking on the fitted board; do not assume pad order.
+
+| BMS pad | Connect to | Notes |
+|---|---|---|
+| B− | Pack cell 1 negative / main pack negative | Connect first in balance-lead sequence. |
+| B1 | Cell 1 positive / cell 2 negative junction | About 3.7 V nominal. |
+| B2 | Cell 2 positive / cell 3 negative junction | About 7.4 V nominal. |
+| B3 | Cell 3 positive / cell 4 negative junction | About 11.1 V nominal. |
+| B+ | Pack cell 4 positive / main pack positive | About 14.8 V nominal, 16.8 V full. |
+| P+ | Charger OUT+ through F_CH and optional blocking diode; load branch through F_BAT, INA219 and DC switch to D2 anode | Common positive; both charger and load use this pad. |
+| P− | Charger OUT− and BUS return (all converter IN−, SMPS 0 V) | Common negative; both charger and load use this pad. |
+
+**Common-port check.** Confirm whether the fitted board is common-port (P+/P−) or has separate charge pads. If separate C+/C− pads exist, follow their labels and keep the load on P+/P−.
+
+**Do not bypass the BMS ports.** Do not connect the charger to B+/B− directly, and do not use B− in place of P− for the charger or load return.
+
+**Balance order.** Wire B−, B1, B2, B3, B+ in order before connecting P+/P−. Check each cell voltage at the connector. Wrong balance order can destroy the BMS.
+
+**Charger settings.** Use 16.8 V CV with charge current within the pack/BMS rating (2.6 A is 0.5C for 5,200 mAh). Do not use a 16.8 V charger on a 3S pack. Use one balancing method; if the BMS balances, do not also connect a separate balance harness unless its instructions allow it.
+
+**Charger, SMPS and diode-OR connections**
+
+| From | To | Notes |
+|---|---|---|
+| AC inlet L | F_AC 3.15 A then SW1 L pole then AC distribution L | Keep mains in an enclosed box on an RCD-protected bench outlet. |
+| AC inlet N | SW1 N pole then AC distribution N | DPST breaks both L and N. |
+| AC inlet PE | Chassis earth stud, charger PE, SMPS PE | One earth point; green/yellow wire. |
+| AC distribution | Charger L/N through F_CH_AC 2 A; SMPS L/N through F_PS_AC 2 A | Add branch fusing if either unit lacks an internal fuse. |
+| Charger OUT+ | F_CH_DC 5 A, optional reverse-blocking diode, BMS P+ | Charger must be 4S 16.8 V CC/CV. |
+| Charger OUT− | BMS P− | Common-port return. |
+| BMS P+ | F_BAT 15 A, INA219 VIN+, INA219 VIN−, DC switch, D2 anode | Shunt carries discharge current only; charge current joins ahead of it. |
+| BMS P− | BUS − (all converter IN− and SMPS 0 V) | Protected pack return. |
+| SMPS +24 V | F_PS_DC 5 A, D1 anode | SMPS supplies the bus only through D1. |
+| SMPS 0 V | BUS − | Shared low-voltage return. |
+| D1 cathode and D2 cathode | BUS + | MBR4045PT common cathode pin 2/tab; verify pinout and fit a heatsink. |
+| BUS + | Pi branch, XL4015 input, tab LM2596 input, scale LM2596 input | Each branch is fused as in the battery-only table below. |
+
+The INA219 sits between F_BAT and the DC switch, so it reads pack voltage and discharge current only. Charging current bypasses it at BMS P+. Do not move the charger connection past the shunt without checking the board's 3.2 A limit and current direction.
+
+| AC state | D1, D2 and DC-bus behaviour | Battery |
+|---|---|---|
+| Present | D1 conducts, D2 is reverse-biased; bus is about 23.5 V from the 24 V SMPS | Charger to BMS to pack |
+| Absent | D1 is reverse-biased, D2 conducts; bus is about 16.3 V full, falling with pack voltage | Pack through BMS and D2 to bus |
+
+**Changeover behaviour.** There is no relay changeover; the bus steps from SMPS voltage to battery voltage. Converter input capacitors may ride through, but test whether the Pi 5 resets.
+
+**No direct paralleling.** Do not parallel the SMPS and battery outputs directly. D1 and D2 prevent cross-feed.
+
+**Heatsink and package allocation.** At about 6 A, the diode-OR drops roughly 0.5 V and dissipates roughly 3 W. Fit a heatsink and verify temperature. An extra MBR4045PT is not in stock: one package is proposed here, two are reserved for the tab and scale, so Module 1 actuator clamps must use verified onboard clamps or another suitable diode from stock.
+
+**XL4015 headroom.** The XL4015 is a buck. It holds 12 V only while the bus stays comfortably above 12 V, roughly above 13.5 V at the pack. Near pack cutoff the 12 V actuator rail droops; use a buck-boost if operation down to cutoff is required.
+
+**Charger reverse-current test**
+
+With AC disconnected and the pack/BMS connected, measure current from the battery into the charger output. If it is essentially zero, the charger blocks backfeed and no extra part is needed. If current flows, use one of the following.
+
+**Series Schottky.** Fit a diode in charger OUT+, rated for the charge current and at least 25 V. Its 0.4–0.6 V drop limits the pack to about 16.2–16.4 V instead of 16.8 V; do not raise the charger voltage to compensate.
+
+**24 V relay.** Fit one 24 V coil relay in the charger positive lead, contact rated at least 5 A DC. Power the coil from SMPS 24 V after F_PS_DC through a 0.5 A fuse, with a 1N4007 flyback diode across the coil (cathode to +24 V). The relay is not in inventory.
+
 ## Battery-only power distribution
 
-For portable use, disconnect the wall adapter, SMPS, external charger and other USB power sources. Use the **protected, fused, switched pack output** as the input to four parallel converter branches. Connect only converter inputs in parallel. Mark the positive and return on both halves of each two-pin dock.
+For portable use, or when AC fails in the single-AC path above, the **protected, fused, switched pack output** feeds the four parallel converter branches. In the automatic power path, the battery reaches BUS+ through D2; the branch connections below stay the same. Connect only converter inputs in parallel. Mark the positive and return on both halves of each two-pin dock.
 
 | Source | Destination and return |
 |---|---|
-| Orange pack main leads and balance taps | Confirm chemistry, series count, connector and per-cell limits from the label. Follow the matching protection/BMS drawing, including any separate charge and load terminals. Conventional 3S and 4S LiPo reach 12.6 V and 16.8 V respectively. Provide verified cell-level low-voltage cutoff. |
-| Protected load positive and negative | Load + through a fuse/holder adjacent to the pack, then the INA219 shunt if fitted, then the DC-rated toggle to the positive distribution point. Protected load − to the return point. Size the leads, fuse, switch and connectors for simultaneous loads and start-up current. |
+| Owner-confirmed 4S 14.8 V, 5,200 mAh pack | Confirm the chemistry label, connector, per-cell limits and connector polarity. Follow the 4S 40 A BMS pad wiring above. Conventional 4S Li-ion/LiPo reaches 16.8 V fully charged. |
+| Protected load positive and return | Load + through a fuse/holder adjacent to the pack, then the INA219 shunt if fitted, then the DC-rated toggle. In the single-AC path, continue through D2 anode and take BUS + from the common cathode. Protected load − comes from BMS P− to the return bus. Size the leads, fuse, switch and connectors for simultaneous loads and start-up current. |
 | Branch 1, Pi and XBee | Switched + and protected return to dedicated buck IN+ and IN−. Use a regulated 5.1 V / 5 A-class Pi-compatible USB-C source and a 5 A-rated cable for the full profile. Source electronics must support the Pi's 5 V / 5 A negotiation. A bare buck plus a passive USB-C socket does not provide this. Feed the Pi USB-C socket. The Pi USB host then powers the CP2102/XBee and carries its data. |
 | Branch 2, pump and valves | Same pack points to XL4015 IN+ and IN−. Set OUT+ / OUT− to 12.0 V for the three driver channels. A buck needs headroom above 12 V under load. At the lowest usable pack voltage, qualify regulation during pump start, or use a suitably rated buck-boost for the full range. |
 | Branch 3, tab dock | Same pack points to tab LM2596 IN+ and IN−. OUT+ through its own rated current limiter to case contact 1. OUT− to contact 2. Across the mating pair, 1 feeds both tab TP4056 IN+ and the dock diode anode. Contact 2 goes to TP4056 IN−. |
@@ -265,7 +366,9 @@ For each of the four branches, divide its measured peak output watts by its conv
 
 ## Recharging the main pack
 
-For the first battery demonstration, charge the pack externally with a matched balance charger and its specified main/balance leads, following the pack instructions with the case load disconnected. Locate the charger mentioned in the earlier build guide and check its ratings. The 24 V / 5 A SMPS can supply its DC input only if that charger explicitly accepts 24 V. A BMS provides protection. Charging requires a charger matched to the pack. [Earlier external charger reference](../../archive/documentation/2026-12-09/Immortals_Wiring_Guide.md)
+The proposed in-case charger is the owner-confirmed 4S 16.8 V CC/CV charger fed from the single AC inlet. With AC present, the charger output reaches BMS P+ through F_CH_DC and any required blocking diode, and BMS P− is the charger return; the diode-OR keeps the device load on the 24 V SMPS while the pack charges. Confirm the charge current limit (2.6 A is 0.5C for 5,200 mAh) and that the charger does not draw current from the pack when AC is absent. Do not connect a second charger or a second balancing harness at the same time.
+
+For an initial bench battery demonstration, or if the charger is not ready, charge the pack externally with a matched balance charger and its specified main/balance leads, following the pack instructions with the case load disconnected. The 24 V / 5 A SMPS can supply an external charger's DC input only if that charger explicitly accepts 24 V. A BMS provides protection. [Earlier external charger reference](../../archive/documentation/2026-12-09/Immortals_Wiring_Guide.md)
 
 For lid charging, connect the panel to a compatible lithium solar controller's PV terminals and the controller's charge output to the pack's designated charge terminals. Check panel Voc/Vmp against the full pack charge voltage, and qualify boost or buck-boost operation if needed. Keep the panel, SMPS and raw buck/boost outputs off the pack charge leads. Record load and charge current separately before claiming runtime or solar autonomy.
 
@@ -276,7 +379,7 @@ The single INA219 module belongs to the main pack. It reports pack voltage and c
 | From | To | What to verify |
 |---|---|---|
 | Protected pack positive, after the fuse and before the DC switch | INA219 VIN+ | The board's high-side shunt must carry the whole discharge current. Keep the existing fuse between the pack and this terminal. |
-| INA219 VIN− | DC switch input and the four converter branches | No parallel positive lead around the shunt, or the current reading is wrong. External balance charging is not measured. |
+| INA219 VIN− | DC switch input and, through D2, the four converter branches | No parallel positive lead around the shunt, or the current reading is wrong. Charging current joins at BMS P+ ahead of the shunt and is not measured. |
 | Pi pin 1 (3.3 V) / pin 6 (GND) | INA219 VCC / GND | Logic supply only. The shunt terminals carry pack current separately. |
 | Pi pin 3 (SDA) / pin 5 (SCL) | INA219 SDA / SCL | Shared bus 1. Address 0x40 with A0 and A1 strapped low. It does not clash with 0x48 or 0x57. |
 | INA219 bus-voltage measurement | Pack positive | Reads up to 26 V, which covers 4S at 16.8 V. Compare it with a meter before trusting the current value. |
@@ -296,11 +399,12 @@ The INA219 section above gives pack voltage without waiting for the ECG change. 
 
 | Step | Observation before advancing |
 |---|---|
-| 1. Power off | Identify each connector, polarity and board variant. Check rail-to-rail shorts and isolation. Leave pump, coils, battery and solar disconnected while setting and testing the converters. |
+| 1. Power off | Identify each connector, polarity and board variant. Check rail-to-rail shorts, BMS balance order and isolation. Leave pump, coils, battery, charger output and solar disconnected while setting and testing the converters. Check the AC inlet, fuses, DPST switch and PE bonding before energising the AC box without the pack. |
 | 2. Module 1 on USB-C | Verify host 5 V and 3.3 V. With the sensor bus idle, run `i2cdetect -y 1`. Expect 0x48 and 0x57, 0x40 when the INA219 is fitted, plus any fitted legacy sensors. Check the original ECG channels with a simulator, optical quality and USB radio acknowledgement. |
 | 3. Proposed UARTs | On the target Pi 5 image, verify `uart0-pi5` for GPS and `uart3-pi5` for ECG, pin mux and their distinct device nodes. Check GPS NMEA, ECG idle level and frame continuity. Run the battery-input change only after the ECG cutover checks above. |
 | 4. Loaded branches | Exercise driver default-off/reset and flyback on dummy loads first. Run the pressure circuit's normal and fault-state checks on the vessel. Load-test both docks, then the protected portable supply separately, including worst-case voltage, current and temperature. |
-| 5. Battery only, radio connected | Disconnect mains, charger, solar and external USB feeds. Cold-boot from the pack with the XBee plugged in. Confirm its CP2102 appears under `/dev/serial/by-id/`. Exercise processing, radio transmission and the pump on the vessel with both docks loaded. Record minimum rail voltages, currents and temperatures. Check `vcgencmd get_throttled` for current or past undervoltage (bits 0 and 16) and check for resets. |
-| 6. Detached use and radio recovery | Run both accessories on their own cells. Undock and redock each under load while monitoring its 5 V rail and operation. With gateway internet off, use Send to Gateway on a synthetic record and verify a pending submission acknowledgement after durable gateway storage. Interrupt the radio link, release a second test record for sending, then restore the link and verify delivery with the original ID and capture time. Record elapsed runtime. |
+| 5. Single-AC power path | With no battery connected, measure charger output (16.8 V for 4S) and SMPS output (24 V); check polarity. Confirm D1/D2 pinout and diode-OR action with a dummy load or two bench sources, then test charger reverse current with AC off and the pack connected; fit a blocking diode or relay if needed. Verify the bus changes from about 23.5 V to about 16.3 V on AC loss and check relay/heatsink/fuse temperatures, Pi resets and `vcgencmd get_throttled`. |
+| 6. Battery only, radio connected | Disconnect mains, charger, solar and external USB feeds. Cold-boot from the pack with the XBee plugged in. Confirm its CP2102 appears under `/dev/serial/by-id/`. Exercise processing, radio transmission and the pump on the vessel with both docks loaded. Record minimum rail voltages, currents and temperatures. Check `vcgencmd get_throttled` for current or past undervoltage (bits 0 and 16) and check for resets. |
+| 7. Detached use and radio recovery | Run both accessories on their own cells. Undock and redock each under load while monitoring its 5 V rail and operation. With gateway internet off, use Send to Gateway on a synthetic record and verify a pending submission acknowledgement after durable gateway storage. Interrupt the radio link, release a second test record for sending, then restore the link and verify delivery with the original ID and capture time. Record elapsed runtime. |
 
 The stock review establishes quantities and design connections. Pi bring-up, isolated ECG, pressure control, assembled docks, charging and battery runtime require measurements on the actual unit. [Master plan](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Hardware interfaces](../architecture/HARDWARE_INTERFACES.md)

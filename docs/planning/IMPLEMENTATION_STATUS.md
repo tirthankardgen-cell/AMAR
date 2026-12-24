@@ -1,6 +1,6 @@
 # Implementation status against the master plan
 
-**Updated 17 December 2026.** Main plan
+**Updated 25 December 2026.** Main plan
 [AMAR — Automated Medical Assessment & Recording](AMAR_MASTER_PROJECT_DOCUMENT_v2.md),
 dated 12 November 2026. **Delivery target:** December 2026, as specified there.
 
@@ -8,6 +8,8 @@ This index maps the master to the software releases and dated bench results.
 The module entries below identify the hardware used for each check and the
 acceptance work still open. Repository checks are recorded in the
 [development log](../development/development.md).
+
+**AMAR Connect pilot, 25 December 2026 — Implemented but not fully verified.** The pilot now takes verified staff requests for administrator approval, keeps sessions across browser restarts, supports portrait editing, per-visit transcripts and clinical PDF exports, and grants active administrators full access across full-history PDF report downloads (including gateway-registered or unscoped patients without per-patient grants), portrait/image uploads, and the `Intake & devices` workspace across all sites while preserving clinician export-grant rules and `staff_audit` release logging. The [staff guide](../../AMAR-Connect/docs/STAFF_ACCESS.md) describes the simplified route and the production controls still due. Local checks covered the optimized web build, unit tests, Firebase Auth/Firestore/Storage emulator tests, responsive Chrome layouts, sign-out across tabs and synthetic reports. The earlier hosted checks below describe the prior release. Live staff acceptance, production onboarding controls and a physical microphone-to-report test remain open. The website can display only the transcript text the gateway supplies.
 
 **Gateway on Module 0 — 15 December 2026, implemented and verified on the devices.**
 The

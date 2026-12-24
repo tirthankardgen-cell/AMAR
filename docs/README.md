@@ -10,6 +10,8 @@
 
 For the bench, use the [printable wiring guide](hardware/MODULE_WIRING_GUIDE.pdf). Check parts against the [inventory](hardware/bom/Inventory.md) and [purchase records](hardware/bom/README.md).
 
+The [19 December project dossier](planning/AMAR_PROJECT_DOSSIER.md) provides historical context. The [proposed Module 1 pin mapping](hardware/AMAR_Module1_Wiring_and_Pin_Mapping.md) supplements the current build guide.
+
 ## Project and component references
 
 | Subject | References |

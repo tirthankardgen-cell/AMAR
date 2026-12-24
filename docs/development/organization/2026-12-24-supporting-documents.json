@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "state": "verified",
+  "recorded_at": "2026-12-24T15:26:44+05:30",
+  "baseline_commit": "1c9bc157981115d5f02ee537c68952e3caeb5b3d",
+  "checksum": "SHA-256 of published Markdown with LF line endings",
+  "summary": "Organize two previously untracked reference documents. The private originals are backed up locally. The governing plan and wiring guide remain authoritative.",
+  "moves": [
+    {
+      "source": "AMAR_PROJECT_DOSSIER.md",
+      "target": "docs/planning/AMAR_PROJECT_DOSSIER.md",
+      "category": "context",
+      "sha256": "bb1b9c1bc08b52813ceb96a1a1805bb80fe1dfba29554e8f2e573b7458794db9",
+      "bytes": 82546,
+      "note": "Supporting snapshot. Removed local deployment, network and configuration details."
+    },
+    {
+      "source": "AMAR_Module1_Wiring_and_Pin_Mapping.md",
+      "target": "docs/hardware/AMAR_Module1_Wiring_and_Pin_Mapping.md",
+      "category": "proposal",
+      "sha256": "ffffa48eafc01076b0a1481ba7c8a79dd45faf0a2a9abb96191c566736fa3d43",
+      "bytes": 21887,
+      "note": "Supporting proposal. Added the current wiring guide reference."
+    }
+  ]
+}
