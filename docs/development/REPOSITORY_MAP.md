@@ -132,12 +132,13 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/icons/folder-user.svg` | SVG UI icon: patient records directory (Lucide, bundled offline). |
 | `Module2_Tab/icons/gear.svg` | SVG UI icon: settings gear (Lucide, bundled offline). |
 | `Module2_Tab/icons/globe.svg` | SVG UI icon: language and network (Lucide, bundled offline). |
-| `Module2_Tab/icons/grid.svg` | SVG UI icon: camera framing grid overlay (Lucide, bundled offline). |
+| `Module2_Tab/icons/grid.svg` | SVG UI icon: camera framing grid overlay and directory Grid view switch (Lucide, bundled offline). |
 | `Module2_Tab/icons/height.svg` | SVG UI icon: height measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/hr.svg` | SVG UI icon: heart-rate measurement (Lucide, bundled offline). |
 | `Module2_Tab/icons/info.svg` | SVG UI icon: about and information settings category (Lucide, bundled offline). |
 | `Module2_Tab/icons/keyboard.svg` | SVG UI icon: on-screen keyboard and language input (Lucide, bundled offline). |
 | `Module2_Tab/icons/layers.svg` | SVG UI icon: layers / summary card and system information (Lucide, bundled offline). |
+| `Module2_Tab/icons/list.svg` | SVG UI icon: directory List view switch (Lucide, bundled offline). |
 | `Module2_Tab/icons/map-pin.svg` | SVG UI icon: location and GPS state (Lucide, bundled offline). |
 | `Module2_Tab/icons/mic.svg` | SVG UI icon: microphone input (Lucide, bundled offline). |
 | `Module2_Tab/icons/minus.svg` | SVG UI icon: unavailable / neutral module status (Lucide, bundled offline). |
@@ -149,6 +150,7 @@ Pi Zero 2 W GTK kiosk: offline registration, encounter capture, review and deliv
 | `Module2_Tab/icons/play.svg` | SVG UI icon: start recording / resume (Lucide, bundled offline). |
 | `Module2_Tab/icons/records.svg` | SVG UI icon: patient records (Lucide, bundled offline). |
 | `Module2_Tab/icons/screening.svg` | SVG UI icon: start screening action (Lucide, bundled offline). |
+| `Module2_Tab/icons/search.svg` | SVG UI icon: directory search field (Lucide, bundled offline). |
 | `Module2_Tab/icons/settings.svg` | SVG UI icon: app settings / system settings (Lucide, bundled offline). |
 | `Module2_Tab/icons/shield-check.svg` | SVG UI icon: camera privacy assurance row (Lucide, bundled offline). |
 | `Module2_Tab/icons/shift.svg` | SVG UI icon: next/previous navigation and keyboard shift key (Lucide, bundled offline). |
@@ -753,6 +755,18 @@ Tracked evidence summaries and the allowlisted Module 2 kiosk screenshot galleri
 | `artifacts/screenshots/module2/2026-12-18/settings-data.png` | Module 2 kiosk capture (18 December 2026) of the app settings Data & Records category. |
 | `artifacts/screenshots/module2/2026-12-18/settings-media.png` | Module 2 kiosk capture (18 December 2026) of the app settings Media category. |
 | `artifacts/screenshots/module2/2026-12-18/settings.png` | Module 2 kiosk capture (18 December 2026) of the app settings screen. |
+| `artifacts/screenshots/module2/2026-12-26/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 26 December 2026. |
+| `artifacts/screenshots/module2/2026-12-26/choose-patient.png` | Module 2 kiosk capture (26 December 2026) of the patient search and selection screen. |
+| `artifacts/screenshots/module2/2026-12-26/edit-patient-photo-review.png` | Module 2 kiosk capture (26 December 2026) of the portrait review captured from the patient edit form. |
+| `artifacts/screenshots/module2/2026-12-26/edit-patient-photo.png` | Module 2 kiosk capture (26 December 2026) of the patient edit form with a pending circular portrait preview. |
+| `artifacts/screenshots/module2/2026-12-26/edit-patient.png` | Module 2 kiosk capture (26 December 2026) of the patient edit form. |
+| `artifacts/screenshots/module2/2026-12-26/patient-profile-photo.png` | Module 2 kiosk capture (26 December 2026) of the patient profile page with a circular portrait avatar. |
+| `artifacts/screenshots/module2/2026-12-26/patient-profile.png` | Module 2 kiosk capture (26 December 2026) of the patient profile page. |
+| `artifacts/screenshots/module2/2026-12-26/patient-records-grid.png` | Module 2 kiosk capture (26 December 2026) of the patient records directory in Grid view. |
+| `artifacts/screenshots/module2/2026-12-26/patient-records-photo.png` | Module 2 kiosk capture (26 December 2026) of the patient records directory showing a saved circular portrait. |
+| `artifacts/screenshots/module2/2026-12-26/patient-records-scrolled.png` | Module 2 kiosk capture (26 December 2026) of the scrolled patient records directory. |
+| `artifacts/screenshots/module2/2026-12-26/patient-records-search.png` | Module 2 kiosk capture (26 December 2026) of the patient records directory filtered by search. |
+| `artifacts/screenshots/module2/2026-12-26/patient-records.png` | Module 2 kiosk capture (26 December 2026) of the patient records directory. |
 | `artifacts/validation/BOM_RESEARCH_2026-11-16.md` | Tracked 16 November 2026 BOM research validation summary. |
 | `artifacts/validation/PURCHASE_BOM_2026-11-16.md` | Tracked 16 November 2026 purchase-costing validation summary. |
 

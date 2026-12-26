@@ -27,6 +27,7 @@ from widgets import (
     Keyboard,
     palette,
     picture,
+    patient_avatar,
     icon_image,
     icon_pixels,
     field_unit_art,
@@ -107,6 +108,7 @@ class App(EncounterScreens):
         )
         self.screen, self.arg, self.stack, self.page_update = "", None, [], None
         self.photo, self.camera_owner = None, None
+        self.edit_draft, self.edit_portrait = None, None
         self._link_ready, self._link_state = False, None
         self._link_candidate, self._link_sticks = None, 0
         self._startup_began = time.monotonic()
@@ -640,7 +642,33 @@ class App(EncounterScreens):
         else:
             self.home()
 
+    def discard_edit_portrait(self):
+        """Drop an unsaved edit portrait and its private camera copy."""
+        pending = getattr(self, "edit_portrait", None)
+        self.edit_portrait = None
+        if not isinstance(pending, dict):
+            return
+        portrait = pending.get("portrait")
+        if not isinstance(portrait, dict):
+            return
+        key = str(pending.get("key") or "")
+        for candidate in (key, self.store.get("resolved:" + key, "")):
+            if candidate and self.store.get("portrait:" + candidate) == portrait:
+                return
+        path = portrait.get("path")
+        if path:
+            try:
+                Path(path).unlink(missing_ok=True)
+            except OSError:
+                pass
+
     def show(self, screen, arg=None):
+        if self.screen == "edit" and (
+            screen not in ("edit", "camera", "camera-permission")
+            or (screen == "edit" and arg != self.arg)
+        ):
+            self.edit_draft = None
+            self.discard_edit_portrait()
         if self.screen == "camera" and screen != "camera":
             self.camera.stop()
             getattr(self.camera, "lamp_off", lambda: None)()
@@ -797,6 +825,16 @@ class App(EncounterScreens):
             if name:
                 context_visible = True
                 self.who.set_text(name + "   ·   " + self.t("Registration draft"))
+                self.resume_button.set_visible(False)
+        elif (
+            self.screen in ("camera", "camera-permission")
+            and isinstance(self.arg, str)
+            and self.arg.startswith("portrait-edit:")
+        ):
+            p = self.resolved(self.arg[len("portrait-edit:") :])
+            if p:
+                context_visible = True
+                self.who.set_text(p["name"] + "   ·   " + self.identity(p))
                 self.resume_button.set_visible(False)
         self.context.set_visible(context_visible)
         self.audio_bar.set_visible(self.audio.state in ("recording", "paused"))
@@ -1127,58 +1165,359 @@ class App(EncounterScreens):
         return card
 
     def page_patients(self, role):
-        self.heading(
-            "Patient Records" if role == "records" else "Choose Existing Patient"
-        )
+        title = "Patient Records" if role == "records" else "Choose Existing Patient"
+        self.top_state.set_text(self.t(title))
         if role != "records":
             self.action("Add New Patient", lambda: self.go("register"), True)
-        results = box(True, 5)
-        page = [0]
+        dark = getattr(self, "dark", False)
+        tint = "#aebdbc" if dark else "#46525c"
+        arrow_tint = "#aebdbc" if dark else "#687078"
+        view = ["list"]
+        page_no = [0]
 
-        def refresh(*_):
+        page = css_class(box(True, 10), "directory-page")
+        page.set_hexpand(True)
+        self.content.add(page)
+
+        heading = css_class(box(spacing=12), "directory-heading")
+        heading.set_valign(Gtk.Align.CENTER)
+        words = box(True, 2)
+        words.set_hexpand(True)
+        words.pack_start(
+            label(self.t(title), "directory-title", False), False, False, 0
+        )
+        words.pack_start(
+            label(
+                self.t(
+                    "Find a patient and review visits"
+                    if role == "records"
+                    else "Choose or register a patient"
+                ),
+                "directory-sub",
+            ),
+            False,
+            False,
+            0,
+        )
+        heading.pack_start(words, True, True, 0)
+        count_pill = css_class(box(), "directory-count-pill")
+        count_pill.set_valign(Gtk.Align.CENTER)
+        count_label = label("", None, False)
+        count_label.set_valign(Gtk.Align.CENTER)
+        count_pill.pack_start(count_label, False, False, 0)
+        heading.pack_start(count_pill, False, False, 0)
+        page.pack_start(heading, False, False, 0)
+
+        surface = css_class(box(True, 8), "directory-surface")
+        page.pack_start(surface, False, False, 0)
+
+        toolbar = css_class(box(spacing=10), "directory-toolbar")
+        surface.pack_start(toolbar, False, False, 0)
+
+        search = Gtk.Entry()
+        search.set_max_length(80)
+        search.set_placeholder_text(self.t("Search name or patient ID"))
+        search.set_hexpand(True)
+        css_class(search, "directory-search")
+        search.set_icon_from_pixbuf(
+            Gtk.EntryIconPosition.PRIMARY, icon_pixels("search", 18, arrow_tint)
+        )
+        search.set_icon_activatable(Gtk.EntryIconPosition.PRIMARY, False)
+        search.get_accessible().set_name(self.t("Search name or patient ID"))
+        search.set_tooltip_text(self.t("Search name or patient ID"))
+
+        def search_focus(_entry, _event):
+            self.keyboard.show(search, False, self.pref.get("language", "en"))
+            GLib.timeout_add(50, self.reveal_widget, search)
+            return False
+
+        def search_press(_entry, _event):
+            self.keyboard.show(search, False, self.pref.get("language", "en"))
+            return False
+
+        search.connect("focus-in-event", search_focus)
+        search.connect("button-press-event", search_press)
+        search.connect("activate", lambda *_: self.keyboard.hide())
+        search.connect(
+            "changed", lambda e: self.act(lambda: search_changed(e.get_text()))
+        )
+        toolbar.pack_start(search, True, True, 0)
+
+        view_switch = css_class(box(spacing=0), "view-switch")
+        view_switch.set_valign(Gtk.Align.CENTER)
+        toolbar.pack_start(view_switch, False, False, 0)
+
+        switch_buttons = {}
+        for mode, caption, icon_name in (
+            ("list", "List view", "list"),
+            ("grid", "Grid view", "grid"),
+        ):
+            switch = Gtk.Button()
+            switch.set_focus_on_click(False)
+            switch.set_size_request(48, 48)
+            switch.set_valign(Gtk.Align.CENTER)
+            switch.get_accessible().set_name(self.t(caption))
+            switch.set_tooltip_text(self.t(caption))
+            switch.connect(
+                "clicked",
+                lambda *_args, target=mode: (
+                    self.tone("tap"),
+                    self.act(lambda: choose_view(target)),
+                )[1],
+            )
+            view_switch.pack_start(switch, False, False, 0)
+            switch_buttons[mode] = (switch, icon_name)
+
+        refresh_btn = Gtk.Button()
+        css_class(refresh_btn, "directory-refresh")
+        refresh_btn.set_focus_on_click(False)
+        refresh_btn.set_size_request(48, 48)
+        refresh_btn.set_valign(Gtk.Align.CENTER)
+        refresh_btn.set_image(icon_image("sync", 20, tint))
+        refresh_btn.set_always_show_image(True)
+        refresh_btn.get_accessible().set_name(self.t("Refresh patient records"))
+        refresh_btn.set_tooltip_text(self.t("Refresh patient records"))
+        refresh_btn.connect(
+            "clicked", lambda *_: (self.tone("tap"), self.act(reload_directory))[1]
+        )
+        toolbar.pack_start(refresh_btn, False, False, 0)
+
+        results = box(True, 6)
+        surface.pack_start(results, False, False, 0)
+
+        def paint_views():
+            for mode, (switch, icon_name) in switch_buttons.items():
+                active = view[0] == mode
+                context = switch.get_style_context()
+                context.remove_class("view-active")
+                if active:
+                    context.add_class("view-active")
+                switch.set_image(
+                    icon_image(icon_name, 20, "#ffffff" if active else tint)
+                )
+                switch.set_always_show_image(True)
+
+        def portrait_path(p):
+            for candidate in (
+                p["patient_id"],
+                self.store.get("resolved:" + p["patient_id"], ""),
+            ):
+                if not candidate:
+                    continue
+                portrait = self.store.get("portrait:" + candidate)
+                if portrait and Path(str(portrait.get("path", ""))).is_file():
+                    return portrait["path"]
+            return None
+
+        def open_patient(p):
+            self.go(
+                "profile" if role == "records" else "confirm", p["patient_id"]
+            )
+
+        def entry_clicked(item):
+            self.tone("tap")
+            self.act(lambda: open_patient(item))
+
+        def row_button(p, index):
+            w = Gtk.Button()
+            css_class(w, "directory-row")
+            w.set_focus_on_click(False)
+            w.set_hexpand(True)
+            w.set_halign(Gtk.Align.FILL)
+            w.get_accessible().set_name(
+                self.t("Open patient record")
+                + " "
+                + p["name"]
+                + ", "
+                + self.identity(p)
+            )
+            w.set_tooltip_text(p["name"] + "   ·   " + self.identity(p))
+            inner = box(spacing=12)
+            inner.pack_start(
+                patient_avatar(p["name"], portrait_path(p), 48, index % 3),
+                False,
+                False,
+                0,
+            )
+            words = box(True, 0)
+            words.set_hexpand(True)
+            words.set_valign(Gtk.Align.CENTER)
+            name = single_line("directory-name")
+            name.set_text(p["name"])
+            name.set_hexpand(True)
+            ident = single_line("directory-id")
+            ident.set_text(self.identity(p))
+            ident.set_hexpand(True)
+            words.pack_start(name, False, False, 0)
+            words.pack_start(ident, False, False, 0)
+            inner.pack_start(words, True, True, 0)
+            meta = label(
+                f"{p['age']}   ·   {self.t(p['sex'])}", "directory-meta", False
+            )
+            meta.set_valign(Gtk.Align.CENTER)
+            meta.set_size_request(156, -1)
+            meta.set_ellipsize(Pango.EllipsizeMode.END)
+            inner.pack_start(meta, False, False, 0)
+            inner.pack_start(
+                icon_image("chevron-right", 20, arrow_tint), False, False, 0
+            )
+            w.add(inner)
+            w.connect("clicked", lambda *_args, item=p: entry_clicked(item))
+            return w
+
+        def card_button(p, index):
+            w = Gtk.Button()
+            css_class(w, "directory-card")
+            w.set_focus_on_click(False)
+            w.set_hexpand(True)
+            w.set_halign(Gtk.Align.FILL)
+            w.set_valign(Gtk.Align.FILL)
+            w.get_accessible().set_name(
+                self.t("Open patient record")
+                + " "
+                + p["name"]
+                + ", "
+                + self.identity(p)
+            )
+            w.set_tooltip_text(p["name"] + "   ·   " + self.identity(p))
+            inner = box(True, 8)
+            top = box(spacing=12)
+            top.pack_start(
+                patient_avatar(p["name"], portrait_path(p), 48, index % 3),
+                False,
+                False,
+                0,
+            )
+            words = box(True, 0)
+            words.set_hexpand(True)
+            words.set_valign(Gtk.Align.CENTER)
+            name = single_line("directory-name")
+            name.set_text(p["name"])
+            name.set_hexpand(True)
+            ident = single_line("directory-id")
+            ident.set_text(self.identity(p))
+            ident.set_hexpand(True)
+            words.pack_start(name, False, False, 0)
+            words.pack_start(ident, False, False, 0)
+            top.pack_start(words, True, True, 0)
+            inner.pack_start(top, False, False, 0)
+            bottom = box(spacing=8)
+            meta = label(
+                f"{p['age']}   ·   {self.t(p['sex'])}", "directory-meta", False
+            )
+            meta.set_hexpand(True)
+            meta.set_ellipsize(Pango.EllipsizeMode.END)
+            bottom.pack_start(meta, True, True, 0)
+            bottom.pack_start(
+                icon_image("chevron-right", 18, arrow_tint), False, False, 0
+            )
+            inner.pack_start(bottom, False, False, 0)
+            w.add(inner)
+            w.connect("clicked", lambda *_args, item=p: entry_clicked(item))
+            return w
+
+        def refresh_results(*_):
             clear(results)
-            rows = self.store.patients(search.get_text(), page[0])
-            for p in rows:
-                caption = (
-                    p["name"]
-                    + "    ·    "
-                    + self.identity(p)
-                    + f"    ·    {p['age']}   "
-                    + self.t(p["sex"])
-                )
-                w = self.button(
-                    caption,
-                    lambda item=p: self.go(
-                        "profile" if role == "records" else "confirm",
-                        item["patient_id"],
-                    ),
-                )
-                portrait = self.store.get("portrait:" + p["patient_id"])
-                if portrait and Path(portrait["path"]).is_file():
-                    w.set_image(picture(portrait["path"], width=42, height=40))
-                    w.set_always_show_image(True)
-                results.add(w)
+            term = search.get_text()
+            rows = self.store.patients(term, page_no[0])
+            total = self.store.count_patients(term)
+            count_label.set_text(
+                f"{total} " + self.t("patient" if total == 1 else "patients")
+            )
             if not rows:
-                results.add(label(self.t("No matching patients on this tab"), "muted"))
-            nav = box()
-            if page[0]:
-                nav.add(self.button("Previous", lambda: paginate(-12)))
+                empty = css_class(box(True, 8), "directory-empty")
+                empty.set_halign(Gtk.Align.CENTER)
+                mark = icon_image("users", 32, arrow_tint)
+                mark.set_halign(Gtk.Align.CENTER)
+                empty.pack_start(mark, False, False, 0)
+                note = label(
+                    self.t("No matching patients on this tab"),
+                    "directory-empty-title",
+                    False,
+                )
+                note.set_halign(Gtk.Align.CENTER)
+                note.set_xalign(0.5)
+                empty.pack_start(note, False, False, 0)
+                results.pack_start(empty, True, True, 0)
+            elif view[0] == "list":
+                head = css_class(box(spacing=12), "directory-list-head")
+                head.set_valign(Gtk.Align.CENTER)
+                lead = box()
+                lead.set_size_request(48, 1)
+                head.pack_start(lead, False, False, 0)
+                head.pack_start(
+                    label(self.t("Patient & ID"), None, False), True, True, 0
+                )
+                age_head = label(self.t("Age & sex"), None, False)
+                age_head.set_size_request(156, -1)
+                head.pack_start(age_head, False, False, 0)
+                tail = box()
+                tail.set_size_request(20, 1)
+                head.pack_start(tail, False, False, 0)
+                results.pack_start(head, False, False, 0)
+                for index, p in enumerate(rows):
+                    results.pack_start(
+                        row_button(p, page_no[0] + index), False, False, 0
+                    )
+            else:
+                screen = Gdk.Screen.get_default()
+                width = screen.get_width() if screen else 1024
+                columns = max(
+                    1, min(4, (width - 66 + 10) // 235)
+                )  # AMAR Connect auto-fit minimum 225 px cards.
+                grid = Gtk.Grid()
+                grid.set_column_homogeneous(True)
+                grid.set_column_spacing(10)
+                grid.set_row_spacing(10)
+                grid.set_hexpand(True)
+                grid.set_halign(Gtk.Align.FILL)
+                for index, p in enumerate(rows):
+                    grid.attach(
+                        card_button(p, page_no[0] + index),
+                        index % columns,
+                        index // columns,
+                        1,
+                        1,
+                    )
+                results.pack_start(grid, False, False, 0)
+            nav = box(spacing=10)
+            css_class(nav, "directory-nav")
+            if page_no[0]:
+                nav.pack_start(
+                    self.button("Previous", lambda: paginate(-12)),
+                    False,
+                    False,
+                    0,
+                )
             if len(rows) == 12:
-                nav.add(self.button("Next", lambda: paginate(12)))
-            results.add(nav)
+                nav.pack_start(
+                    self.button("Next", lambda: paginate(12)), False, False, 0
+                )
+            if nav.get_children():
+                results.pack_start(nav, False, False, 0)
             results.show_all()
 
-        def paginate(n):
-            page[0] += n
-            refresh()
+        def paginate(step):
+            page_no[0] = max(0, page_no[0] + step)
+            refresh_results()
 
-        def search_changed(_):
-            page[0] = 0
-            refresh()
+        def search_changed(_text):
+            page_no[0] = 0
+            refresh_results()
 
-        search = self.field("Search name or patient ID", "", search_changed, limit=80)
-        self.content.add(results)
-        refresh()
+        def choose_view(mode):
+            if view[0] == mode:
+                return
+            view[0] = mode
+            paint_views()
+            refresh_results()
+
+        def reload_directory():
+            self.worker.refresh()
+            refresh_results()
+
+        paint_views()
+        refresh_results()
 
     def page_register(self, _):
         self.patient_form()
@@ -1328,7 +1667,23 @@ class App(EncounterScreens):
         title = "Edit patient" if patient else "Add New Patient"
         self.top_state.set_text(self.t(title))
         if patient:
-            form = dict(patient, mobile=patient.get("mobile_number", ""))
+            pkey = patient["patient_id"]
+            draft = getattr(self, "edit_draft", None)
+            same_draft = bool(
+                draft
+                and (
+                    draft.get("key") == pkey
+                    or self.store.get(
+                        "resolved:" + str(draft.get("key", "")), ""
+                    )
+                    == pkey
+                )
+            )
+            if same_draft:
+                form = draft["form"]
+            else:
+                form = dict(patient, mobile=patient.get("mobile_number", ""))
+                self.edit_draft = {"key": pkey, "form": form}
         else:
             form = self.store.get("registration_form", {})
 
@@ -1410,26 +1765,79 @@ class App(EncounterScreens):
             0,
         )
 
-        if patient is None:
-            photo_row = box(spacing=12)
-            if form.get("portrait"):
-                photo_row.pack_start(
-                    picture(form["portrait"]["path"], width=120, height=80),
-                    False,
-                    False,
-                    0,
+        portrait = None
+        if patient:
+            existing = self.store.get("portrait:" + patient["patient_id"])
+            if not existing:
+                resolved_key = self.store.get("resolved:" + patient["patient_id"])
+                if resolved_key:
+                    existing = self.store.get("portrait:" + resolved_key)
+            pending = getattr(self, "edit_portrait", None)
+            if pending and (
+                pending.get("key") == patient["patient_id"]
+                or self.store.get(
+                    "resolved:" + str(pending.get("key", "")), ""
                 )
-            photo = self.button(
-                "Patient photo", lambda: self.open_camera("portrait")
+                == patient["patient_id"]
+            ):
+                portrait = pending.get("portrait")
+            elif existing:
+                portrait = existing
+        else:
+            portrait = form.get("portrait")
+
+        photo_row = box(spacing=12)
+        photo_row.set_valign(Gtk.Align.CENTER)
+        photo_name = (patient["name"] if patient else form.get("name", "")) or ""
+        if portrait or str(photo_name).strip():
+            photo_row.pack_start(
+                patient_avatar(
+                    photo_name,
+                    (portrait or {}).get("path"),
+                    48,
+                    0,
+                ),
+                False,
+                False,
+                0,
             )
-            css_class(photo, "outline-action")
-            photo.set_valign(Gtk.Align.CENTER)
-            photo_row.pack_start(photo, False, False, 0)
-            page.pack_start(photo_row, False, False, 0)
+        photo = self.button(
+            "Patient photo",
+            lambda: self.open_camera(
+                ("portrait-edit:" + str(patient["patient_id"]))
+                if patient
+                else "portrait"
+            ),
+        )
+        css_class(photo, "outline-action")
+        photo.set_valign(Gtk.Align.CENTER)
+        photo_row.pack_start(photo, False, False, 0)
+        page.pack_start(photo_row, False, False, 0)
+
+        def pending_portrait():
+            pending = getattr(self, "edit_portrait", None)
+            if pending and (
+                pending.get("key") == patient["patient_id"]
+                or self.store.get(
+                    "resolved:" + str(pending.get("key", "")), ""
+                )
+                == patient["patient_id"]
+            ):
+                return pending.get("portrait")
+            return None
 
         def save():
             if patient:
-                self.store.edit_patient(patient["patient_id"], form["name"], form["age"], form["sex"], form["mobile"])
+                chosen = pending_portrait()
+                self.store.edit_patient(
+                    patient["patient_id"],
+                    form["name"],
+                    form["age"],
+                    form["sex"],
+                    form["mobile"],
+                    portrait=chosen,
+                )
+                self.edit_draft, self.edit_portrait = None, None
                 self.worker.refresh()
                 self.tone("saved")
                 self.back()
@@ -1480,7 +1888,35 @@ class App(EncounterScreens):
 
     def page_profile(self, key):
         p = self.resolved(key)
-        self.heading("Patient profile", p["name"] + "  ·  " + self.identity(p))
+        self.top_state.set_text(self.t("Patient profile"))
+        portrait = self.store.get("portrait:" + p["patient_id"])
+        head = box(spacing=14)
+        head.set_valign(Gtk.Align.CENTER)
+        head.pack_start(
+            patient_avatar(
+                p["name"],
+                portrait.get("path") if isinstance(portrait, dict) else None,
+                64,
+                0,
+            ),
+            False,
+            False,
+            0,
+        )
+        words = box(True, 2)
+        words.set_hexpand(True)
+        words.set_valign(Gtk.Align.CENTER)
+        words.pack_start(
+            label(self.t("Patient profile"), "title", False), False, False, 0
+        )
+        words.pack_start(
+            label(p["name"] + "  ·  " + self.identity(p), "subtitle"),
+            False,
+            False,
+            0,
+        )
+        head.pack_start(words, True, True, 0)
+        self.content.add(head)
         self.text(
             f"{p['age']}   ·   "
             + self.t(p["sex"])

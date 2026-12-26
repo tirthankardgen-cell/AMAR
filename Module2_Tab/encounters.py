@@ -625,10 +625,13 @@ class EncounterScreens:
             self.camera.lamp_off()
         self.camera.preview_error = ""
         self.camera_owner = owner
-        self.top_state.set_text(
-            self.t("Patient photo" if owner == "portrait" else "Images & Documents")
+        portrait_owner = owner == "portrait" or (
+            isinstance(owner, str) and owner.startswith("portrait-edit:")
         )
-        document = owner != "portrait"
+        self.top_state.set_text(
+            self.t("Patient photo" if portrait_owner else "Images & Documents")
+        )
+        document = not portrait_owner
 
         # Dark full-bleed stage; the preview viewport sits above the control bar.
         stage = box(True, 0)
@@ -1062,6 +1065,12 @@ class EncounterScreens:
                         form = {}
                     form["portrait"] = photo
                     self.store.put("registration_form", form)
+                elif isinstance(owner, str) and owner.startswith("portrait-edit:"):
+                    self.discard_edit_portrait()
+                    self.edit_portrait = {
+                        "key": owner[len("portrait-edit:") :],
+                        "portrait": photo,
+                    }
                 else:
                     draft = json.loads(self.session(owner)["draft"])
                     data = dict(

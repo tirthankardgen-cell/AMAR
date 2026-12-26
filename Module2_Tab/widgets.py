@@ -318,6 +318,50 @@ def palette(dark, large, animations=True):
     .camera-review-message label {{color:#ffd7d2;font-weight:600;}}
     .patient-page {{padding:0 18px 6px 18px;}}
     .patient-heading {{min-height:48px;}}
+    .directory-page {{padding:0 4px 4px 4px;}}
+    .directory-heading {{min-height:44px;}}
+    .directory-title {{font-size:{31 if large else 28}px;font-weight:800;color:{ink};}}
+    .directory-sub {{font-size:{0.94 if large else 0.88}em;color:{muted};}}
+    .directory-count-pill {{background:{soft};border:1px solid {line};border-radius:18px;padding:0 14px;min-height:36px;}}
+    .directory-count-pill label {{color:{teal};font-weight:700;font-size:{0.88 if large else 0.82}em;}}
+    .directory-surface {{background:{card};border:1px solid {line};border-radius:16px;padding:{10 if large else 8}px {12 if large else 10}px;}}
+    .directory-toolbar {{min-height:48px;}}
+    entry.directory-search {{background:{soft};border:1px solid {line};border-radius:12px;min-height:48px;
+      padding:0 12px;font-size:{1.02 if large else 0.96}em;color:{ink};}}
+    entry.directory-search:focus {{border-color:{teal};box-shadow:inset 0 0 0 1px {teal};}}
+    .view-switch {{background:{fill};border:1px solid {line};border-radius:12px;padding:2px;}}
+    .view-switch button {{background:transparent;border:0;border-radius:9px;min-width:48px;min-height:48px;padding:0;box-shadow:none;}}
+    .view-switch button:hover,.view-switch button:active {{background:{soft};}}
+    .view-switch button.view-active {{background:{teal};}}
+    .view-switch button.view-active:hover,.view-switch button.view-active:active {{background:{teal_dark};}}
+    button.directory-refresh {{background:{card};border:1px solid {line};border-radius:12px;min-width:48px;min-height:48px;padding:0;box-shadow:none;}}
+    button.directory-refresh:hover,button.directory-refresh:active {{background:{fill};border-color:{teal};}}
+    .directory-list-head {{background:{soft};border-radius:9px;min-height:32px;padding:0 12px;}}
+    .directory-list-head label {{font-size:{0.8 if large else 0.74}em;font-weight:700;letter-spacing:0.04em;color:{muted};}}
+    button.directory-row {{background:{card};border:1px solid transparent;border-radius:12px;
+      min-height:{52 if large else 48}px;padding:{8 if large else 7}px 12px;box-shadow:none;}}
+    button.directory-row:hover {{background:{soft};border-color:{line};}}
+    button.directory-row:active {{background:{fill};}}
+    button.directory-card {{background:{soft};border:1px solid {line};border-radius:14px;
+      min-height:{84 if large else 80}px;padding:{11 if large else 9}px 12px;box-shadow:none;}}
+    button.directory-card:hover,button.directory-card:active {{background:{fill};border-color:{teal};}}
+    button.directory-row label,button.directory-card label {{font-weight:normal;}}
+    button.directory-row .directory-name,button.directory-card .directory-name {{font-size:{1.04 if large else 0.98}em;font-weight:800;color:{ink};}}
+    button.directory-row .directory-id,button.directory-card .directory-id {{font-size:{0.82 if large else 0.78}em;font-weight:500;color:{muted};}}
+    .directory-meta {{font-size:{0.92 if large else 0.86}em;font-weight:600;color:{muted};}}
+    .directory-empty {{padding:32px 12px;}}
+    .directory-empty-title {{font-size:{1.06 if large else 0.98}em;font-weight:700;color:{ink};}}
+    .directory-nav {{min-height:48px;}}
+    .patient-avatar {{border-radius:24px;min-width:48px;min-height:48px;}}
+    .patient-avatar label {{font-weight:800;font-size:{1.0 if large else 0.94}em;}}
+    .patient-avatar-lg {{border-radius:32px;min-width:64px;min-height:64px;}}
+    .patient-avatar-lg label {{font-weight:800;font-size:{1.46 if large else 1.34}em;}}
+    .patient-avatar-tone-0 {{background:{'#1e3b3a' if dark else '#e1f3ef'};}}
+    .patient-avatar-tone-0 label {{color:{'#72dfd4' if dark else teal};}}
+    .patient-avatar-tone-1 {{background:{'#223142' if dark else '#e8eff8'};}}
+    .patient-avatar-tone-1 label {{color:{'#9fc3e8' if dark else '#405978'};}}
+    .patient-avatar-tone-2 {{background:{'#382f25' if dark else '#f7efe5'};}}
+    .patient-avatar-tone-2 label {{color:{'#e0b68b' if dark else '#654b39'};}}
     button.patient-back {{background:transparent;border:0;box-shadow:none;min-width:48px;min-height:48px;padding:0;border-radius:12px;}}
     button.patient-back:hover,button.patient-back:active {{background:{fill};}}
     .patient-title {{font-size:{1.9 if large else 1.7}em;font-weight:800;color:{ink};}}
@@ -873,6 +917,97 @@ def picture(path=None, raw=None, width=200, height=135):
         return Gtk.Image.new_from_pixbuf(pix)
     except GLib.Error:
         return label("Image unavailable", "small")
+
+
+def initials(name):
+    """Two-letter initials for the AMAR Connect-style avatar fallback."""
+    return "".join(
+        word[0] for word in str(name or "").split()[:2] if word
+    ).upper() or "?"
+
+
+def circular_pixbuf(path, size=48):
+    """Crop a portrait to a square and mask it into a circular avatar."""
+    try:
+        src = GdkPixbuf.Pixbuf.new_from_file(str(path))
+        width, height = src.get_width(), src.get_height()
+        if not width or not height:
+            return None
+        scale = max(size / width, size / height)
+        scaled_w, scaled_h = (
+            max(size, round(width * scale)),
+            max(size, round(height * scale)),
+        )
+        if (scaled_w, scaled_h) != (width, height):
+            src = src.scale_simple(scaled_w, scaled_h, GdkPixbuf.InterpType.BILINEAR)
+        if src is None:
+            return None
+        left, top = (scaled_w - size) // 2, (scaled_h - size) // 2
+        square = src.new_subpixbuf(left, top, size, size).add_alpha(True, 0, 0, 0)
+        channels = square.get_n_channels()
+        stride = square.get_rowstride()
+        pixels = bytearray(square.get_pixels())
+        center = size / 2.0
+        radius = (size - 0.5) / 2.0
+        samples = 3
+        total = samples * samples
+        for row in range(size):
+            for col in range(size):
+                covered = 0
+                for sy in range(samples):
+                    y = row + (sy + 0.5) / samples - center
+                    for sx in range(samples):
+                        x = col + (sx + 0.5) / samples - center
+                        if x * x + y * y <= radius * radius:
+                            covered += 1
+                index = row * stride + col * channels + 3
+                if not covered:
+                    pixels[index] = 0
+                elif covered < total:
+                    pixels[index] = int(pixels[index] * covered / total)
+        return GdkPixbuf.Pixbuf.new_from_bytes(
+            GLib.Bytes.new(bytes(pixels)),
+            GdkPixbuf.Colorspace.RGB,
+            True,
+            8,
+            size,
+            size,
+            stride,
+        )
+    except Exception:
+        return None
+
+
+def patient_avatar(name, photo_path=None, size=48, tone=0):
+    """Circular portrait when available, otherwise initials like AMAR Connect."""
+    if photo_path and Path(str(photo_path)).is_file():
+        pix = circular_pixbuf(photo_path, size)
+        if pix is not None:
+            image = Gtk.Image.new_from_pixbuf(pix)
+            image.set_size_request(size, size)
+            image.set_halign(Gtk.Align.CENTER)
+            image.set_valign(Gtk.Align.CENTER)
+            css_class(image, "patient-avatar")
+            if size >= 64:
+                css_class(image, "patient-avatar-lg")
+            return image
+    holder = box()
+    holder.set_size_request(size, size)
+    holder.set_halign(Gtk.Align.CENTER)
+    holder.set_valign(Gtk.Align.CENTER)
+    holder.set_hexpand(False)
+    holder.set_vexpand(False)
+    css_class(holder, "patient-avatar")
+    css_class(holder, f"patient-avatar-tone-{tone % 3}")
+    if size >= 64:
+        css_class(holder, "patient-avatar-lg")
+    mark = label(initials(name), None, False)
+    mark.set_halign(Gtk.Align.CENTER)
+    mark.set_valign(Gtk.Align.CENTER)
+    mark.set_xalign(0.5)
+    mark.set_yalign(0.5)
+    holder.pack_start(mark, True, True, 0)
+    return holder
 
 
 ASSETS = Path(__file__).resolve().parent

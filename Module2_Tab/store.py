@@ -269,6 +269,14 @@ class Store:
         )
         return [json.loads(row["data"]) for row in rows]
 
+    def count_patients(self, search=""):
+        row = self.db.execute(
+            "SELECT COUNT(*) FROM patients WHERE instr(search,?)>0 "
+            "AND coalesce(json_extract(data,'$.main_deleted'),0)=0",
+            (search.strip().casefold(),),
+        ).fetchone()
+        return row[0] if row else 0
+
     def patient(self, key):
         row = self.rows("SELECT data FROM patients WHERE id=?", (key,))
         return json.loads(row[0]["data"]) if row else None
@@ -295,7 +303,7 @@ class Store:
             self._put("registration_form", {})
             return local
 
-    def edit_patient(self, key, name, age, sex, mobile):
+    def edit_patient(self, key, name, age, sex, mobile, portrait=None):
         profile = validate_profile(name, age, sex, mobile)
         with self.transaction():
             key = self.get("resolved:" + key, key)
@@ -303,6 +311,14 @@ class Store:
             if not patient:
                 raise ValueError("Select a saved patient.")
             self._job(dict(op="edit_patient", id=uid(), patient_id=key, **profile))
+            if portrait:
+                # Portrait copies stay tab-local; the main unit's edit_patient
+                # request keeps its existing profile-only fields.
+                self._put("portrait:" + key, portrait)
+                if key.startswith("draft-"):
+                    register_job = key[len("draft-") :]
+                    if self.job(register_job):
+                        self._put("portrait_job:" + register_job, portrait)
             self._cache(patient)
             return key
 

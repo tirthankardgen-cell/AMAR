@@ -51,6 +51,10 @@ artifacts/screenshots/module2/2026-12-17/*
 artifacts/screenshots/module2/2026-12-18/*
 !artifacts/screenshots/module2/2026-12-18/*.png
 !artifacts/screenshots/module2/2026-12-18/README.md
+!artifacts/screenshots/module2/2026-12-26/
+artifacts/screenshots/module2/2026-12-26/*
+!artifacts/screenshots/module2/2026-12-26/*.png
+!artifacts/screenshots/module2/2026-12-26/README.md
 !artifacts/README.md
 !artifacts/validation/
 artifacts/validation/*

@@ -599,6 +599,7 @@ def main():
         snap("queue")
         app.home()
         click("Patient Records")
+        assert button("List view").get_style_context().has_class("view-active")
         entry = field("Search name or patient ID")
         entry.set_text("Example Visitor")
         settle()
@@ -607,7 +608,36 @@ def main():
         result = next(
             w
             for w in children(app.content)
-            if isinstance(w, Gtk.Button) and "Example Visitor" in (w.get_label() or "")
+            if isinstance(w, Gtk.Button)
+            and "Example Visitor" in (w.get_accessible().get_name() or "")
+        )
+        assert result.get_allocated_height() >= 48
+        assert any(
+            isinstance(w, Gtk.Label) and w.get_text() == "EV"
+            for w in children(result)
+        ), "Initials avatar missing"
+        click("Grid view")
+        assert button("Grid view").get_style_context().has_class("view-active")
+        assert not button("List view").get_style_context().has_class("view-active")
+        grid_card = next(
+            w
+            for w in children(app.content)
+            if isinstance(w, Gtk.Button)
+            and w.get_style_context().has_class("directory-card")
+        )
+        assert grid_card.get_allocated_height() >= 48
+        assert any(
+            isinstance(w, Gtk.Label) and w.get_text() == "Example Visitor"
+            for w in children(grid_card)
+        )
+        snap("patient-records-grid")
+        click("List view")
+        assert button("List view").get_style_context().has_class("view-active")
+        result = next(
+            w
+            for w in children(app.content)
+            if isinstance(w, Gtk.Button)
+            and "Example Visitor" in (w.get_accessible().get_name() or "")
         )
         result.clicked()
         settle()
@@ -619,8 +649,57 @@ def main():
         snap("edit-patient")
         field("Full name").set_text("Example Visitor Updated")
         field("Age in years").set_text("35")
+        assert store.get("portrait:" + patient_id) is None
+        with fixture_camera(app, hw, store) as fake:
+            click("Patient photo")
+            assert app.screen == "camera", app.screen
+            consent = next(
+                w
+                for w in children(app.content)
+                if isinstance(w, Gtk.CheckButton)
+                and w.get_label()
+                == "Permission to photograph this person or document"
+            )
+            consent.set_active(True)
+            settle()
+            click("Open Camera")
+            settle(0.45)
+            assert fake.frame is not None
+            click("Take Photo")
+            settle(0.4)
+            snap("edit-patient-photo-review")
+            click("Use This Photo")
+            settle(0.3)
+        assert app.screen == "edit", app.screen
+        assert store.get("portrait:" + patient_id) is None, "Portrait saved before Save changes"
+        assert field("Full name").get_text() == "Example Visitor Updated"
+        assert field("Age in years").get_text() == "35"
+        snap("edit-patient-photo")
         click("Save changes")
-        assert app.screen == "profile" and store.patient(patient_id)["age"] == 35
+        assert app.screen == "profile"
+        saved = store.get("portrait:" + patient_id)
+        assert saved and Path(saved["path"]).is_file()
+        assert store.patient(patient_id)["age"] == 35
+        snap("patient-profile-photo")
+        app.go("patients", "records")
+        settle()
+        entry = field("Search name or patient ID")
+        entry.set_text("Example Visitor Updated")
+        settle()
+        app.keyboard.hide()
+        row = next(
+            w
+            for w in children(app.content)
+            if isinstance(w, Gtk.Button)
+            and w.get_style_context().has_class("directory-row")
+        )
+        assert any(
+            isinstance(w, Gtk.Image)
+            and w.get_pixbuf() is not None
+            and w.get_pixbuf().get_width() == 48
+            and w.get_pixbuf().get_height() == 48
+            for w in children(row)
+        ), "Directory portrait missing"
         assert store.events(sid)[0]["session"] == sid
         app.show("history", sid)
         settle()

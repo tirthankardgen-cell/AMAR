@@ -649,6 +649,78 @@ os._exit(19)
         self.assertEqual(self.store.patient(pid), second)
         self.assertEqual(self.store.edit_patient(local, "After resolution", 12, "Male", ""), pid)
 
+    def test_edit_patient_portrait_updates_local_copy_and_keeps_authority_request(self):
+        portrait = dict(
+            id=uid(),
+            path=str(Path(self.tmp.name) / "portrait.jpg"),
+            at="2026-12-26T10:00:00+05:30",
+        )
+        draft = self.reg()
+        self.assertIsNone(self.store.get("portrait:" + draft))
+        self.assertEqual(
+            self.store.edit_patient(
+                draft, "Portrait draft", 31, "Female", "+123456789", portrait=portrait
+            ),
+            draft,
+        )
+        self.assertEqual(self.store.get("portrait:" + draft), portrait)
+        self.assertEqual(self.store.count_patients("portrait"), 1)
+        register_job = draft[len("draft-") :]
+        self.assertEqual(self.store.get("portrait_job:" + register_job), portrait)
+        request = json.loads(
+            self.store.rows(
+                "SELECT request FROM jobs WHERE op='edit_patient' ORDER BY rowid DESC LIMIT 1"
+            )[0]["request"]
+        )
+        self.assertEqual(
+            set(request),
+            {"op", "id", "patient_id", "name", "age", "sex", "mobile_number"},
+        )
+        pid = self.authority(draft)
+        self.assertEqual(self.store.get("portrait:" + pid), portrait)
+        replacement = dict(
+            portrait,
+            id=uid(),
+            path=str(Path(self.tmp.name) / "replacement.jpg"),
+        )
+        self.assertEqual(
+            self.store.edit_patient(
+                pid, "Portrait updated", 32, "Female", "", portrait=replacement
+            ),
+            pid,
+        )
+        self.assertEqual(self.store.get("portrait:" + pid), replacement)
+        # Saving other details without a new portrait keeps the existing portrait.
+        self.store.edit_patient(pid, "Name only", 32, "Female", "")
+        self.assertEqual(self.store.get("portrait:" + pid), replacement)
+        self.assertEqual(self.store.count_patients("portrait"), 0)
+        self.assertEqual(self.store.count_patients("name only"), 1)
+        with self.assertRaises(ValueError):
+            self.store.edit_patient("draft-missing", "No patient", 30, "Other", "")
+
+    def test_edit_before_registration_completion_preserves_portrait_override(self):
+        initial = dict(
+            id=uid(),
+            path=str(Path(self.tmp.name) / "initial.jpg"),
+            at="2026-12-26T10:00:00+05:30",
+        )
+        override = dict(
+            id=uid(),
+            path=str(Path(self.tmp.name) / "override.jpg"),
+            at="2026-12-26T10:01:00+05:30",
+        )
+        draft = self.store.register(self.patient, initial)
+        self.assertEqual(self.store.get("portrait:" + draft), initial)
+        self.assertEqual(
+            self.store.edit_patient(
+                draft, "Portrait override", 30, "Other", "", portrait=override
+            ),
+            draft,
+        )
+        pid = self.authority(draft)
+        self.assertEqual(self.store.get("portrait:" + pid), override)
+        self.assertEqual(self.store.count_patients("override"), 1)
+
     def test_discard_waits_for_authority_and_ignores_late_capture(self):
         pid = self.authority(self.reg())
         sid = self.store.open(pid, False)

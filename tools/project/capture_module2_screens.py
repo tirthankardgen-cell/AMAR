@@ -46,7 +46,7 @@ sys.path.insert(0, str(ROOT / "Module2_Tab" / "tests"))
 from app import App  # noqa: E402
 from instruments import Hardware  # noqa: E402
 from link import MainUnit, Workers  # noqa: E402
-from kiosk_flow import fixture_camera  # noqa: E402
+from kiosk_flow import FIXTURE_JPEG, fixture_camera  # noqa: E402
 from store import Store, now, uid  # noqa: E402
 from widgets import GLib, Gdk, Gtk  # noqa: E402
 
@@ -310,29 +310,122 @@ def main():
         snap("queue")
         app.home()
 
-        # Patient records, profile, edit and encounter history.
+        # Patient records, profile, edit with portrait and encounter history.
+        # Extra fictional cached entries exercise the photo and initials avatars.
+        directory_photo = Path(directory) / "originals" / "example-directory-portrait.jpg"
+        directory_photo.parent.mkdir(parents=True, exist_ok=True)
+        directory_photo.write_bytes(FIXTURE_JPEG)
+        store.put(
+            "portrait:IMM-20261226-00002",
+            dict(id="example-directory-portrait", path=str(directory_photo), at=now()),
+        )
+        store.cache(
+            [
+                dict(
+                    patient_id="IMM-20261226-00002",
+                    name="Asha Example",
+                    age=42,
+                    sex="Female",
+                    patient_code="",
+                    profile_revision=1,
+                ),
+                dict(
+                    patient_id="IMM-20261226-00003",
+                    name="Ravi Example",
+                    age=29,
+                    sex="Male",
+                    patient_code="",
+                    profile_revision=1,
+                ),
+                dict(
+                    patient_id="IMM-20261226-00004",
+                    name="Meera Example",
+                    age=36,
+                    sex="Female",
+                    patient_code="",
+                    profile_revision=1,
+                ),
+            ]
+        )
+        def park_pointer():
+            pointer = Gdk.Display.get_default().get_default_seat().get_pointer()
+            pointer.warp(Gdk.Screen.get_default(), 1, 1)
+            settle(0.08)
+
         click("Patient Records")
+        park_pointer()
+        snap("patient-records")
+        click("Grid view")
+        park_pointer()
+        snap("patient-records-grid")
+        click("List view")
         entry = field("Search name or patient ID")
         entry.set_text("Example Visitor")
         settle()
         app.keyboard.hide()
-        snap("patient-records")
+        park_pointer()
+        snap("patient-records-search")
         result = next(
             w
             for w in children(app.content)
-            if isinstance(w, Gtk.Button) and "Example Visitor" in (w.get_label() or "")
+            if isinstance(w, Gtk.Button)
+            and w.get_style_context().has_class("directory-row")
+            and "Example Visitor" in (w.get_accessible().get_name() or "")
         )
         result.clicked()
         settle()
         assert app.screen == "profile", app.screen
         patient_id = app.resolved(app.arg)["patient_id"]
+        park_pointer()
         snap("patient-profile")
         click("Edit patient")
+        park_pointer()
         snap("edit-patient")
         field("Full name").set_text("Example Visitor Updated")
         field("Age in years").set_text("35")
+        with fixture_camera(app, hw, store) as fake:
+            click("Patient photo")
+            if app.screen == "camera-permission":
+                click("Allow Camera Access")
+                settle(0.3)
+            assert app.screen == "camera", app.screen
+            consent = next(
+                w
+                for w in children(app.content)
+                if isinstance(w, Gtk.CheckButton)
+                and w.get_label()
+                == "Permission to photograph this person or document"
+            )
+            consent.set_active(True)
+            settle()
+            click("Open Camera")
+            settle(0.45)
+            assert fake.frame is not None
+            click("Take Photo")
+            settle(0.4)
+            snap("edit-patient-photo-review")
+            click("Use This Photo")
+            settle(0.3)
+        assert app.screen == "edit", app.screen
+        assert store.get("portrait:" + patient_id) is None, "Portrait saved before Save changes"
+        assert field("Full name").get_text() == "Example Visitor Updated"
+        assert field("Age in years").get_text() == "35"
+        park_pointer()
+        snap("edit-patient-photo")
         click("Save changes")
         assert app.screen == "profile", app.screen
+        saved = store.get("portrait:" + patient_id)
+        assert saved and Path(saved["path"]).is_file()
+        park_pointer()
+        snap("patient-profile-photo")
+        app.go("patients", "records")
+        settle()
+        entry = field("Search name or patient ID")
+        entry.set_text("Example Visitor Updated")
+        settle()
+        app.keyboard.hide()
+        park_pointer()
+        snap("patient-records-photo")
         app.show("history", sid)
         settle()
         snap("encounter-history")

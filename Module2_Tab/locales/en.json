@@ -304,5 +304,13 @@
   "X-ray or scan": "X-ray or scan",
   "You can save this encounter. Offline model results appear here when provided by the main unit.": "You can save this encounter. Offline model results appear here when provided by the main unit.",
   "Your draft is saved on this tab.": "Your draft is saved on this tab.",
-  "Zigbee": "Zigbee"
+  "Zigbee": "Zigbee",
+  "Age & sex": "Age & sex",
+  "Grid view": "Grid view",
+  "List view": "List view",
+  "Open patient record": "Open patient record",
+  "Patient & ID": "Patient & ID",
+  "Refresh patient records": "Refresh patient records",
+  "patient": "patient",
+  "patients": "patients"
 }

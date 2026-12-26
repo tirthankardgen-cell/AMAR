@@ -296,6 +296,34 @@ acceptance is established by this document adoption.
   deployment. Earlier manual clock correction restored live Bengali
   transcription on the tab, but the local safeguard changes are not yet
   synchronized to either Pi.
+  On 26 December 2026 the laptop source extended the tab locally, with no Pi
+  source synchronization or deployment. **Patient Records** and **Choose
+  Existing Patient** were redesigned toward the AMAR Connect patient directory:
+  a heading with count pill, search entry with icon, 48 px **List view** /
+  **Grid view** switch, **Refresh patient records** button, list column
+  headings, touch-friendly rows and auto-fit grid cards (up to four columns at
+  1024 x 600), and a centered empty state. Each entry draws a circular 48 px
+  portrait masked with pure GdkPixbuf alpha compositing or initials on one of
+  three pale tones, with name, stable ID or draft identity, age, sex and
+  chevron; the patient profile header uses the same avatar at 64 px. Rows keep
+  their existing accessible-name lookup and 12-per-page pagination. **Edit
+  patient** now provides the **Patient photo** action with the existing
+  permission, consent, preview and review flow under a separate
+  `portrait-edit:<patient_id>` owner; the edit subject appears in the camera
+  context banner, the pending portrait is stored only on **Save changes**
+  (`portrait:<patient_id>`, plus `portrait_job:<register_job>` for still-draft
+  keys), saving other fields keeps the existing portrait, and leaving the form
+  discards the pending private copy. The Module 1 `edit_patient` request payload
+  is unchanged and `Store.count_patients()` supplies the count pill. New English
+  directory strings were added to `locales/en.json`; the other 22 catalogs fall
+  back to English for these strings. Validation: `py_compile`, 101 WSL2 unit
+  tests (including portrait payload/persistence, draft registration transfer
+  and count checks), the full WSL2 GTK `kiosk_flow` run covering List/Grid and
+  the edit-patient photo capture, and a 64-image offscreen 1024 x 600 capture
+  run passed. The [26 December gallery](../../artifacts/screenshots/module2/2026-12-26/README.md)
+  retains eleven captures. These changes remain **Implemented but not fully
+  verified** on the physical tab; Pi sync, physical touch and camera hardware
+  checks were not performed.
   [Tab wiring](../hardware/MODULE2_TAB_WIRING.md)
 
 - **Module 3 — ESP32 weight and height station.** Firmware is **Implemented
