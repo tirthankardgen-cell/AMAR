@@ -1,10 +1,33 @@
 # AMAR Dual-Connectivity Implementation Plan
 
-**Document type:** Hardware + networking + software implementation specification for the AMAR engineering agent  
-**Version:** 1.0  
-**Prepared:** 16 December 2026  
-**Status:** Proposed implementation baseline — inspect the current code and hardware before making changes  
+**Document type:** Hardware + networking + software implementation specification for the AMAR engineering agent
+**Version:** 1.1
+**Prepared:** 16 December 2026
+**Updated:** 29 December 2026
+**Status:** Adopted target architecture. Zigbee support, persistent field-unit identity and automatic transport selection with the direct-IP fallback adapter are implemented locally; the GSM/LTE path is deferred and disabled by default until modem, SIM, WireGuard and Module 0 public reachability are provisioned.
 **Scope:** Direct Module 1 ↔ Module 0 synchronisation over either Zigbee or GSM/LTE, with Module 0 remaining the only gateway to Firebase.
+
+> **Owner decision and implementation status — 29 December 2026.** The owner adopted this document as AMAR's target connectivity architecture on 29 December 2026. The GSM/LTE modem is not available yet, so GSM/LTE is not used now: it remains designed in, disabled by configuration, and will be enabled later without redesign. The existing Zigbee link stays the active transport and Module 0 remains the only Firebase gateway.
+>
+> **Implemented locally — Implemented but not fully verified:**
+>
+> - **Module 1 transport manager** (`Module1_v2/transport.py`): `ZigbeeTransport` (priority 1, enabled) and `DirectIpTransport` (priority 2, disabled by default) sit behind `TransportManager`. It selects connected transports in configured priority order, marks a failed transport unavailable with bounded exponential cooldown, falls back automatically on connection/send failure, and after two unacknowledged attempts for one event prefers the other enabled transport. Event identity (`request_id`) and the outbox entry never change across retries or transports, so gateway idempotency prevents duplicates. Responses enter the existing `PatientSender._received` path, and `status()['transport']` reports each link and the active choice.
+> - **Prototype field-unit identity:** `Module1_v2/zigbee_config.json` sets `device_id: "AMAR-M1-PROTO-001"`. Module 1 persists it once in its local SQLite `sync_state` table (`Store.ensure_device_id`) so later config edits do not split one unit's history. The ID travels in v3 events (`device_id`), created patient profiles, readings, headless captures and Firestore patient/latest/session/reading records. Radio `sender_id` remains the transport address; existing records lacking `device_id` default additively to that radio address, and a reading's `device_id` must match its envelope.
+> - **Module 0 direct-IP API** (`Module0_v2/gateway_api.py`): disabled by default (`receiver_config.json`). When enabled it binds the configured private/VPN address, requires a bearer token from a protected file (or test-supplied `token`), enforces `allowed_senders`, optional TLS and body limits, and exposes `GET /api/gateway/v1/health` and `POST /api/gateway/v1/message`. Requests run through the same `validate_event` → `PatientGateway.accept` → durable outbox → cloud-worker path as Zigbee, with synchronously returned application responses; the Zigbee response queue is unchanged. Status appears under `gateway_api` in `/api/readings`.
+> - **Local verification (WSL Ubuntu, synthetic data only):** Module 1 tests passed 85 tests with 3 platform skips; Module 0 tests passed 27 tests, including `test_dual_connectivity.py` and `test_gateway_api.py` (auth, disabled default, sender/identity rejection, duplicate `request_id` idempotency, device-ID persistence).
+>
+> **Deferred or not started:** Phase 1 Module 0 public reachability, Phase 2 LTE modem/SIM/power/EMI bench proof, Phase 3 WireGuard tunnel provisioning, Phase 6 large-media transfer over the tunnel and Phase 7 Pi/field acceptance. No Pi sync, hardware test, public-network test or cloud change was performed on 29 December 2026. Until those are completed, status is **Implemented but not fully verified** for the software path and **Not started / planned** for GSM/LTE hardware and networking.
+>
+> | Phase | Status on 29 December 2026 |
+> |---|---|
+> | Phase 0 — Repository/device reconnaissance | Repository inspection done; live Pi/network discovery not repeated |
+> | Phase 1 — Direct Module 0 internet reachability | Not started / planned |
+> | Phase 2 — LTE hardware proof of concept | Not started / planned (modem/SIM unavailable) |
+> | Phase 3 — Direct WireGuard tunnel | Not started / planned |
+> | Phase 4 — Gateway API and common acceptance path | Implemented but not fully verified (local tests) |
+> | Phase 5 — Transport manager in Module 1 | Implemented but not fully verified (local tests) |
+> | Phase 6 — Large media and two-way behaviour over direct IP | Not started / planned |
+> | Phase 7 — Field acceptance and release | Not started / planned |
 
 ---
 
@@ -305,9 +328,9 @@ Do not invent endpoint names or payloads before reading the current source and p
 
 ### 6.4 Event identity and idempotency
 
-Each event submitted by Module 1 must retain the stable identity already defined by the project. Where the current record format lacks any of these fields, propose an additive migration rather than silently changing legacy IDs:
+Each event submitted by Module 1 must retain the stable identity already defined by the project. Where the current record format lacks any of these fields, propose an additive migration rather than silently changing legacy IDs. In the current v3 contract the stable event ID is `request_id`, and `device_id` is the persisted field-unit identity while `sender_id` remains the radio address:
 
-- `event_id` (stable across all retries/transports)
+- `event_id` (existing v3 field: `request_id`; stable across all retries/transports)
 - `device_id`
 - `patient_id`
 - `session_id` where applicable
@@ -621,3 +644,5 @@ External hardware documentation is a reference, not proof that any one board or 
 ## Final architectural rule
 
 **Module 1 communicates directly with Module 0 using either Zigbee or LTE through a direct WireGuard tunnel. Module 0 alone validates and durably accepts device records, and Module 0 alone synchronises those records with Firebase. There is no separate application relay. If Module 0 cannot be made publicly reachable through its Ethernet-side network, direct LTE reachability is blocked until the network is changed; do not hide that limitation by introducing a middleman.**
+
+**Current deployment note (29 December 2026):** Zigbee remains the enabled transport. The GSM/LTE/direct-IP path is implemented behind a disabled configuration flag and is enabled only after the hardware, SIM, WireGuard tunnel and Module 0 reachability phases above are completed and verified.

@@ -8,7 +8,7 @@ import queue
 import threading
 import time
 import uuid
-from patient_common import Store, Assembler, date, event, frames, operator_name, profile, utc_now
+from patient_common import Store, Assembler, date, device_code, event, frames, operator_name, profile, utc_now
 
 BASE = Path(__file__).resolve().parent
 
@@ -18,6 +18,11 @@ class PatientSender:
         self.storage = Path(storage or BASE)
         self.config_loader, self.snapshot_builder = config_loader, snapshot_builder
         self.store = Store((storage or BASE)/'patient_data.sqlite3')
+        initial_config = config_loader()
+        configured_device = initial_config.get('device_id') or initial_config['sender_address']
+        self.device_id = self.store.ensure_device_id(device_code(configured_device))
+        from transport import TransportManager
+        self.transport_manager = TransportManager(config_loader, monitor.stop)
         self.lock = threading.RLock()
         self.session = int.from_bytes(uuid.uuid4().bytes[:4], 'big')
         self.sequence = 0
@@ -61,10 +66,12 @@ class PatientSender:
             last = self.last_submission
         counts = self.store.counts()
         sync = self.store.sync_counts()
-        result.update(pending_count=counts.get('pending', 0), gateway_pending_count=counts.get('gateway', 0),
+        result.update(device_id=self.device_id,
+                      pending_count=counts.get('pending', 0), gateway_pending_count=counts.get('gateway', 0),
                       recorded_count=counts.get('draft',0),
                       rejected_count=counts.get('rejected', 0), active_patient=active,
                       submission_id=last, submission=self.store.receipt(last) if last else None,
+                      transport=self.transport_manager.status(),
                       patient_sync=dict(counts=sync, pending=sync.get('pending', 0)+sync.get('conflict', 0),
                                         failed=sync.get('failed', 0),
                                         cursor=self.store.setting('directory_cursor', 0)))
@@ -97,7 +104,9 @@ class PatientSender:
         config = self.config_loader()
         with self.lock:
             self.sequence = (self.sequence+1) & 0xffffffff
-            return event(kind, config['sender_address'], self.session, self.sequence, request_id, **data)
+            message = event(kind, config['sender_address'], self.session, self.sequence, request_id, **data)
+            message['device_id'] = self.device_id
+            return message
 
     def clock_now(self):
         """Cloud-synchronized UTC time, or the local clock until first sync."""
@@ -120,7 +129,8 @@ class PatientSender:
         return authority.isoformat()
 
     def create_patient(self, name, age, sex, mobile_number=None, created_by=None):
-        return self.store.create_patient(name, age, sex, self.config_loader()['sender_address'], mobile_number, created_by)
+        return self.store.create_patient(name, age, sex, self.config_loader()['sender_address'],
+                                         mobile_number, created_by, device_id=self.device_id)
 
     def select(self, patient, operator=None):
         patient = profile(patient)
@@ -174,7 +184,7 @@ class PatientSender:
                                                   message['sequence'], captured)
         message['reading'].update(patient_id=context['patient']['patient_id'],
                                   patient_code=context['patient'].get('patient_code'),
-                                  monitoring_session_id=context['monitoring_session_id'], device_id=message['sender_id'],
+                                  monitoring_session_id=context['monitoring_session_id'], device_id=message['device_id'],
                                   captured_at=snapshot['timestamp'], reading_id=message['request_id'], recording_mode='submitted_snapshot')
         if context.get('operator'):
             message['reading']['operator'] = context['operator']
@@ -370,132 +380,146 @@ class PatientSender:
                                              'uploaded':'Gateway confirmed saved', 'rejected':'Submission needs attention'}[state])
 
     def run(self):
-        from digi.xbee.devices import XBeeDevice, RemoteXBeeDevice
-        from digi.xbee.models.address import XBee64BitAddress
+        """Sync scheduler shared by every transport adapter.
+
+        The durable outbox owns delivery.  Each event is sent through the first
+        healthy transport in configured priority order; if Zigbee bytes went out
+        but no application acknowledgement arrived after bounded retries, the next
+        attempt prefers the alternate path while keeping the same event ID.
+        """
+        manager = self.transport_manager
         next_submit, next_sync, next_status = 0., 0., 0.
         next_push = next_history = next_media = next_time = 0.
         last_sent_key = None
         retry_control_at = 0.
-        reported_error, log_again_at = None, 0.
-        while not self.monitor.stop.is_set():
-            device = None
-            try:
-                config = self.config_loader()
-                device = XBeeDevice(config['port'], config['baud_rate'])
-                device.set_sync_ops_timeout(2)
-                device.serial_port.write_timeout = 2
-                device.open()
-                if str(device.get_64bit_addr()) != config['sender_address']:
-                    raise RuntimeError('Unexpected Module 1 radio identity')
-                if int.from_bytes(device.get_parameter('AI'), 'big') != 0:
-                    raise RuntimeError('Module 1 radio has not joined Zigbee network')
-                remote = RemoteXBeeDevice(device, XBee64BitAddress.from_hex_string(config['receiver_address']))
-                assembler = Assembler(config['receiver_address'])
-                reported_error = None
-                with self.lock:
-                    self.state.update(status='Ready — check readings and submit', last_error=None)
-                while not self.monitor.stop.is_set():
-                    received = device.read_data()
-                    if received:
-                        value = assembler.feed(str(received.remote_device.get_64bit_addr()), bytes(received.data))
-                        if value:
-                            self._received(value)
-                    if not device.is_open() or not device._packet_listener.is_running():
-                        raise OSError('Module 1 USB listener stopped')
-                    now = time.monotonic()
-                    if now >= next_sync:
-                        if not self.last_control:
-                            self.request_sync()
-                        next_sync = now+120
-                    outgoing = None
-                    pending = self.store.pending()
-                    if pending and (now >= next_submit or pending[0]['request_id'] != last_sent_key):
-                        # A released capture is the operator's priority on the shared radio.
-                        outgoing = pending[0]
-                        last_sent_key = outgoing['request_id']
-                        next_submit = now+25
-                    elif now >= next_time:
-                        # Ask the gateway for cloud time; persist the offset so an
-                        # offline reboot still keeps the last known synchronized time.
-                        outgoing = self._event('time_request')
-                    elif now >= next_push:
-                        batch = self.store.pending_patients(8)
-                        if batch:
-                            if self.push_request and self.push_request['keys'] == [item['patient_id'] for item in batch]:
-                                # The gateway never acknowledged. Stop blocking the
-                                # directory on one bad copy and report it instead.
-                                self.push_request['attempts'] += 1
-                            else:
-                                self.push_request = dict(keys=[item['patient_id'] for item in batch], attempts=1)
-                            if self.push_request['attempts'] > 4:
-                                for key in self.push_request['keys']:
-                                    self.store.sync_ack(key, 'failed', 'Gateway did not acknowledge the profile')
-                                self.push_request = None
-                                next_push = now
-                                continue
+        attempts, last_transport = {}, {}
+        ack_fallback_attempts = 2
+        connected = False
+        try:
+            while not self.monitor.stop.is_set():
+                now = time.monotonic()
+                manager.connect_due(now)
+                for inbound in manager.poll(now):
+                    try:
+                        self._received(inbound)
+                    except Exception:
+                        logging.exception('Gateway response rejected')
+                if not manager.any_connected():
+                    connected = False
+                    with self.lock:
+                        self.state.update(status='Gateway unavailable — captures stay saved')
+                    self.monitor.stop.wait(.1)
+                    continue
+                if not connected:
+                    connected = True
+                    with self.lock:
+                        self.state.update(status='Ready — check readings and submit', last_error=None)
+                now = time.monotonic()
+                if now >= next_sync:
+                    if not self.last_control:
+                        self.request_sync()
+                    next_sync = now+120
+                outgoing = None
+                pending = self.store.pending()
+                if pending and (now >= next_submit or pending[0]['request_id'] != last_sent_key):
+                    # A released capture is the operator's priority on the shared link.
+                    outgoing = pending[0]
+                    last_sent_key = outgoing['request_id']
+                    next_submit = now+25
+                elif now >= next_time:
+                    # Ask the gateway for cloud time; persist the offset so an
+                    # offline reboot still keeps the last known synchronized time.
+                    outgoing = self._event('time_request')
+                elif now >= next_push:
+                    batch = self.store.pending_patients(8)
+                    if batch:
+                        if self.push_request and self.push_request['keys'] == [item['patient_id'] for item in batch]:
+                            # The gateway never acknowledged. Stop blocking the
+                            # directory on one bad copy and report it instead.
+                            self.push_request['attempts'] += 1
+                        else:
+                            self.push_request = dict(keys=[item['patient_id'] for item in batch], attempts=1)
+                        if self.push_request['attempts'] > 4:
+                            for key in self.push_request['keys']:
+                                self.store.sync_ack(key, 'failed', 'Gateway did not acknowledge the profile')
+                            self.push_request = None
+                            next_push = now
+                        else:
                             outgoing = self._event('patient_push', patients=batch)
                             with self.lock:
                                 self.state['sync_status'] = 'Sending patient directory to gateway'
+                    if self.push_request is not None or not batch:
                         next_push = now+12
-                    elif now >= next_status:
-                        waiting = self.store.pending(('gateway',), 1)
-                        if waiting:
-                            outgoing = self._event('submission_status_request', waiting[0]['request_id'])
-                        next_status = now+10
-                    elif now >= next_history:
-                        # Refresh only the patient's latest cloud history entry;
-                        # the device keeps one row per patient, not the whole file.
-                        patient = self.focus_patient() if self.focus_patient is not None else None
-                        if not patient:
-                            patient = self.next_pull_patient()
-                        next_history = now+30
-                        if patient:
-                            outgoing = self._event('history_request', patient_id=patient, limit=1, latest=True)
-                            self.last_history = dict(patient_id=patient, request_id=outgoing['request_id'],
-                                                     latest=True)
-                    elif now >= next_media:
-                        patient = self.focus_patient() if self.focus_patient is not None else None
-                        if not patient:
-                            patient = self.next_pull_patient()
-                        next_media = now+(15 if self.media_pending else 300)
-                        if patient:
-                            since = int(self.store.setting('media_cursor:'+patient, 0) or 0)
-                            outgoing = self._event('media_manifest_request', patient_id=patient, since=since, limit=8)
-                            self.last_media = dict(patient_id=patient, request_id=outgoing['request_id'])
-                    if outgoing is None:
-                        if not self.last_control:
+                elif now >= next_status:
+                    waiting = self.store.pending(('gateway',), 1)
+                    if waiting:
+                        outgoing = self._event('submission_status_request', waiting[0]['request_id'])
+                    next_status = now+10
+                elif now >= next_history:
+                    # Refresh only the patient's latest cloud history entry;
+                    # the device keeps one row per patient, not the whole file.
+                    patient = self.focus_patient() if self.focus_patient is not None else None
+                    if not patient:
+                        patient = self.next_pull_patient()
+                    next_history = now+30
+                    if patient:
+                        outgoing = self._event('history_request', patient_id=patient, limit=1, latest=True)
+                        self.last_history = dict(patient_id=patient, request_id=outgoing['request_id'],
+                                                 latest=True)
+                elif now >= next_media:
+                    patient = self.focus_patient() if self.focus_patient is not None else None
+                    if not patient:
+                        patient = self.next_pull_patient()
+                    next_media = now+(15 if self.media_pending else 300)
+                    if patient:
+                        since = int(self.store.setting('media_cursor:'+patient, 0) or 0)
+                        outgoing = self._event('media_manifest_request', patient_id=patient, since=since, limit=8)
+                        self.last_media = dict(patient_id=patient, request_id=outgoing['request_id'])
+                if outgoing is None:
+                    if not self.last_control:
+                        try:
+                            self.last_control = self.controls.get_nowait()
+                            retry_control_at = 0
+                        except queue.Empty:
+                            pass
+                    if self.last_control and now >= retry_control_at:
+                        outgoing = self.last_control
+                        retry_control_at = now+20
+                if outgoing:
+                    key = outgoing.get('request_id')
+                    count = attempts.get(key, 0)
+                    prefer_other = last_transport.get(key) if count >= ack_fallback_attempts else None
+                    try:
+                        name, responses = manager.send(outgoing, prefer_other_of=prefer_other, now=now)
+                    except Exception as exc:
+                        with self.lock:
+                            self.state.update(status='Gateway unavailable — captures stay saved',
+                                              last_error=str(exc)[:200])
+                            self.state['failed_snapshots'] += 1
+                        if outgoing['message_type'] == 'patient_submit':
+                            last_sent_key = None
+                            next_submit = time.monotonic()+2
+                        elif outgoing['message_type'] == 'patient_push':
+                            next_push = 0
+                    else:
+                        if key:
+                            attempts[key] = count+1
+                            last_transport[key] = name
+                            if len(attempts) > 512:
+                                for old in list(attempts)[:256]:
+                                    attempts.pop(old, None)
+                                    last_transport.pop(old, None)
+                        for response in responses:
                             try:
-                                self.last_control = self.controls.get_nowait()
-                                retry_control_at = 0
-                            except queue.Empty:
-                                pass
-                        if self.last_control and now >= retry_control_at:
-                            outgoing = self.last_control
-                            retry_control_at = now+20
-                    if outgoing:
-                        for part in frames(outgoing, config['max_packet_bytes']):
-                            if self.monitor.stop.is_set():
-                                break
-                            device.send_data(remote, part)
+                                self._received(response)
+                            except Exception:
+                                logging.exception('Gateway response rejected')
                         with self.lock:
                             if outgoing['message_type'] == 'patient_submit':
                                 self.state['sent_snapshots'] += 1
+                            self.state.update(last_error=None)
                         if outgoing['message_type'] == 'time_request':
                             next_time = now + (3600 if self.cloud_synced else 120)
-                    self.monitor.stop.wait(.02)
-            except Exception as exc:
-                error = (type(exc).__name__, str(exc))
-                now = time.monotonic()
-                if error != reported_error or now >= log_again_at:
-                    logging.warning('Patient radio: %s: %s', *error)
-                    reported_error, log_again_at = error, now+300
-                with self.lock:
-                    self.state.update(status='Gateway unavailable — captures stay saved', last_error=str(exc)[:200])
-                    self.state['failed_snapshots'] += 1
-            finally:
-                if device is not None:
-                    try:
-                        device.close()
-                    except Exception:
-                        logging.warning('Could not close Module 1 radio')
-            self.monitor.stop.wait(3)
+                self.monitor.stop.wait(.02)
+        finally:
+            manager.close()

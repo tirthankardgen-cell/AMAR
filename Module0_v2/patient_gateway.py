@@ -69,7 +69,7 @@ def cloud_profile(key, data):
     edits = item.get('profile_edits') if isinstance(item.get('profile_edits'), dict) else {}
     record = {name: item.get(name) for name in ('patient_id', 'name', 'age', 'sex', 'created_at',
                                                 'age_recorded_at', 'created_by', 'patient_code',
-                                                'patient_uuid', 'mobile_number')}
+                                                'patient_uuid', 'mobile_number', 'device_id')}
     record['patient_id'] = record.get('patient_id') or key
     if record.get('patient_code') is None and record['patient_id'].startswith('IMM-'):
         record['patient_code'] = record['patient_id']
@@ -239,10 +239,13 @@ class FirestoreBackend:
                         and old['patient_uuid'] != patient['patient_uuid']):
                     raise ValueError('Firebase patient ID belongs to a different patient')
                 extra = {k: patient[k] for k in ('mobile_number', 'created_by') if patient.get(k) and not old.get(k)}
+                if not old.get('device_id'):
+                    extra['device_id'] = patient.get('device_id') or reading['device_id']
                 if extra:
                     tx.set(patient_ref, extra, merge=True)
             else:
-                tx.set(patient_ref, dict(patient, updated_at=patient['created_at'], device_id=reading['device_id']))
+                tx.set(patient_ref, dict(patient, updated_at=patient['created_at'],
+                                         device_id=patient.get('device_id') or reading['device_id']))
             if history is not None and not history.exists:
                 tx.set(history_ref, reading)
             if saved_event is not None and not saved_event.exists:
@@ -286,6 +289,7 @@ class PatientGateway:
         self.store = Store((storage or BASE)/'gateway_data.sqlite3', self.config['max_pending_records'], self.config['max_pending_bytes'])
         self.backend_factory = backend_factory
         self.responses = queue.Queue(maxsize=64)
+        self._response_local = threading.local()
         self.lock = threading.Lock()
         self.time_url = self.config.get('time_url', 'https://firestore.googleapis.com/')
         self.time_interval = float(self.config.get('time_sync_seconds', 300))
@@ -332,11 +336,27 @@ class PatientGateway:
         with self.lock:
             self.sequence = (self.sequence+1) & 0xffffffff
             response = event(kind, self.receiver.config['receiver_address'], self.session, self.sequence, key, **data)
+        sink = getattr(self._response_local, 'sink', None)
+        if sink is not None:
+            # Direct IP requests receive the same response synchronously.
+            sink.append(response)
+            return
         try:
             self.responses.put_nowait(response)
         except queue.Full:
             # Module 1 retries controls/status; never block RF reception for an ACK.
             logging.warning('Gateway response queue full')
+
+    def request_response(self, message):
+        """Run the same accept path for a direct IP request and return its response."""
+        sink = []
+        previous = getattr(self._response_local, 'sink', None)
+        self._response_local.sink = sink
+        try:
+            self.accept(message)
+        finally:
+            self._response_local.sink = previous
+        return sink[-1] if sink else None
 
     def accept(self, message):
         kind, key = message['message_type'], message['request_id']

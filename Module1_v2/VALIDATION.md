@@ -95,3 +95,18 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
   master-plan requirement. `source-sha256.json` was not edited; synchronize the
   sender source and keep the speech tester's existing environment/models in place
   before expecting live inference.
+
+## Dual-connectivity software and prototype device ID — 29 December 2026
+
+- Local WSL Ubuntu tests with synthetic data only: `~/amar-wsl-venv/bin/python -m
+  unittest discover -s tests` in `Module1_v2` passed 85 tests with 3 platform
+  skips, including `tests/test_dual_connectivity.py` (device ID persisted once in
+  SQLite, propagated to events/patients/readings, legacy validation compatibility,
+  transport priority, failure cooldown, alternate-transport retry preserving
+  `request_id`, direct IP disabled by default). The cross-module suite also passed.
+- Not validated on the Pi or over real hardware/network. `zigbee_config.json`
+  holds `device_id: "AMAR-M1-PROTO-001"` and `transports.direct_ip.enabled: false`;
+  the GSM/LTE modem, SIM, WireGuard tunnel and Module 0 direct-IP endpoint are not
+  provisioned. `source-sha256.json` was not changed; Pi source synchronization is
+  still required before the device uses this work. See the
+  [dual-connectivity plan](../docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md).

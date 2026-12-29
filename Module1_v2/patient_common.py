@@ -30,6 +30,14 @@ def identifier(value):
     return value
 
 
+def device_code(value):
+    """Stable, operator-readable field-unit identity (for example AMAR-M1-PROTO-001)."""
+    if (not isinstance(value, str) or not 3 <= len(value) <= 64
+            or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:-]*', value)):
+        raise ValueError('Invalid device ID')
+    return value
+
+
 def patient_key(value):
     """A displayed IMM-... code or a legacy UUID patient key."""
     if not isinstance(value, str):
@@ -88,6 +96,9 @@ def profile(value):
         if not isinstance(mobile, str) or not re.fullmatch(r'[+]?[0-9]{7,15}', mobile):
             raise ValueError('Invalid mobile number')
         result['mobile_number'] = mobile
+    unit = value.get('device_id')
+    if unit is not None:
+        result['device_id'] = device_code(unit)
     # Revision metadata travels with the record so copies can be merged without
     # a central clock. A correction must be strictly newer to replace a copy.
     revision = value.get('profile_revision', 0)
@@ -136,7 +147,7 @@ def merge(current, incoming):
 def prefer(record, fallback):
     """Keep registration extras that only one copy carries."""
     record = dict(record)
-    for key in ('mobile_number', 'created_by'):
+    for key in ('mobile_number', 'created_by', 'device_id'):
         if record.get(key) is None and fallback.get(key) is not None:
             record[key] = fallback[key]
     return record
@@ -194,6 +205,8 @@ def validate_event(message, source, session, sequence):
             or message.get('sequence') != sequence):
         raise ValueError('Patient identity differs from radio header')
     identifier(message.get('request_id'))
+    # Additive device identity: existing records default to the radio address.
+    unit = device_code(message.get('device_id', source))
     kind = message.get('message_type')
     if kind == 'patient_submit':
         patient = profile(message.get('patient'))
@@ -205,7 +218,7 @@ def validate_event(message, source, session, sequence):
         if reading.get('sender_id') != source or reading.get('session_id') != message['session_id'] or reading.get('sequence') != sequence:
             raise ValueError('Reading identity differs from submission')
         if (reading.get('reading_id', message['request_id']) != message['request_id']
-                or reading.get('device_id', source) != source
+                or device_code(reading.get('device_id', unit)) != unit
                 or date(reading.get('captured_at', reading.get('timestamp'))) != date(reading.get('timestamp'))):
             raise ValueError('Saved capture differs from its envelope')
         operator_name(reading.get('operator'))
@@ -458,7 +471,7 @@ class Store:
                             ('dir_high', json.dumps(nxt)))
         return nxt
 
-    def create_patient(self, name, age, sex, device, mobile_number=None, created_by=None):
+    def create_patient(self, name, age, sex, device, mobile_number=None, created_by=None, device_id=None):
         now = datetime.now(timezone.utc)
         # Registration date is shown in the operator's India timezone.
         from datetime import timedelta
@@ -473,7 +486,7 @@ class Store:
             code = f'{prefix}-{counter:05d}'
             item = profile(dict(patient_id=code, patient_code=code, patient_uuid=str(uuid.uuid4()),
                                 name=name.strip(), age=age, sex=sex, mobile_number=mobile_number,
-                                created_by=created_by, created_at=now.isoformat(),
+                                created_by=created_by, device_id=device_id, created_at=now.isoformat(),
                                 age_recorded_at=now.isoformat(), profile_revision=0, updated_at=now.isoformat()))
             self.db.execute('INSERT OR REPLACE INTO counters VALUES (?,?)', (prefix, counter))
             self.db.execute('INSERT INTO patients(id,data,dir_seq) VALUES (?,?,?)',
@@ -583,6 +596,16 @@ class Store:
     def save_setting(self, key, value):
         with self.transaction():
             self.db.execute('INSERT OR REPLACE INTO sync_state VALUES (?,?)', (key, json.dumps(value, allow_nan=False)))
+
+    def ensure_device_id(self, default):
+        """Persist the field unit's device ID once and reuse it across restarts."""
+        default = device_code(default)
+        with self.transaction():
+            saved = self.setting('device_id')
+            if saved is None:
+                self.save_setting('device_id', default)
+                return default
+            return device_code(saved)
 
     def mark_sync(self, record):
         """Queue the current copy of a patient for the other module."""

@@ -160,7 +160,7 @@ The actual code roots and architecture are in flux in some areas, so this diagra
 - **Gateway has no internet:** Module 0 durably accepts validated records and uploads them later. “Accepted by gateway” remains distinct from “Synced to cloud.”
 - **Power loss/restart:** SQLite and the persistent outbox, fixed event IDs, acknowledgements and source media are intended to restore state. Validate this on hardware rather than treating mocked tests as field acceptance.
 - **Local tab/main-unit disconnection:** Module 2 should preserve in-progress measurements/media as recoverable drafts with original patient/session/event identity and timestamps; no “current patient” reassignment on reconnect.
-- **Optional future LTE:** the document `AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md`, prepared 16 December, is a **proposal**, not proof of implementation. It adds a direct Module 1 → Module 0 WireGuard tunnel as an alternative to Zigbee, with Module 0 still the only Firebase gateway. The Module 0 site must be publicly reachable by IPv4/port-forward or usable IPv6; no cloud relay is allowed by that proposal. Exact modem, SIM bands, power and security implementation remain open.
+- **Deferred direct GSM/LTE path (adopted target architecture, 29 December 2026):** the owner adopted `AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md` as the target architecture. Zigbee remains the enabled primary transport today. The direct GSM/LTE-over-WireGuard fallback is disabled by configuration until modem/SIM/WireGuard/Module 0 reachability are provisioned; which must be publicly reachable by IPv4/port-forward or usable IPv6, with no cloud relay. Local software (Module 1 transport manager, disabled-by-default Module 0 direct-IP API on the same acceptance path, persistent prototype `device_id`) is implemented and tested synthetically only; no GSM/LTE hardware, tunnel, Pi deployment or field failure/failover has been verified.
 
 ## 5. Module 1 — Raspberry Pi 5 main unit
 
@@ -506,25 +506,25 @@ The repository contains prototype parts for pressure, pump and solenoid/cuff pat
 
 The project is currently a prototype/data-collection and decision-support system. The master explicitly prohibits diagnosis/prescriptions/“healthy” certification from AI output and requires clinical adviser review and defined escalation. Before any human/field deployment, resolve and document intended medical claims, user population, measurement calibration/reference studies, risk analysis, software lifecycle/testing, EMC/electrical safety, privacy/consent/data-retention and region-specific regulatory classification/licensing. The ECG note identifies India CDSCO and common standards as topics to discuss with a qualified medical-device regulatory consultant; this dossier does not make a licensing determination.
 
-## 15. Dual connectivity / LTE plan (proposed, not implemented)
+## 15. Dual connectivity / LTE target architecture (adopted 29 December 2026; GSM/LTE deferred)
 
-`docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md` was prepared 16 December as a proposed engineering baseline. Its requirements are:
+`docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md`, prepared 16 December and adopted as the target architecture on 29 December, defines:
 
-- Two direct alternative Module 1 → Module 0 transports: existing Zigbee or new GSM/LTE with WireGuard; **no third application-level cloud relay**.
-- Both transports must enter one Module 0 validation, durable-write, deduplication, ACK and cloud-sync path. Stable event IDs and the current data schema must be preserved across failover.
-- Module 1 continues to work offline when neither link is available. UI should show separate Zigbee, SIM registration, data IP, WireGuard handshake, gateway app, gateway-acceptance and cloud status; signal bars do not mean cloud sync.
-- Module 0 must be reachable through an explicitly configured public IPv4 port-forward or globally reachable IPv6; the LTE SIM at Module 1 can be behind CGNAT because it initiates the outbound tunnel. If network admin cannot provide direct reachability, the proposed no-relay path is blocked—do not silently substitute a hosted relay.
+- Two direct alternative Module 1 → Module 0 transports: existing Zigbee (enabled today) or future GSM/LTE with WireGuard (designed now, disabled by configuration because the modem is not available); **no third application-level cloud relay**.
+- Both transports must enter one Module 0 validation, durable-write, deduplication, ACK and cloud-sync path. Stable event IDs (`request_id`) and the current data schema must be preserved across failover. Module 1 retries via `TransportManager` after failures or unacknowledged attempts using the same event identity.
+- Module 1 continues to work offline when neither link is available. Status distinguishes transport reachability, gateway acceptance and cloud sync; signal bars do not mean cloud sync.
+- Module 0 must be reachable through an explicitly configured public IPv4 port-forward or globally reachable IPv6; the LTE SIM at Module 1 can be behind CGNAT because it initiates the outbound tunnel. If network admin cannot provide direct reachability, the no-relay path is blocked—do not silently substitute a hosted relay.
 - Use a USB modem/carrier first, after exact Indian LTE bands/SKU/antenna/Linux driver/peak current/power-path are verified. Do not assume SIM7600 variants are interchangeable. Current Pi 5 supply/battery and XBee/USB coexistence must be qualified at the same time.
-- Configure WireGuard addresses and keys privately. Keep gateway services inside the proposed tunnel.
+- Configure WireGuard addresses and keys privately. Keep gateway services inside the tunnel.
 - Phases in the plan: identify live topology/services/power first; prove M0 external reachability; select/test modem/SIM under load; establish WireGuard; implement a minimal authenticated IP handler reusing the M0 store; add M1 transport coordination; test big files/two-way directory; perform field acceptance/rollback.
 
-The repository/status does **not** establish that LTE modem, tunnel, API or transport failover has been built or verified. Keep this plan separate from the current shipping/bench architecture.
+**Local implementation status (29 December 2026):** `Module1_v2/transport.py` adds `ZigbeeTransport` (priority 1, enabled) and disabled-by-default `DirectIpTransport` (priority 2) behind a priority/cooldown/fallback manager; `Module0_v2/gateway_api.py` adds the disabled-by-default authenticated direct-IP API feeding the same `PatientGateway.accept` path; Module 1 persists the prototype field-unit `device_id` (`AMAR-M1-PROTO-001`) in SQLite and propagates it through patients, readings and Firestore. WSL local tests pass with synthetic data. **Not started / planned:** Module 0 public reachability, LTE modem/SIM/power bench, WireGuard tunnel, media over the tunnel, Pi deployment and field failover acceptance. The direct-IP path stays disabled until those phases complete.
 
 ## 16. Verified evidence, implementation state and open work
 
-### 16.1 Snapshot as of 19 December 2026
+### 16.1 Snapshot as of 19 December 2026, with 29 December dual-connectivity update
 
-The implementation status document was updated 17 December; the development log has entries through 18 December. The table below reconciles those docs and the component guides. Where source docs disagree or a status lacks field evidence, this table keeps the uncertainty explicit.
+The implementation status document was updated 17 December (and 29 December for the dual-connectivity/prototype device-ID work); the development log has entries through 18 December and 29 December. The table below reconciles those docs and the component guides. Where source docs disagree or a status lacks field evidence, this table keeps the uncertainty explicit.
 
 | Workstream | Current evidence | Status / next acceptance |
 |---|---|---|
@@ -541,7 +541,7 @@ The implementation status document was updated 17 December; the development log 
 | M2 buzzer / laser | One beep on buzzer hardware; software cues implemented locally. | **Partial.** Cue vocabulary/PWM/acoustic distinction/mic bleed unresolved; laser circuit not built or verified. |
 | Battery/docks/solar/rugged case | Wiring/BOM/CAD and prototype arrangement documented. | **In progress.** Actual battery/panel label, BMS/cutoff/fuse/charge path, Pi supply, tab booster, loaded docks, hours/runtime, thermal, mechanical/IP testing remain. |
 | AMAR Connect | Production site exists, Firebase auth/rules, server authorization, site pages, patient history/images/PDF work; hosted staging flows tested. | **Implemented but not fully verified.** Real staff/access-grant configuration, patient-history/site mapping, device commissioning, real-media chain and field acceptance remain. |
-| LTE/direct tunnel | Architecture proposal prepared 16 Dec. | **Not implemented/verified** in current project evidence. |
+| Dual-connectivity target / LTE direct tunnel | Architecture adopted 29 Dec; local Module 1 transport manager (Zigbee enabled priority 1, direct IP disabled priority 2), disabled-by-default Module 0 authenticated direct-IP API on the same acceptance path, persistent prototype `device_id`, and local synthetic WSL tests (Module 1 85 tests / 3 skips, Module 0 27 tests). | **Implemented but not fully verified** for local software; **Not started / planned** for GSM/LTE modem/SIM/power, WireGuard, Module 0 public reachability, media-over-tunnel, Pi sync and field acceptance. |
 | Patent search / ownership | Dated briefs and keywords are present. | **Research artifact only.** Not a clearance opinion; historical disclosure/filing/inventorship uncertainty remains. |
 
 ### 16.2 Next engineering priorities in practical order
@@ -576,7 +576,7 @@ Keep these visible until they are resolved by actual evidence and a dated log en
 10. **Offline VLM/LLM:** selected Qwen variant/quantization and vision model, RAM/CPU/thermal/latency, clinical factuality and multilingual generation are not accepted.
 11. **Original images:** camera works in isolation, SFTP file test passed separately; complete camera-to-authorized-website path remains unverified.
 12. **Power/runtime/IP rating:** final battery, docks, eight-hour scale target, main/tablet runtime, solar integration, rugged/IP enclosure tests not complete.
-13. **LTE:** proposed only; Module 0 public reachability and exact modem/network power must be proven first.
+13. **LTE/direct IP:** adopted target architecture but deferred and disabled by default; Module 0 public reachability, WireGuard setup and exact modem/network power must be proven first.
 14. **Patient access and consent:** website architecture and grant features exist, but real staff verification, historical visit/site mapping, retention/recovery and on-site authorization need commissioning.
 15. **Patent ownership/disclosure history:** earlier 2025 report’s disclosure/publication/filed date and legal inventorship/ownership are unknown. Do not claim novelty or legal clearance from the dated keyword search.
 

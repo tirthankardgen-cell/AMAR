@@ -8,6 +8,10 @@ a 60-second assembly timeout bound gateway memory.
 
 Every JSON event contains `schema_version:3`, `message_type`, `sender_id`,
 `session_id` matching the header, `sequence`, and a UUID `request_id`.
+Module 1 events also carry the persistent field-unit `device_id` (for example
+`AMAR-M1-PROTO-001`); `sender_id` remains the radio transport address. For
+backward compatibility a missing `device_id` resolves additively to `sender_id`,
+and a reading's `device_id` must match its envelope.
 
 | Type | Direction | Content |
 |---|---|---|
@@ -60,3 +64,19 @@ The gateway acknowledges only after durable local storage. A pending ACK does
 not mean Firebase upload completed; an uploaded status does. No cloud call runs
 in either radio worker. Module 1 polls incomplete cloud receipts and retries
 unacknowledged submissions with their original IDs and values.
+
+## Transport and device identity (29 December 2026)
+
+The v3 event contract above is shared by both direct Module 1 → Module 0
+transports in the [dual-connectivity target](../docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md).
+Zigbee is the enabled primary transport. The optional direct-IP transport is
+disabled by configuration until GSM/LTE and WireGuard are provisioned: Module 1
+posts `{"message": <v3 event>}` to Module 0 at `POST /api/gateway/v1/message`
+with `Authorization: Bearer <token>` and receives `{"ok": true, "response": <v3
+response event>}`; `GET /api/gateway/v1/health` performs the authenticated health
+check. Module 0 runs the same validation, durable acceptance, idempotency and
+cloud path for both transports, and `request_id` remains the stable event ID
+across retries and transport switches. The prototype field-unit identity is
+`AMAR-M1-PROTO-001`, persisted once in Module 1's SQLite `sync_state` and
+propagated through patients, readings and Firestore; recorded patient profiles,
+readings and sessions keep `device_id` alongside the radio `sender_id`.

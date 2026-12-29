@@ -18,6 +18,8 @@ import threading
 import time
 import zlib
 
+from gateway_api import GatewayApi
+
 BASE = Path(__file__).resolve().parent
 ENV_PYTHON = BASE/'.venv/bin/python'
 if __name__ == '__main__' and ENV_PYTHON.exists() and Path(sys.prefix) != BASE/'.venv':
@@ -272,6 +274,7 @@ class Receiver:
                           completed_messages=0, incomplete_assemblies=0)
         from patient_gateway import PatientGateway
         self.gateway = PatientGateway(self, validate_message, storage=storage)
+        self.gateway_api = None
 
     def update(self, **values):
         with self.lock:
@@ -372,8 +375,10 @@ class Receiver:
                         packet['waveforms'][name].update(values=[], time_offset_ms=[], status=state['status'])
         with self.lock:
             recorded = copy.deepcopy(self.latest) if self.latest and self.latest.get('recording_mode') == 'submitted_snapshot' else None
+        api_status = (self.gateway_api.status() if self.gateway_api is not None
+                      else dict(enabled=False, state='disabled'))
         return dict(schema_version=1, timestamp=utc_now().isoformat(), receiver=status, snapshot=packet,
-                    recorded_snapshot=recorded, cloud=self.gateway.status())
+                    recorded_snapshot=recorded, cloud=self.gateway.status(), gateway_api=api_status)
 
     def radio_worker(self):
         from digi.xbee.devices import XBeeDevice, RemoteXBeeDevice
@@ -497,6 +502,8 @@ def main():
         print('AMAR gateway is already running.')
         return
     receiver = Receiver(config)
+    receiver.gateway_api = GatewayApi(receiver, config.get('gateway_api'))
+    receiver.gateway_api.start()
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: receiver.stop.set())
     server = ThreadingHTTPServer((config['bind_host'], config['http_port']), handler_for(receiver))
@@ -536,6 +543,8 @@ def main():
         images.join(12)
         media.join(12)
         clock.join(12)
+        if receiver.gateway_api is not None:
+            receiver.gateway_api.stop()
         receiver.update(radio_status='Stopped')
         atomic_json(BASE/'latest_readings.json', receiver.snapshot())
         lock.close()

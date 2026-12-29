@@ -23,6 +23,8 @@
 
 > **Module naming — owner update, 16 December 2026.** Module 0 is the gateway. Modules 1, 2 and 3 together make one **AMAR Field Unit**: Module 1 is the Raspberry Pi 5 main unit, Module 2 is the Raspberry Pi Zero 2 W touchscreen tab, and Module 3 is the ESP32 weight and height station. Use these module names throughout the project. Existing folder, service, protocol-key and historical identifiers remain only where compatibility or historical identity requires them.
 
+> **Target dual-connectivity architecture — owner adoption, 29 December 2026.** The [Dual-Connectivity Implementation Plan](AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md) is the target architecture for direct Module 1 ↔ Module 0 synchronisation. Module 1 selects a working direct path automatically: Zigbee remains the primary transport today, and a direct GSM/LTE path to Module 0 over a private WireGuard tunnel is the designed fallback/future path, with no application relay and Module 0 still the only Firebase gateway. The GSM/LTE modem is not available now, so the direct-IP path is disabled by configuration and will be enabled later once the modem, SIM, WireGuard endpoint and Module 0 reachability are provisioned. Locally, the transport manager, authenticated Module 0 direct-IP API on the same acceptance/outbox/cloud path, and persistent field-unit `device_id` propagation are implemented and tested with synthetic data only; they are **Implemented but not fully verified** and the GSM/LTE hardware, network and field phases are **Not started / planned**. Sections 3.3, 6.4 and 7.2 record the current details.
+
 ## 0. Executive status snapshot — 12 November 2026
 
 This section records the current implementation status as described by the project owner and the supplied project files. “Reported working” means the project has been described as implemented; it does not imply that every clinical, hardware, recovery, or field acceptance test has passed.
@@ -122,7 +124,7 @@ flowchart LR
     Patient --> Sensors[Sensor acquisition and quality checks]
     Sensors --> Local[Local fixed record + persistent outbox]
     Local --> Module1[Module 1 Raspberry Pi 5]
-    Module1 <-->|Bidirectional Zigbee: records, patient lists, controls, acknowledgements| Gateway[Module 0 Raspberry Pi / gateway]
+    Module1 <-->|Direct transport: Zigbee primary today, GSM/LTE fallback target| Gateway[Module 0 Raspberry Pi / gateway]
     Gateway --> Durable[Gateway local storage / upload outbox]
     Durable -->|Internet when available| Firebase[Firebase Cloud Firestore]
     Firebase --> Website[AMAR Connect patient dashboard]
@@ -133,10 +135,11 @@ flowchart LR
 
 | Component | Primary responsibility | Connectivity expectation |
 |---|---|---|
-| Module 1 device / Raspberry Pi 5 | Touchscreen workflow, patient cache, sensor acquisition, local display, fixed patient-associated recordings, persistent pending queue, Zigbee radio | Must work offline; no Firebase credentials/direct Firebase access |
+| Module 1 device / Raspberry Pi 5 | Touchscreen workflow, patient cache, sensor acquisition, local display, fixed patient-associated recordings, persistent pending queue, Zigbee radio and transport selection | Must work offline; no Firebase credentials/direct Firebase access |
 | Sensors and peripheral devices | Capture the specific measurement assigned to each sensor/device | Local wired bus or supported short-range wireless link |
-| Zigbee link | Transfer records and control messages between Module 1 and gateway, with application-level acknowledgement and retry | Local radio range; must not block sensing/display |
-| Module 0 gateway Raspberry Pi | Receive/reassemble/validate messages, maintain durable local queue, manage cloud uploads, report status | Zigbee to Module 1; internet for Firebase when available |
+| Zigbee link | Primary direct transport today: transfer records and control messages between Module 1 and gateway, with application-level acknowledgement and retry | Local radio range; must not block sensing/display |
+| GSM/LTE direct IP path (deferred) | Target alternative direct transport over a private WireGuard tunnel to Module 0, disabled until modem/SIM/network are provisioned | Requires Module 0 public reachability; no application relay |
+| Module 0 gateway Raspberry Pi | Receive/reassemble/validate messages from every enabled transport, maintain durable local queue, manage cloud uploads, report status | Zigbee today and future direct IP to Module 1; internet for Firebase when available |
 | Firebase Cloud Firestore | Store patient profiles, latest submitted snapshot, reading history, sessions, and future transcripts | Reached by gateway; website uses configured web application access |
 | Website/dashboard | Patient directory, patient details, measurements, graphs/waveforms, history, status, future transcript view | Internet connection required for current cloud-backed data |
 | Optional Phase 2 speech pipeline | Capture external microphone audio, perform offline transcription and speaker diarization, queue transcript events | Local inference on Module 1; no cloud speech API required |
@@ -147,6 +150,9 @@ Module 1's physical UI allocation is superseded by the 16 November 2026 module d
 
 - **Module 1 offline, gateway reachable by Zigbee:** record is sent to the gateway without internet on Module 1.
 - **Module 1 and gateway temporarily separated:** record stays in Module 1's persistent outbox. It is retried when the gateway becomes reachable.
+- **Automatic transport selection (target, implemented locally):** Module 1's transport manager uses one durable outbox across direct transports in configured priority order. Zigbee is priority 1 and enabled; direct IP over GSM/LTE/WireGuard is priority 2 and disabled until provisioned. Connection or send failures trigger a bounded cooldown and automatic fallback, and an event without an application acknowledgement after two attempts prefers the alternate enabled transport. The event keeps its original `request_id` so Module 0 deduplicates retries; an application acknowledgement is still required before a record is considered accepted.
+- **Field-unit device identity:** each Module 1 persists a fixed `device_id` (prototype `AMAR-M1-PROTO-001`) in local SQLite and carries it on v3 events, patient profiles, readings and Firestore documents. The radio address in `sender_id` remains the transport identity; legacy records without `device_id` resolve additively to that radio address.
+- **GSM/LTE direct path (deferred):** when the modem, SIM, WireGuard tunnel and Module 0 reachability are provisioned, the same gateway API path and event contracts are enabled by configuration without granting Module 1 Firebase credentials or adding a relay. Until then this path stays disabled and untested on hardware.
 - **Gateway has Zigbee but no internet:** gateway durably queues records locally and uploads them later.
 - **Internet returns:** gateway uploads pending records with bounded timeouts and backoff; retries use stable IDs to avoid duplicate history.
 - **Patient-list synchronization:** gateway-mediated, bidirectional Zigbee exchanges provide Module 1 with available patient profiles and return registration/control acknowledgements. A patient not in the local cache must be resolved or explicitly registered before a session starts.
@@ -329,6 +335,24 @@ Patient name is not a unique key. Patients with identical names remain distinct.
 
 Stable submission IDs and idempotent handling are required so retries do not duplicate patient histories. Patient registrations must be reconciled before dependent readings are published; hold readings when context is unresolved.
 
+### 6.4 Target dual-connectivity design and local status — 29 December 2026
+
+The [Dual-Connectivity Implementation Plan](AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md) governs the direct-path design. Multiple transports terminate at the same Module 0 gateway acceptance path rather than a second cloud client or relay:
+
+```text
+Module 1 durable outbox -> TransportManager
+    |-- ZigbeeTransport (priority 1, enabled) -> XBee/Zigbee -> Module 0 radio receiver
+    +-- DirectIpTransport (priority 2, disabled until provisioned) -> WireGuard -> Module 0 gateway_api
+                                                                            |
+                                            validate -> PatientGateway.accept -> durable store -> dedup -> ACK
+                                                                            -> independent cloud worker -> Firebase
+```
+
+- **Module 1 (`Module1_v2/transport.py`, `patient_sender.py`):** `TransportManager` owns connection health, priority ordering, failure cooldown and per-event fallback; the durable outbox and event identity remain in the existing patient store. `direct_ip` is disabled in `zigbee_config.json`; enabling it requires a gateway URL, health URL, protected token file and, in deployment, WireGuard. Status is exposed through the sender status payload (`transport`) and `/api/readings`-style diagnostics.
+- **Module 0 (`Module0_v2/gateway_api.py`, `patient_gateway.py`):** the optional authenticated API is disabled in `receiver_config.json`. When enabled it binds the configured private address, checks a bearer token and sender allowlist, validates the v3 event, runs the same `PatientGateway.accept` store/idempotency/cloud path as Zigbee and returns the application response synchronously. `gateway_api` status appears in the gateway snapshot.
+- **Identity compatibility:** `request_id` is the stable event ID; `device_id` is the persisted field-unit identity (defaulting additively to the radio `sender_id` for legacy records). A reading's `device_id` must match its envelope.
+- **Status:** local unit/integration tests pass with synthetic data; Pi deployment, WireGuard, modem/SIM, public reachability, media transfer over the tunnel and field acceptance remain open. Keep the direct-IP path disabled until those phases in the dual-connectivity plan are complete.
+
 ## 7. Firebase data model and website
 
 ### 7.1 Current services
@@ -346,7 +370,7 @@ Stable submission IDs and idempotent handling are required so retries do not dup
 patients/{patient_id}
     patient_id, patient_code, patient_uuid
     name, age, sex
-    created_at, age_recorded_at, optional updated_at/device_id
+    created_at, age_recorded_at, device_id (persisted field-unit ID), optional updated_at
 
 patients/{patient_id}/monitoring/latest
     patient_id, monitoring_session_id, device_id
@@ -369,6 +393,8 @@ registration_counters/{IMM-YYYYMMDD-57454201}
 ```
 
 Store the same v2 `patient_id` consistently across Module 1, gateway, Firestore, and website. Use separate monitoring-session IDs and submission IDs. Store original measurement time and gateway receipt/upload times independently. Missing sensor measurements stay `null` with status/quality metadata rather than being replaced by zero or a plausible-looking estimate.
+
+`device_id` is the persistent field-unit identity configured for Module 1 (prototype `AMAR-M1-PROTO-001`), stored in Module 1's SQLite `sync_state` and carried on events, patient profiles, readings, sessions and Firestore documents so patient/device data can be filtered and viewed consistently. `sender_id` remains the Zigbee radio address; records that predate `device_id` resolve additively to that address, and a reading's `device_id` must match its envelope.
 
 ### 7.3 Website features
 
@@ -471,6 +497,7 @@ The current wiring guide includes DHT22 and BMP180, but these are prototype/envi
 ### Not fully verified / outstanding
 
 - Complete end-to-end v2 patient selection → sensor capture → local fixed record → Zigbee gateway acceptance → Firebase → website workflow.
+- Automatic dual-connectivity (Zigbee primary; GSM/LTE direct IP fallback) and persistent prototype `device_id`: transport manager, direct-IP gateway API and `device_id` propagation pass local synthetic-data tests only. GSM/LTE modem/SIM/power, WireGuard tunnel, Module 0 public reachability, Pi synchronization and field failover acceptance remain open; direct IP stays disabled by default.
 - Real-world hardware acceptance checks for all sensor values and waveforms, including stable/poor/missing signal handling.
 - A clean body-connected ECG result with appropriate electrical isolation; this is explicitly unverified and must not be tested unsafely.
 - Dedicated blood-pressure device integration.
@@ -570,6 +597,8 @@ The supplied goal file specifies preserving prior versions and keeping the runna
 - [ ] Gateway internet loss does not block Zigbee reception; upload recovers automatically.
 - [ ] Retries do not duplicate history or overwrite newer latest values.
 - [ ] Patient list and application acknowledgements synchronize bidirectionally.
+- [ ] Every Module 1 has a persistent `device_id` distinct from its radio address; patient, reading and Firestore records carry it, and legacy records without it remain valid.
+- [ ] When the deferred direct GSM/LTE path is enabled, automatic transport selection/failover preserves event IDs and deduplication with no application relay and Module 0 as the only Firebase gateway.
 - [ ] Source copies and hashes match intended releases; startup and recovery are verified.
 - [ ] Measured radio/processing latency and packet constraints are documented, not assumed.
 

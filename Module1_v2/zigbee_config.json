@@ -6,5 +6,21 @@
   "interval_seconds": 0.2,
   "acknowledgement_timeout_seconds": 2,
   "max_packet_bytes": 84,
-  "live_window_seconds": 0.5
+  "live_window_seconds": 0.5,
+  "device_id": "AMAR-M1-PROTO-001",
+  "transports": {
+    "zigbee": {
+      "enabled": true,
+      "priority": 1
+    },
+    "direct_ip": {
+      "enabled": false,
+      "priority": 2,
+      "url": "https://10.88.0.1:8788/api/gateway/v1/message",
+      "health_url": "https://10.88.0.1:8788/api/gateway/v1/health",
+      "token_file": "/etc/amar/gateway-token",
+      "timeout_seconds": 5,
+      "ca_file": null
+    }
+  }
 }

@@ -74,3 +74,19 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
   history row per patient; the gateway answers with a single record and `more=false`.
 - No camera has produced an original yet, so the camera-to-cloud image chain remains
   a field check.
+
+## Dual-connectivity direct-IP API and device ID — 29 December 2026
+
+- Local WSL Ubuntu tests with synthetic data only: `~/amar-wsl-venv/bin/python -m
+  unittest discover -s tests` in `Module0_v2` passed 27 tests, including the new
+  `tests/test_gateway_api.py` (API disabled by default, bearer-token auth on
+  health and message endpoints, sender allowlist and `device_id` mismatch
+  rejection, localhost DirectIpTransport round-trip, duplicate `request_id`
+  idempotency and `device_id` persistence on patient, pending record and
+  reading). Existing gateway sync tests passed after the expected patient merge
+  assertion included the intentional `device_id` backfill.
+- `receiver_config.json` keeps `gateway_api.enabled: false` with
+  `bind_host: "10.88.0.1"`, port `8788` and a placeholder
+  `token_file: "/etc/amar/gateway-token"`. No TLS certificate, token file,
+  WireGuard tunnel, public reachability, real GSM/LTE traffic, Pi source sync or
+  cloud/Firebase upload was tested. `source-sha256.json` was not changed.

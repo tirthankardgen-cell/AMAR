@@ -23,6 +23,28 @@ and submission status. Patient records, clinical history and image originals are
 synchronized with Module 1 in both directions over Zigbee and the SFTP inbox;
 no Firebase credential or cloud connection is on Module 1.
 
+**Target dual-connectivity and device identity (29 December 2026).** The
+[dual-connectivity plan](../docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md)
+is the target architecture: Module 1 reaches this gateway directly over Zigbee
+today and, once provisioned, over a GSM/LTE + WireGuard path, with Module 0
+remaining the only Firebase gateway and no application relay. `gateway_api.py`
+adds the optional authenticated direct-IP API, **disabled by default** in
+`receiver_config.json`. When enabled, `GET /api/gateway/v1/health` checks the
+gateway and `POST /api/gateway/v1/message` accepts `{"message": <v3 event>}`
+after bearer-token authentication, optional TLS, sender allowlist and body-size
+checks; the request runs through the same `validate_event` →
+`PatientGateway.accept` validation, durable outbox, `request_id` idempotency and
+cloud-upload path as Zigbee and returns the v3 response synchronously. The
+Zigbee response queue and receiver are unchanged, and `gateway_api` status
+appears in the `/api/readings` snapshot. Module 1 carries a persistent
+field-unit `device_id` (prototype `AMAR-M1-PROTO-001`); patient profiles,
+latest readings, sessions and history records keep it alongside the radio
+`sender_id`, and legacy records without `device_id` default to that radio
+address. Local synthetic-data tests pass; Pi sync, WireGuard and real GSM/LTE
+operation remain unverified. Enable `gateway_api` only after the reachability,
+modem/SIM and tunnel phases are complete, and bind it to the private/VPN
+interface.
+
 ## Gateway responsibilities
 
 - Validate source radio, CRC, patient ID, monitoring session, capture time, sensor
@@ -119,7 +141,9 @@ patients/IMM-20261112-408DF0F0-00001
 The 10 December clinical-event extension accepts partial patient snapshots. `transcript` and `care` captures from the tab use the immutable submission UUID as the Firestore event document ID. The gateway projects their text, original capture time, session and source metadata. Text-only captures can create a visit without replacing measured vitals. Registrations can carry `mobile_number`. See the [patient history contract](../AMAR-Connect/docs/PATIENT_HISTORY.md) for fields and the browser report.
 
 Every capture carries the same patient ID and a separate monitoring-session UUID,
-device ID, transport session/sequence and original capture time. Existing v2
+device ID, transport session/sequence and original capture time. The device ID is
+the persisted field-unit identity such as `AMAR-M1-PROTO-001`; older records
+without it resolve to the radio sender address. Existing v2
 records initially stored under UUID patient keys were reconciled to the matching
 display ID, with their history retained and a reconciliation backup saved.
 
@@ -135,7 +159,8 @@ and buffer limits. Never copy credential contents into this repository.
 
 LAN dashboard: `http://module0.local:8080` (the older gateway answered as
 `immortals-recv.local`).
-`/api/readings` exposes radio/cloud state and the last recorded capture.
+`/api/readings` exposes radio/cloud state, the last recorded capture and the
+`gateway_api` enabled/state/counter summary.
 `/api/patients` lists the cached profiles. The API is read-only.
 
 Live cards expire; the separately labelled recorded-capture section preserves

@@ -349,7 +349,8 @@ class GatewaySyncTests(unittest.TestCase):
         self.assertEqual(db._firestore_api.commits, 1)
         patient_sets = [(data, merge) for path, data, merge in db.tx.sets
                         if path == ('patients', pid)]
-        self.assertEqual(patient_sets, [({'mobile_number': '+12025550143'}, True)])
+        self.assertEqual(patient_sets, [({'mobile_number': '+12025550143',
+                                           'device_id': SOURCE}, True)])
         self.assertTrue(any(path == ('patients', pid, 'monitoring', 'latest')
                             for path, _, _ in db.tx.sets))
 

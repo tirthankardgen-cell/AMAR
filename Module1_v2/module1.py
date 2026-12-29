@@ -459,7 +459,7 @@ class Controller:
         patient_id, session, started = context
         patient = json.loads(self.db.execute('SELECT data FROM patients WHERE id=?', (patient_id,)).fetchone()[0])
         message = self.radio._event('patient_submit', key, patient=patient, monitoring_session_id=session, started_at=started)
-        reading.update(sequence=message['sequence'], device_id=message['sender_id'], patient_id=patient_id,
+        reading.update(sequence=message['sequence'], device_id=message['device_id'], patient_id=patient_id,
                        patient_code=patient.get('patient_code'), monitoring_session_id=session,
                        reading_id=key, captured_at=reading['timestamp'], recording_mode='submitted_snapshot')
         if operator is None:

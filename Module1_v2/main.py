@@ -420,7 +420,13 @@ ZIGBEE_DEFAULTS = dict(
     baud_rate=115200, receiver_address='0013A200408DF0CE',
     sender_address='0013A200408DF0F0', interval_seconds=.2,
     acknowledgement_timeout_seconds=2, max_packet_bytes=84,
-    live_window_seconds=.5)
+    live_window_seconds=.5, device_id=None, transports={
+        'zigbee': {'enabled': True, 'priority': 1},
+        'direct_ip': {'enabled': False, 'priority': 2,
+                      'url': 'https://10.88.0.1:8788/api/gateway/v1/message',
+                      'health_url': 'https://10.88.0.1:8788/api/gateway/v1/health',
+                      'token_file': '/etc/amar/gateway-token',
+                      'timeout_seconds': 5, 'ca_file': None}})
 
 
 def zigbee_config():
@@ -447,6 +453,31 @@ def zigbee_config():
             raise ValueError(f'Invalid Zigbee {key}')
     if int(config['max_packet_bytes']) != config['max_packet_bytes'] or int(config['baud_rate']) != config['baud_rate']:
         raise ValueError('Packet size and baud rate must be integers')
+    device_id = config.get('device_id')
+    if device_id is not None:
+        from patient_common import device_code
+        config['device_id'] = device_code(device_id)
+    transports = config.get('transports')
+    if transports is None:
+        transports = dict(ZIGBEE_DEFAULTS['transports'])
+    if not isinstance(transports, dict):
+        raise ValueError('Invalid transport configuration')
+    for name in ('zigbee', 'direct_ip'):
+        item = transports.get(name, {})
+        if not isinstance(item, dict):
+            raise ValueError(f'Invalid {name} transport configuration')
+        enabled = item.get('enabled', name == 'zigbee')
+        priority = item.get('priority', 1 if name == 'zigbee' else 2)
+        if not isinstance(enabled, bool) or isinstance(priority, bool) or not isinstance(priority, int) or not 0 <= priority <= 100:
+            raise ValueError(f'Invalid {name} transport preference')
+    direct = transports.get('direct_ip', {})
+    if direct.get('enabled', False):
+        url = direct.get('url', '')
+        if not isinstance(url, str) or not url.startswith(('http://', 'https://')):
+            raise ValueError('Invalid direct IP gateway URL')
+        if not isinstance(direct.get('token_file'), str) or not direct['token_file']:
+            raise ValueError('Direct IP transport requires a token file')
+    config['transports'] = transports
     return config
 
 

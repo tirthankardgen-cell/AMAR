@@ -60,17 +60,19 @@ Headless Module 1 Pi 5 service (`module1.py`) owns patient sessions, sensor acqu
 | `Module1_v2/module1_sensors.py` | Acquisition for the suitcase wiring: ADS1115 ECG, MAX30102/HR, MLX90614, Module 3 BLE scale station and other sensors; bounded workers, no actuator outputs. |
 | `Module1_v2/module1_speech.py` | Offline speech queue and isolated Speech_Test_Phase3 worker for Module 1 audio captures (added 16 December 2026; derived transcript drafts, retries, cancellation). |
 | `Module1_v2/patient_common.py` | Shared patient submission protocol v3: framing/CRC, identifiers, schema validation, durable bounded SQLite storage and profile merge helpers (no hardware imports). |
-| `Module1_v2/patient_sender.py` | Manual snapshot submission worker: hands eligible patient snapshots to the Zigbee outbox without making sensor/UI workers wait on radio delivery. |
+| `Module1_v2/patient_sender.py` | Manual snapshot submission worker: persistent device identity, durable outbox and transport-managed sync scheduler without making sensor/UI workers wait on delivery. |
 | `Module1_v2/patient_ui.py` | Touch-only Module 1 v2 patient selection, registration, recording and delivery popup UI. |
 | `Module1_v2/pi5_sensor_monitor.py` | Compatibility launcher that starts main.py for the original command name. |
 | `Module1_v2/requirements.txt` | Python dependency list for Module 1 v2. |
 | `Module1_v2/source-sha256.json` | Manifest of the last synchronized deployed source snapshot; update only after an actual Pi source sync. |
 | `Module1_v2/sync.py` | Source-only synchronization of the Module 1 v2 tree to its Pi, verifying source hashes; runtime data and environments stay local. |
+| `Module1_v2/tests/test_dual_connectivity.py` | Prototype device-ID persistence/validation and automatic dual-transport priority, fallback, cooldown and default-disabled direct-IP tests. |
 | `Module1_v2/tests/test_ecg_processing.py` | Model/hardware-free ECG signal qualification tests with simulated ADC data. |
 | `Module1_v2/tests/test_module1.py` | Module 1 bench substitutes and tests: no radio, hardware access or patient database. |
 | `Module1_v2/tests/test_module1_speech.py` | Module 1 offline speech queue tests (enqueue, labels, retries/timeouts, cancel/restart cleanup, disabled mode; fake subprocess). |
 | `Module1_v2/tests/test_patient_flow.py` | Cross-module patient flow contracts: immutable captures, durability, ACK, outage recovery, WAV/transcript batches and fake speech worker integration. |
 | `Module1_v2/touch_theme.py` | Native X11 rounded window and locally captured blurred modal backdrop styling for the touch UI. |
+| `Module1_v2/transport.py` | Module 1 transport abstraction and automatic manager: enabled Zigbee primary, disabled-by-default direct-IP gateway adapter, priority ordering, failure cooldown and ACK-loss fallback preserving event identity. |
 | `Module1_v2/zigbee_config.json` | XBee serial port, Module 1/gateway radio addresses, baud and packet timing configuration for Module 1 v2. |
 
 ## Module 0 gateway — `Module0_v2/`
@@ -83,16 +85,18 @@ Gateway Pi 5 receives Zigbee records, stores durable v3 submissions and is the o
 | `Module0_v2/VALIDATION.md` | Recorded Module 0 gateway v2 validation evidence and open gaps. |
 | `Module0_v2/ZIGBEE_PROTOCOL.md` | Gateway-side copy of the Zigbee packet/protocol contract used by the Module 0 gateway v2. |
 | `Module0_v2/dashboard.html` | Read-only LAN dashboard page served by the Module 0 gateway. |
+| `Module0_v2/gateway_api.py` | Optional authenticated direct-IP gateway API (disabled by default) with bearer token, sender allowlist and optional TLS, feeding the same validation/durable store/idempotency path as Zigbee. |
 | `Module0_v2/immortals-receiver-v2.service` | Systemd unit for the Module 0 gateway v2 service on the Module 0 Pi. |
 | `Module0_v2/main.py` | Module 0 gateway v2 entry point: Zigbee receive path, read-only LAN dashboard and gateway supervisor. |
 | `Module0_v2/patient_common.py` | Shared patient submission protocol v3 and durable bounded SQLite storage for the gateway role (copy of the shared module, no hardware imports). |
-| `Module0_v2/patient_gateway.py` | Durable patient submissions and independent Firebase/Firestore worker: directory, history and image synchronization in both directions. |
+| `Module0_v2/patient_gateway.py` | Durable patient submissions and independent Firebase/Firestore worker: directory, history and image synchronization in both directions, with synchronous direct-IP response support. |
 | `Module0_v2/patient_images.py` | Moves patient-bound image originals from the gateway SFTP inbox into Firebase Storage. |
 | `Module0_v2/receiver.py` | Compatibility launcher for the original receiver.py command on the Module 0 gateway Pi. |
 | `Module0_v2/receiver_config.json` | Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, SFTP inbox and Firebase credential path. |
 | `Module0_v2/requirements.txt` | Python dependency list for Module 0 gateway v2. |
 | `Module0_v2/source-sha256.json` | Manifest of the last synchronized deployed Module 0 gateway v2 source snapshot. |
 | `Module0_v2/sync.py` | Source-only synchronization of the Module 0 gateway v2 tree to its gateway Pi. |
+| `Module0_v2/tests/test_gateway_api.py` | Direct-IP gateway API tests: disabled default, bearer auth, sender/device-ID rejection, transport round-trip, idempotent duplicate delivery and device-ID persistence. |
 | `Module0_v2/tests/test_gateway_sync.py` | Module 0 gateway synchronization tests using substitutes (directory, history, images, staff corrections, deletion, cursors). |
 
 ## Module 2 touchscreen tab — `Module2_Tab/`
@@ -460,7 +464,7 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/hardware/cad/case3.gcode` | Slicer project/print file for the enclosure case. |
 | `docs/hardware/figures/pi5-module1-header.png` | Pi 5 GPIO header diagram used by the Module 1 wiring documents. |
 | `docs/planning/AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md` | Device UI workflow specification and the supplied-reference alignment notes for the Module 2 kiosk screens. |
-| `docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md` | Proposed Module 1 to Module 0 dual-connectivity implementation plan (planning only unless status says otherwise). |
+| `docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md` | Adopted target architecture for direct Module 1 to Module 0 Zigbee/GSM-LTE synchronization (GSM/LTE direct IP deferred and disabled by default) with dated local implementation status. |
 | `docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md` | Governing master project plan: requirements, architecture, modules, acceptance and appendices. Read before planning or changing work. |
 | `docs/planning/AMAR_PROJECT_DOSSIER.md` | 19 December supporting context for engineering and planning, with local access details removed. |
 | `docs/planning/AMAR_WEBSITE_ARCHITECTURE.md` | Website architecture, roles, data access and deployment plan for AMAR Connect. |

@@ -11,6 +11,21 @@ AMAR is intended for health checkups in remote places. The touch-only Module 1
 application collects readings near the patient without an internet connection. Zigbee carries
 patient records to a separate gateway. Only the gateway has Firebase access.
 
+**Target dual-connectivity and device identity (29 December 2026).** The
+[dual-connectivity plan](../docs/planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md)
+is the target architecture: Module 1 chooses automatically between direct
+transports to Module 0 in configured priority order. Zigbee is priority 1 and
+enabled today; an authenticated direct GSM/LTE path to Module 0 over a private
+WireGuard tunnel is priority 2 and **disabled** in `zigbee_config.json` until
+the modem, SIM and network are provisioned. `transport.py` owns connections,
+cooldowns and fallback; the durable outbox keeps the same `request_id` across
+retries, and after two unacknowledged attempts an event prefers the alternate
+enabled transport. Module 1 also persists a fixed `device_id` once in SQLite
+`sync_state` (`AMAR-M1-PROTO-001` for the prototype) and attaches it to events,
+patients, readings and Firestore records; the radio address remains
+`sender_id`. See [MODULE1.md](MODULE1.md) for the implementation notes. Local
+tests only; Pi deployment and the deferred GSM/LTE path are not verified.
+
 The headless Module 1 service now also runs the offline speech queue: microphone
 audio captured by Module 2 remains an ordinary original audio capture and draft
 event, while a separate bounded worker invokes the existing
@@ -84,8 +99,9 @@ code is allocated. This release supports the one configured Module 1/gateway pai
 
 ```text
 Module 1 + sensors (no internet / no Firebase credentials)
-       ⇅ Zigbee: patient directory push/pull, submissions, acknowledgements/status
-       ⇅ SFTP:   image originals both ways via the gateway media inbox
+       ⇅ Zigbee (enabled, priority 1): directory push/pull, submissions, acknowledgements/status
+       ⇅ Direct IP over WireGuard (disabled until provisioned, priority 2): same v3 events via Module 0 gateway API
+       ⇅ SFTP: image originals both ways via the gateway media inbox
 Gateway Pi with internet ⇄ Firebase Firestore ⇄ website
 ```
 
@@ -164,16 +180,17 @@ Both releases use the same hardware-owner lock and must not run together.
 
 - `main.py`: preserved sensor processing and main vitals dashboard.
 - `patient_ui.py`: rounded touch controls, keyboard, patient screens and delivery popup.
-- `patient_sender.py`: session context, recording, outbox and bidirectional radio worker.
-- `patient_common.py`: shared v3 schema, framing and SQLite storage.
+- `patient_sender.py`: session context, recording, durable outbox, device identity and sync scheduler.
+- `transport.py`: Zigbee and disabled-by-default direct-IP adapters plus the automatic transport manager.
+- `patient_common.py`: shared v3 schema, framing, device-ID validation and SQLite storage.
 - `module1.py`: tab command surface, session/capture store, directory merge and history projection.
 - `module1_links.py`: TLS tab links and the gateway SFTP media worker.
 - `module1_speech.py`: persistent offline speech queue and isolated speech-tester worker for Module 1 audio captures.
 - `module1_sensors.py`: ESP32 scale/height station and sensor acquisition.
-- `zigbee_config.json`: existing serial/radio configuration.
+- `zigbee_config.json`: serial/radio configuration, persistent prototype `device_id` and per-transport enable/priority settings.
 - `sync.py`: source-only synchronization and SHA-256 verification.
 
 Firebase libraries, credentials and cloud calls are not used by this application.
-Its patient directory comes from the gateway over Zigbee and is cached for offline
-use. Image originals move over the provisioned SFTP link to and from the gateway's
+Its patient directory comes from the gateway over Zigbee (or the future direct-IP
+path once enabled) and is cached for offline use. Image originals move over the provisioned SFTP link to and from the gateway's
 shared inbox; Module 1 still never contacts Firebase directly.
