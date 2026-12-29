@@ -1,6 +1,8 @@
 # AMAR / Immortals — Module 1 Wiring and Pin-Mapping Guide
 
 > Supporting proposal only. Follow the [current Module 1 wiring guide](MODULE1_MAIN_WIRING.md) when checking assignments and bench requirements.
+>
+> **29 December 2026 superseding pin changes:** the tables below retain the earlier proposal. The current guide moves the DHT22 DATA to GPIO25 (pin 22), HX710B OUT to GPIO27 (pin 13), the pump driver to GPIO18 (pin 12), and replaces the CP2102 USB Zigbee carrier with the XBee on UART4 GPIO12/13 (pins 32/33, `/dev/ttyAMA4`). UART2 GPIO4/5 (pins 7/29) and GPIO23/20/19/21 (pins 16/38/35/40) are reserved, unconnected, for a future A7670C 4G LTE modem. The current guide also documents the Raspberry Pi 5 UART overlays and device nodes.
 
 **Document status:** Proposed integration guide — verify hardware labels, electrical limits, and sensor identity before powering the assembled system.
 **Host:** Raspberry Pi 5, 40-pin GPIO header

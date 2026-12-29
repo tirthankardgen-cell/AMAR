@@ -45,6 +45,8 @@ operation remain unverified. Enable `gateway_api` only after the reachability,
 modem/SIM and tunnel phases are complete, and bind it to the private/VPN
 interface.
 
+**GPIO UART radio — 29 December 2026.** The gateway XBee now uses Raspberry Pi 5 UART0 on GPIO14/15 at 3.3 V TTL instead of a USB/CP2102 carrier. `receiver_config.json` and the `main.py` default use `"port": "/dev/ttyAMA0"`, enabled on Pi 5 with `dtoverlay=uart0-pi5`; `/dev/serial0` is the debug UART and must not be used. XBee PRO S2B wiring is pin 1 VCC from a regulated 3.3 V supply, pin 10 GND common with the Pi, pin 3 DIN to GPIO14, pin 2 DOUT to GPIO15; leave pins 5/8/9/12/16 unconnected. The XBee's stored radio address/PAN/baud are unchanged. No gateway circuit is built yet; see the [Module 0 gateway wiring](../docs/hardware/MODULE0_GATEWAY_WIRING.md). Local code/config and tests pass; Pi/UART/radio validation remains pending.
+
 ## Gateway responsibilities
 
 - Validate source radio, CRC, patient ID, monitoring session, capture time, sensor

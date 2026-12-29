@@ -36,6 +36,8 @@ queue, draft/release behavior and configuration. It currently supports the
 installed Hindi/Bengali model only; English is not implemented, and Module 1
 inference on the Pi is not yet verified.
 
+**GPIO UART radio and reserved LTE — 29 December 2026.** Module 1 now talks to its XBee PRO S2B over Raspberry Pi 5 UART4 (GPIO12/13, `/dev/ttyAMA4`, `dtoverlay=uart4-pi5`, 3.3 V TTL) instead of a USB/CP2102 carrier; `zigbee_config.json` and the `main.py` default use `"port": "/dev/ttyAMA4"`. Conflicting pins moved: DHT22 DATA is GPIO25 (`board.D25`), HX710B OUT is GPIO27 with SCK GPIO6, and the pump driver is GPIO18. UART2 (GPIO4/5, `/dev/ttyAMA2`) and GPIO23/20/21/19 are reserved, unconnected, for a future SIMCom A7670C 4G LTE modem, recorded in the disabled `gsm` section of `module1_config.json`; the LTE/direct-IP path stays disabled until modem, SIM, PPP/WireGuard and gateway provisioning are verified. No Module 1 circuit is built yet; see the [current wiring guide](../docs/hardware/MODULE1_MAIN_WIRING.md). Local tests only; Pi hardware is not verified.
+
 ## Operator flow
 
 **ECG available: ON/OFF** is on the main and monitoring screens. Turn it OFF

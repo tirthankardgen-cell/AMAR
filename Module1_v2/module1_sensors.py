@@ -482,22 +482,24 @@ class Acquisition:
             self.stop.wait()
             return
         import lgpio
+        data_gpio = int(self.cfg.get('pressure_input_gpio', 27))
+        clock_gpio = int(self.cfg.get('pressure_clock_gpio', 6))
         chip = lgpio.gpiochip_open(self.cfg['gpio_chip'])
         try:
-            lgpio.gpio_claim_input(chip, 5)
-            lgpio.gpio_claim_output(chip, 6, 0)
+            lgpio.gpio_claim_input(chip, data_gpio)
+            lgpio.gpio_claim_output(chip, clock_gpio, 0)
             while not self.stop.wait(.02):
-                if lgpio.gpio_read(chip, 5):
+                if lgpio.gpio_read(chip, data_gpio):
                     continue
                 bits = 0
                 for index in range(25):  # 24 data bits, then select differential input for next conversion
                     t = time.perf_counter_ns()
-                    lgpio.gpio_write(chip, 6, 1)
+                    lgpio.gpio_write(chip, clock_gpio, 1)
                     try:
                         if index < 24:
-                            bits = (bits << 1) | lgpio.gpio_read(chip, 5)
+                            bits = (bits << 1) | lgpio.gpio_read(chip, data_gpio)
                     finally:
-                        lgpio.gpio_write(chip, 6, 0)
+                        lgpio.gpio_write(chip, clock_gpio, 0)
                     if time.perf_counter_ns()-t > 60000:
                         raise ValueError('HX710B clock overrun')
                 if bits in (0, 0x7fffff, 0x800000, 0xffffff):

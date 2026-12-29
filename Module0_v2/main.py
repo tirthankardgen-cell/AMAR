@@ -35,7 +35,7 @@ LIVE_FIELDS = ('heart_rate_bpm', 'spo2_percent', 'perfusion_percent', 'quality_p
                'candidate_bpm', 'max_sample_gap_ms', 'temperature_c', 'pressure_hpa',
                'ambient_c', 'object_c', 'humidity_percent')
 DEFAULTS = dict(
-    port='/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0',
+    port='/dev/ttyAMA0',
     baud_rate=115200, receiver_address='0013A200408DF0CE',
     sender_address='0013A200408DF0F0', bind_host='0.0.0.0', http_port=8080,
     stale_after_seconds=3, assembly_timeout_seconds=2)
@@ -416,10 +416,10 @@ class Receiver:
                                 self.accept(packet)
                     else:
                         assembler.expire(time.monotonic())
-                        # The listener can stop after USB removal without read_data raising.
+                        # The listener can stop after serial loss without read_data raising.
                         # Digi 1.5.0 exposes listener liveness only on this object.
                         if not device.is_open() or not device._packet_listener.is_running():
-                            raise OSError('Gateway USB listener stopped')
+                            raise OSError('Gateway radio listener stopped')
                         self.stop.wait(.02)
                     self.update(**assembler.stats, incomplete_assemblies=len(assembler.pending))
                     # Only this worker owns the radio; cloud worker queues responses.
@@ -493,7 +493,7 @@ def main():
                         handlers=[RotatingFileHandler(BASE/'logs/receiver.log', maxBytes=512000, backupCount=2),
                                   logging.StreamHandler()])
     import fcntl
-    # Share the existing role lock so the preserved original cannot also own USB.
+    # Share the existing role lock so the preserved original cannot also own the radio.
     legacy = Path('/home/pi/Desktop/Immortals_Receiver')
     lock = ((legacy if legacy.exists() else BASE)/'.receiver.lock').open('w')
     try:

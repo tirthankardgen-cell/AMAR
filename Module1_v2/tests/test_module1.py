@@ -39,6 +39,28 @@ def uid():
     return str(uuid.uuid4())
 
 
+class WiringConfigTests(unittest.TestCase):
+    def test_zigbee_uses_gpio_uart4_and_direct_ip_is_disabled(self):
+        config = module1.sensors_v2.zigbee_config()
+        self.assertEqual(config['port'], '/dev/ttyAMA4')
+        self.assertEqual(config['baud_rate'], 115200)
+        self.assertFalse(config['transports']['direct_ip']['enabled'])
+
+    def test_reserved_gsm_and_relocated_pins(self):
+        cfg = json.loads((BASE/'module1_config.json').read_text())
+        gsm = cfg['gsm']
+        self.assertFalse(gsm['enabled'])
+        self.assertEqual(gsm['port'], '/dev/ttyAMA2')
+        self.assertEqual(gsm['baud_rate'], 115200)
+        self.assertEqual((gsm['pwrkey_gpio'], gsm['dtr_gpio'], gsm['ri_gpio'], gsm['net_gpio']),
+                         (23, 21, 20, 19))
+        # Reserved LTE UART2 does not collide with active GPS, ECG or Zigbee UARTs.
+        self.assertEqual({cfg['gps_port'], cfg['ecg_port'], gsm['port'],
+                          module1.sensors_v2.zigbee_config()['port']},
+                         {'/dev/ttyAMA0', '/dev/ttyAMA3', '/dev/ttyAMA2', '/dev/ttyAMA4'})
+        self.assertEqual((cfg['pressure_input_gpio'], cfg['pressure_clock_gpio']), (27, 6))
+
+
 class SensorTests(unittest.TestCase):
     def test_wifi_station_line_feeds_weight_height_and_status(self):
         stream = ScaleStream()

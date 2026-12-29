@@ -9,8 +9,19 @@
   "gps_port": "/dev/ttyAMA0",
   "gpio_chip": 0,
   "pressure_input_enabled": false,
+  "pressure_input_gpio": 27,
+  "pressure_clock_gpio": 6,
   "battery_divider_enabled": false,
   "gateway_sftp": "immortals-media@module0.local",
+  "gsm": {
+    "enabled": false,
+    "port": "/dev/ttyAMA2",
+    "baud_rate": 115200,
+    "pwrkey_gpio": 23,
+    "dtr_gpio": 21,
+    "ri_gpio": 20,
+    "net_gpio": 19
+  },
   "speech": {
     "enabled": true,
     "root": "/home/pi/Desktop/Immortals_Speech_Test_Phase3",

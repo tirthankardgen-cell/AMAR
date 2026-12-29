@@ -1,6 +1,6 @@
 # Module 1 — Raspberry Pi 5 main unit
 
-Parts and wiring for **one battery-powered Module 1 suitcase unit**, checked against the owner's 10 December 2026 stock update. The main pack runs the Pi 5, its USB Zigbee radio, sensors, actuators and both charging docks. The tab and scale each run from their own cell when detached. The gateway has its own supply. “Stock” is the project-wide recorded quantity. [Stock ledger](bom/Inventory.md) · [Inventory workbook](bom/Inventory.xlsx)
+Parts and wiring for **one battery-powered Module 1 suitcase unit**, checked against the owner's 10 December 2026 stock update. The main pack runs the Pi 5, its GPIO-UART Zigbee radio, sensors, actuators and both charging docks. The tab and scale each run from their own cell when detached. The gateway has its own supply. “Stock” is the project-wide recorded quantity. **29 December 2026:** the Zigbee radio is now wired to the Pi 5 GPIO UART (UART4, `/dev/ttyAMA4`) instead of a USB/CP2102 carrier, the conflicting sensor and pump pins moved, and UART2 plus four control GPIOs are reserved for a future SIMCom A7670C 4G LTE modem. No Module 1 circuit has been built with these GPIO assignments yet; the code and pin map are updated locally and await Pi bench verification. [Stock ledger](bom/Inventory.md) · [Inventory workbook](bom/Inventory.xlsx)
 
 ```text
 Single AC inlet -> fuse/switch -> AC distribution
@@ -11,7 +11,7 @@ Single AC inlet -> fuse/switch -> AC distribution
   |                                      D1/D2 common cathode -> DC bus +
   BMS P+ -> fuse -> INA219 shunt -> DC switch -> MBR4045PT D2 anode
   DC bus + feeds four branches:
-    +-- Pi buck + USB-C source -> Pi 5 -> USB/CP2102 -> XBee )) Zigbee (( gateway
+    +-- Pi buck + USB-C source -> Pi 5 -> UART4 (GPIO12/13) -> XBee )) Zigbee (( gateway
     +-- XL4015 12 V -----------> three drivers -> pump, valve 1, valve 2
     +-- tab LM2596 5 V --------> branch current limit -> two-pin tab dock
     +-- scale LM2596 5 V ------> branch current limit -> two-pin scale dock
@@ -38,6 +38,7 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 | Relay or extra Schottky — 1, only if the charger backfeeds | One 24 V coil relay (with 1N4007 clamp) or a suitably rated series Schottky if the unpowered charger draws current from the pack. The relay is not in inventory. |
 | Small NPN transistor — 1 | Buzzer switch, for example a 2N2222 of sufficient current rating. |
 | Pressure manifold — 1 assembly | For the proposed BP circuit. Include a metering orifice for Valve 1 if it lacks an integral restriction. Check the pump's built-in non-return action before deciding on an external check valve. |
+| SIMCom A7670C 4G LTE module, antenna, nano-SIM and dedicated supply — later addition | Reserved on UART2 and four control GPIOs, **not owned or connected yet**. Buy a breakout with verified 3.3 V-safe UART levels and a high-current supply for transmit peaks; see the reserved LTE section below. |
 | Reference gauge, pressure-rated rigid vessel and ECG simulator — 1 each | Bench equipment. Borrow or locate these before testing the pressure and ECG circuits. |
 
 **For specific revisions.** Lid charging needs one matched solar charge controller. The isolated ECG revision may need one EL817 package adapter if its footprint does not fit. The battery-sense revision needs one power-off-safe ADC input disconnect or protector. The single-AC power-path revision uses one MBR4045PT as the dual diode-OR; the three identified packages were otherwise assigned one each to Module 1 actuator clamps, Module 2 and Module 3. If the diode-OR takes one package, the Module 1 actuator clamp must use a verified onboard driver clamp or another suitably rated diode from owner-confirmed stock. A 12 V buck-boost or 3.3 V-compatible actuator drivers are replacements only if the owned XL4015 or IRF520N boards fail their load checks.
@@ -50,7 +51,7 @@ For one suitcase. These items have no separate stock entry in the 10 December le
 |---|---|---|
 | Raspberry Pi 5 | 2, including the gateway Pi | 1 Module 1 suitcase unit. |
 | 64 GB SD cards | 3, form factor unconfirmed | 1 microSD boot card for the Pi 5 slot. |
-| Zigbee module (XBee) | 2, including the gateway radio | 1 Module 1 radio with its existing CP2102 USB carrier. |
+| Zigbee module (XBee) | 2, including the gateway radio | 1 Module 1 XBee PRO S2B wired directly to Pi 5 UART4 (GPIO12/13) at 3.3 V TTL plus matching antenna and a regulated 3.3 V supply with common ground. The CP2102 USB carrier is no longer used for Module 1. |
 | Green perforated prototyping boards | 2, one used for the Module 3 platform | 1 for the suitcase. Check both copper faces, space for the ECG isolation gap and available area before also cutting a tab carrier from this board. |
 | AD8232 ECG module | 1 | 1, reused in either ECG circuit. |
 | ECG lead wires | Count pending | 1 compatible three-lead set. Check the jack and RA/LA/RL markings. |
@@ -95,7 +96,7 @@ The DS18B20 and XL6009E1 stay spare. The GY-906, camera, microphones, aiming emi
 
 | Circuit | What to select for assembly |
 |---|---|
-| Pi, radio and wiring | Pick the USB data cable, hookup wire and rated supply leads from owner-confirmed stock. Match the terminals, headers and keyed connectors, then locate the CP2102/XBee carrier and antenna. |
+| Pi, radio and wiring | Pick hookup wire, a regulated 3.3 V supply or verified regulator for the XBee, and rated supply leads from owner-confirmed stock. Match the terminals, headers and keyed connectors, then locate both XBee modules and their antennas. A USB data cable is not needed for the GPIO UART link. |
 | Isolated ECG | 1 each of 470 Ω and 2.2 kΩ. The converter draft also specifies 1 each of 270 Ω, 4.7 µF, 10 µF and 0.1 µF. Confirm preload and capacitance against the fitted converter and regulator data. Allow a suitable EL817 adapter/footprint, any required regulator capacitors and access to an ECG simulator. |
 | Battery sense | 1 each of 68 kΩ, 15 kΩ and 0.1 µF, plus a means of disconnecting or protecting the ADC input when it loses power. The INA219 needs no passives beyond its own board and the I²C wiring. |
 | Pressure and buzzer drivers | 3 × 10 kΩ pull-downs, 1 × 1 kΩ base resistor and 1 rated small NPN (e.g. 2N2222). Confirm three qualified load switches and three clamp paths. Add a buzzer clamp if magnetic. |
@@ -112,11 +113,11 @@ Pi header numbers below are **physical pins**. GPIO numbers use **BCM**. “Host
 | 24 V supply DC + / − | In the proposed single-AC path, +24 V goes through F_PS_DC and D1 to BUS + and 0 V to BUS −, feeding all four converter branches. For initial bench checks with the battery disconnected, substitute this DC input at the XL4015 and the two dock bucks only after checking each board's input rating and keeping the Pi on its separate bench adapter. Use an enclosed, appropriately earthed supply. |
 | XL4015 OUT+ / OUT− | Set to 12.0 V. Feed the three actuator driver power inputs. Return pump and coil currents directly to this rail return. Join host-referenced driver control ground to Pi GND at one point. |
 | Each LM2596 OUT+ / OUT− | Set each to 5.0 V and feed only its own current-limited dock branch. Keep the two positive outputs and the Pi 5 V output separate. |
-| Grounds on the carrier | Route host sensors and control returns to host GND. Keep the ECG secondary copper, ISO GND and all isolated test connections clear of host GND, the 12 V return, docks, chassis and USB. |
+| Grounds on the build | Route host sensors, control returns and the XBee supply return to host GND at one reference point. Keep the ECG secondary copper, ISO GND and all isolated test connections clear of host GND, the 12 V return, docks, chassis and USB. |
 
 ## Raspberry Pi 5 GPIO pin map
 
-Look down on the component side with the USB and Ethernet ports towards you. The 40-pin header is on the right. Pin 1 is at the marked end in the inner column. Contact numbers are physical positions. GPIO labels use BCM numbering. GPS, isolated ECG and pressure controls show the proposed assignments. [Raspberry Pi GPIO orientation and numbering](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
+Look down on the component side with the USB and Ethernet ports towards you. The 40-pin header is on the right. Pin 1 is at the marked end in the inner column. Contact numbers are physical positions. GPIO labels use BCM numbering. GPS, isolated ECG, Zigbee, pressure controls and the reserved LTE modem show the proposed 29 December 2026 assignments. [Raspberry Pi GPIO orientation and numbering](https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio)
 
 ![Pi 5 header seen from above, with all 40 physical pin numbers, BCM labels and Module 1 connections](figures/pi5-module1-header.png)
 
@@ -129,25 +130,48 @@ Find the pin 1 mark on the board. Each row below is one pair of pins across the 
 | 1 / 2 | 3.3 V, host sensors, INA219 and EL817 pull-up | 5 V, B0505S input and buzzer + |
 | 3 / 4 | GPIO2, shared I²C SDA for ADS1115, MAX30102 and INA219 | 5 V, spare |
 | 5 / 6 | GPIO3, shared I²C SCL for the same three boards | GND, sensor and primary-side return |
-| 7 / 8 | GPIO4, DHT22 DATA if fitted | GPIO14, optional TX to GPS RX |
-| 9 / 10 | GND, EL817 emitter | GPIO15, RX from GPS TX |
-| 11 / 12 | GPIO17, open | GPIO18, open |
-| 13 / 14 | GPIO27, open | GND, spare |
-| 15 / 16 | GPIO22, optional MAX30102 INT | GPIO23, open |
+| 7 / 8 | GPIO4, UART2 TX to A7670C RXD (LTE reserved, unconnected) | GPIO14, UART0 TX optional to GPS RX |
+| 9 / 10 | GND, EL817 emitter | GPIO15, UART0 RX from GPS TX |
+| 11 / 12 | GPIO17, open | GPIO18, to pump driver input |
+| 13 / 14 | GPIO27, input from HX710B OUT | GND, spare |
+| 15 / 16 | GPIO22, optional MAX30102 INT | GPIO23, LTE PWRKEY reserved (unconnected) |
 | 17 / 18 | 3.3 V, GPS if breakout accepts 3.3 V | GPIO24, to buzzer driver |
 | 19 / 20 | GPIO10, open | GND, GPS return |
-| 21 / 22 | GPIO9, UART3 RX from EL817 collector | GPIO25, open |
+| 21 / 22 | GPIO9, UART3 RX from EL817 collector | GPIO25, DHT22 DATA if fitted |
 | 23 / 24 | GPIO11, open | GPIO8, UART3 TX left open |
 | 25 / 26 | GND, spare | GPIO7, open |
 | 27 / 28 | GPIO0 / ID_SD, reserved and open | GPIO1 / ID_SC, reserved and open |
-| 29 / 30 | GPIO5, input from HX710B OUT | GND, spare |
-| 31 / 32 | GPIO6, output to HX710B SCK | GPIO12, to pump driver input |
-| 33 / 34 | GPIO13, open | GND, spare |
-| 35 / 36 | GPIO19, open | GPIO16, to valve 1 driver input |
-| 37 / 38 | GPIO26, to valve 2 driver input | GPIO20, open |
-| 39 / 40 | GND, spare | GPIO21, open |
+| 29 / 30 | GPIO5, UART2 RX from A7670C TXD (LTE reserved, unconnected) | GND, spare |
+| 31 / 32 | GPIO6, output to HX710B SCK | GPIO12, UART4 TX to XBee DIN pin 3 |
+| 33 / 34 | GPIO13, UART4 RX from XBee DOUT pin 2 | GND, spare |
+| 35 / 36 | GPIO19, LTE NET status input reserved (unconnected) | GPIO16, to valve 1 driver input |
+| 37 / 38 | GPIO26, to valve 2 driver input | GPIO20, LTE RI input reserved (unconnected) |
+| 39 / 40 | GND, spare | GPIO21, LTE DTR output reserved (unconnected) |
 
-Pi power enters through USB-C, the boot card uses the microSD slot and the XBee carrier uses a USB host port. Pump/valve load current and dock charging current use their own power wiring.
+Pi power enters through USB-C, the boot card uses the microSD slot and the XBee is wired to UART4 on GPIO12/13 with its own regulated 3.3 V supply and common ground. Pump/valve load current and dock charging current use their own power wiring.
+
+## Raspberry Pi 5 UART allocation and overlays
+
+The Raspberry Pi 5 exposes these UARTs on the 40-pin header. Do **not** use `/dev/serial0`: on Pi 5 it points to the debug connector UART (`/dev/ttyAMA10`), not GPIO14/15. Use the explicit `/dev/ttyAMA*` device node for each enabled overlay. Confirm the nodes and pin mux on the target Pi 5 image before wiring or starting the service. [Pi 5 UART overlay reference](https://github.com/raspberrypi/firmware/blob/master/boot/overlays/README)
+
+| Function on Module 1 | Pi 5 UART, GPIO and physical pins | Overlay in `/boot/firmware/config.txt` and device node |
+|---|---|---|
+| NEO-6M GPS (proposed, module owned) | UART0: GPIO14 TX pin 8, GPIO15 RX pin 10 | `dtoverlay=uart0-pi5` (or `dtparam=uart0=on`), `/dev/ttyAMA0` |
+| Reserved 4G LTE A7670C (unconnected) | UART2: GPIO4 TX pin 7, GPIO5 RX pin 29 | `dtoverlay=uart2-pi5`, `/dev/ttyAMA2` |
+| Isolated ECG (proposed) | UART3: GPIO8 TX pin 24, GPIO9 RX pin 21 | `dtoverlay=uart3-pi5`, `/dev/ttyAMA3` |
+| Zigbee XBee (configured in `zigbee_config.json`) | UART4: GPIO12 TX pin 32, GPIO13 RX pin 33 | `dtoverlay=uart4-pi5`, `/dev/ttyAMA4` |
+| Debug connector (do not use for peripherals) | Separate connector | `/dev/ttyAMA10` |
+
+Example `config.txt` lines for all four functions (add only the overlays needed by the fitted hardware):
+
+```ini
+dtoverlay=uart0-pi5
+dtoverlay=uart2-pi5
+dtoverlay=uart3-pi5
+dtoverlay=uart4-pi5
+```
+
+Keep the serial console/getty disabled on UART0 so GPS NMEA and the gateway UART are not contested: remove or comment out any `console=serial0,115200` entry in `/boot/firmware/cmdline.txt` and mask the serial getty if it targets `ttyAMA0`. Leave hardware flow control off on every assigned UART; enabling UART0 CTS/RTS would claim GPIO16, the Valve 1 control.
 
 ## Current Module 1 v2 — ECG, optical sensor and radio
 
@@ -161,9 +185,13 @@ Pi power enters through USB-C, the boot card uses the microSD slot and the XBee 
 | AD8232 LO+ and LO− | ADS1115 A1 and A2 respectively, both active high. Module 1 v2 reads both on the ADC. Leave historical Pi pins 11/13 free. |
 | AD8232 RA, LA, RL jack | Corresponding labelled wires of the three-lead cable to the ECG simulator. Use the cable labels to establish the connections. |
 | MAX30102 INT | Optional Pi pin 15 / GPIO22. Polling needs only power, ground, SDA and SCL. Address 0x57. Leave RD and IRD open. The extra GND pad may stay open. |
-| Battery-powered Pi 5 USB host port | Plug in the Module 1 CP2102/XBee carrier via a USB data connection. VBUS and GND power the carrier. D+ and D− carry USB data. The carrier provides regulated radio VCC and matching logic levels. Check 3.3 V for the fitted XBee. Keep USB 5 V away from bare radio VCC. |
-| CP2102 to Module 1 XBee on the carrier | TXD to XBee DIN, XBee DOUT to RXD, common GND. These traces are already on a fitted carrier. Attach its matching antenna. Leave the Pi header UARTs available for GPS and isolated ECG. |
-| Module 1 antenna to gateway antenna | Over Zigbee to the second XBee on the separately powered gateway USB/CP2102 carrier. Both serial configurations use 115200 baud. On battery, send a dummy record and observe a durable gateway acknowledgement at the Pi 5. |
+| Pi pin 32 / GPIO12 (UART4 TX) | Module 1 XBee PRO S2B DIN pin 3 (3.3 V TTL). Configure Pi 5 UART4 with `dtoverlay=uart4-pi5`, node `/dev/ttyAMA4`, and disable serial console/getty on that node. |
+| Pi pin 33 / GPIO13 (UART4 RX) | Module 1 XBee DOUT pin 2 (3.3 V TTL). Leave hardware flow control off. |
+| XBee VCC pin 1 / GND pin 10 | Regulated 3.3 V at the XBee pin 1 supply rating with margin for PRO transmit peaks, and common ground to Pi pin 34 or 39 (or another GND). A separate regulator is recommended so radio current does not load the Pi header rail. Never apply 5 V to XBee VCC or any XBee data pin. |
+| XBee pins 5 RESET, 8 RESERVED, 9 DTR, 12 CTS, 16 RTS | Leave unconnected in the 4-wire GPIO UART circuit (3.3 V TTL only). Attach the matching 2.0 mm-pitch antenna connector and antenna. |
+| Module 1 antenna to gateway antenna | Over Zigbee to the second XBee on the separately powered Module 0 gateway, wired to its UART0 (GPIO14/15, `/dev/ttyAMA0`). Both serial configurations use 115200 baud, 8N1. See the [Module 0 gateway wiring](MODULE0_GATEWAY_WIRING.md). On battery, send a dummy record and observe a durable gateway acknowledgement at the Pi 5. |
+
+Module 1 `zigbee_config.json` uses `"port": "/dev/ttyAMA4"` with `"baud_rate": 115200`; the `main.py` default matches. Radio parameters already stored on the XBee hardware (PAN, addresses, baud) are unchanged by replacing the CP2102 USB carrier with GPIO UART. The XBee PRO S2B is a 20-pin, 2.0 mm-pitch module: verify the pin-1 orientation on the module and the antenna is fitted before powering.
 
 Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. ECG-derived rate belongs to the ECG source. [Module 1 ECG and sensor workers](../../Module1_v2/main.py) · [Module 1 radio configuration](../../Module1_v2/zigbee_config.json) · [Gateway radio configuration](../../Module0_v2/receiver_config.json)
 
@@ -172,7 +200,7 @@ Keep optical heart rate and estimated SpO2 identified as MAX30102 measurements. 
 | Device, if fitted | Power, return and signal |
 |---|---|
 | BMP180 (ambient pressure/temperature) | Compatible VCC to pin 1 (3.3 V), GND to pin 6, SDA to pin 3, SCL to pin 5. Expected 0x77. No stock row. |
-| DHT22 (room temperature/humidity) | VCC to pin 1, GND to pin 6, DATA to pin 7 / GPIO4. A bare sensor needs a 4.7–10 kΩ pull-up from DATA to 3.3 V. Check for a fitted pull-up on a breakout. Leave NC open. No stock row. |
+| DHT22 (room temperature/humidity) | VCC to pin 1, GND to pin 6, DATA to pin 22 / GPIO25 (relocated from GPIO4 on 29 December 2026; `main.py` uses `board.D25`). A bare sensor needs a 4.7–10 kΩ pull-up from DATA to 3.3 V. Check for a fitted pull-up on a breakout. Leave NC open. No stock row. |
 | HW-691 / MLX90614 (surface temperature) | On the earlier main unit, compatible VIN to pin 1, GND to pin 6, SDA to pin 3, SCL to pin 5. Expected 0x5A. The proposed build places the inventoried GY-906 on Module 2. |
 
 The current automatic recording gate expects these groups. Changing which sensors are fitted requires matching software and a recording test with the actual sensor set. [Master sensor baseline](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Module 1 v2](../../Module1_v2/README.md)
@@ -182,11 +210,41 @@ The current automatic recording gate expects these groups. Changing which sensor
 | Endpoint | Module 1 connection |
 |---|---|
 | NEO-6M VCC / GND | Pi pin 17 (3.3 V) only if the breakout accepts it, and pin 20 (host GND). Otherwise use the board-specified supply and verify or translate the UART levels. Pi GPIO accepts 3.3 V logic. Fit the matching antenna at the module. |
-| GPS TX / optional RX | GPS TX to pin 10 / GPIO15 (UART0 RX). Pin 8 / GPIO14 (UART0 TX) to GPS RX only for configuration. Receive-only operation leaves GPS RX open. Check the UART0 overlay, device node and console ownership. Start the NMEA check at 9600 baud, 8N1, and verify the receiver setting. |
+| GPS TX / optional RX | GPS TX to pin 10 / GPIO15 (UART0 RX). Pin 8 / GPIO14 (UART0 TX) to GPS RX only for configuration. Receive-only operation leaves GPS RX open. Enable `dtoverlay=uart0-pi5` and use `/dev/ttyAMA0` (not `/dev/serial0`); check console/getty ownership. Start the NMEA check at 9600 baud, 8N1, and verify the receiver setting. |
 | Module 2 tab | Pi 5 Bluetooth for control/small readings and local Wi-Fi for images and audio. Power arrives at the tab's charger via its dock. Camera, touch, microphone and I²C leads terminate on the tab. |
 | Module 3 station | Pi 5 Bluetooth Low Energy receives the station's readings. The dock carries power only. Station USB serial at 115200 baud is a bench interface. Pi collection and patient binding still need integration. |
 
 Leave UART hardware flow control off for these signal assignments. Enabling CTS/RTS on UART0 would claim GPIO16, the valve 1 control. [Pi 5 UART overlay reference](https://github.com/raspberrypi/firmware/blob/master/boot/overlays/README) · [Hardware and software interfaces](../architecture/HARDWARE_INTERFACES.md)
+
+## Reserved 4G LTE modem — Module 1 (not connected on 29 December 2026)
+
+The owner supplied a photo of a **Robocraze / SIMCom A7670C 4G LTE Cat-1** module and asked whether it can work with Module 1 and, if so, to reserve its pins and finish the circuit/code so it can be enabled after purchase. **It can work at the UART/AT and PPP level if the breakout provides a regulated modem supply and 3.3 V-safe UART levels.** It is not a Zigbee replacement: Zigbee stays the enabled primary transport, and the LTE path is the future direct-IP fallback to the Module 0 gateway over WireGuard. It is **not owned, not connected and disabled** in software today. No GSM/LTE hardware or network validation has been done.
+
+**Reservations**
+
+| A7670C breakout pad | Pi 5 connection and physical pin | Status and notes |
+|---|---|---|
+| RXD | GPIO4, UART2 TX, pin 7, `/dev/ttyAMA2` | Reserved, unconnected. Cross TX→RXD; level-shift if the breakout UART is not 3.3 V safe. |
+| TXD | GPIO5, UART2 RX, pin 29, `/dev/ttyAMA2` | Reserved, unconnected. If the breakout TXD drives above 3.3 V, add a divider/level shifter before the Pi. |
+| VCC / GND | Dedicated 3.3–4.2 V (bare module) or board-specified supply, common GND; not from Pi header | Reserved, unconnected. **Board input voltage and logic levels are unverified**: product listings conflict. Verify the exact Robocraze board datasheet or measure before connecting. Cellular transmit peaks approach 2 A; use a dedicated high-current supply with bulk capacitance, not the Pi 3.3 V/5 V pins. |
+| PWRKEY | GPIO23, pin 16, through a transistor or open-drain stage | Reserved, unconnected. Do not drive PWRKEY directly from a GPIO without checking its voltage/current and pulse timing. |
+| DTR | GPIO21, pin 40 | Reserved, unconnected output, if the board exposes/needs it. |
+| RI | GPIO20, pin 38 | Reserved, unconnected input. |
+| NET | GPIO19, pin 35 | Reserved, unconnected status input; verify active level/polarity on the actual board. |
+| ANT | Matching LTE antenna | Required when fitted; never transmit without the antenna. |
+
+Enable the Pi UART2 overlay with `dtoverlay=uart2-pi5` when the modem is fitted; keep the four control pins unconnected until then. `module1_config.json` records the reservation under `"gsm"` with `"enabled": false`, `"port": "/dev/ttyAMA2"`, `"baud_rate": 115200`, and the reserved `pwrkey_gpio` 23, `dtr_gpio` 21, `ri_gpio` 20 and `net_gpio` 19. The current service does not open the modem or start a PPP session.
+
+**What is needed to enable LTE after purchase**
+
+| Step | Required work before enabling LTE |
+|---|---|
+| 1 | Confirm the exact board schematic/datasheet: supply range and peak current, UART logic levels (SIMCom A7670C core UART is 1.8 V, so the breakout must include level shifting or the Pi needs a shifter), PWRKEY drive and NET polarity. |
+| 2 | Wire the reserved UART2/control pins and power the board from a dedicated supply with common ground; enable `dtoverlay=uart2-pi5` and verify AT responses at 115200 baud on `/dev/ttyAMA2`. |
+| 3 | Provision a data SIM, bring up a PPP network interface on the Pi, install WireGuard and route the Module 0 gateway private address (`10.88.0.1`) through the tunnel. |
+| 4 | Configure Module 0's `gateway_api` (bind address, token file, TLS certificate/key, allowed sender) and Module 1's `transports.direct_ip` (`enabled: true`, gateway URL/health URL, token file, CA file), then verify the health endpoint and end-to-end delivery. Keep Zigbee priority 1; the existing `TransportManager` handles fallback and retry with the same `request_id`. |
+
+This is a modem/OS network integration, not a Python serial driver in the current release; no modem init script, PPP unit or WireGuard configuration is committed yet. [Dual-connectivity plan](../planning/AMAR_DUAL_CONNECTIVITY_IMPLEMENTATION_PLAN.md) · [Module 0 gateway wiring](MODULE0_GATEWAY_WIRING.md)
 
 ## Proposed isolated ECG — power and signal
 
@@ -210,8 +268,8 @@ Keep copper, mounting hardware, programming USB and grounded instruments from br
 | Source terminal | Destination terminal(s) |
 |---|---|
 | Pressure board VCC / GND | Pi pin 1 (3.3 V) / pin 6 (host GND) if the identified board supports 3.3 V operation. For a board requiring another supply, qualify the level interface before connecting either signal. |
-| HX710B OUT / SCK | OUT to pin 29 / GPIO5 (Pi input). Pin 31 / GPIO6 (Pi output) to SCK. Read raw counts and check the zero against the reference gauge. |
-| Pump control | Pin 32 / GPIO12 to pump driver SIG through its qualified 3.3 V control interface. Fit 10 kΩ from the control input to host GND for default off. |
+| HX710B OUT / SCK | OUT to pin 13 / GPIO27 (Pi input; relocated from GPIO5 on 29 December 2026). Pin 31 / GPIO6 (Pi output) to SCK. Read raw counts and check the zero against the reference gauge. `module1_config.json` records `pressure_input_gpio` 27 and `pressure_clock_gpio` 6. |
+| Pump control | Pin 12 / GPIO18 to pump driver SIG through its qualified 3.3 V control interface (relocated from GPIO12 on 29 December 2026). Fit 10 kΩ from the control input to host GND for default off. |
 | Valve 1 control | Pin 36 / GPIO16 to valve 1 driver SIG. Same 3.3 V interface and one 10 kΩ pull-down to host GND. |
 | Valve 2 control | Pin 37 / GPIO26 to valve 2 driver SIG. Same 3.3 V interface and one 10 kΩ pull-down to host GND. |
 | All three low-side driver boards | Power VIN+ / VIN− to 12 V / 12 V return. Logic GND to host GND. Verify the markings and any logic VCC requirement on each carrier. A 12 V load terminal must never feed a Pi GPIO. |
@@ -355,7 +413,7 @@ For portable use, or when AC fails in the single-AC path above, the **protected,
 |---|---|
 | Owner-confirmed 4S 14.8 V, 5,200 mAh pack | Confirm the chemistry label, connector, per-cell limits and connector polarity. Follow the 4S 40 A BMS pad wiring above. Conventional 4S Li-ion/LiPo reaches 16.8 V fully charged. |
 | Protected load positive and return | Load + through a fuse/holder adjacent to the pack, then the INA219 shunt if fitted, then the DC-rated toggle. In the single-AC path, continue through D2 anode and take BUS + from the common cathode. Protected load − comes from BMS P− to the return bus. Size the leads, fuse, switch and connectors for simultaneous loads and start-up current. |
-| Branch 1, Pi and XBee | Switched + and protected return to dedicated buck IN+ and IN−. Use a regulated 5.1 V / 5 A-class Pi-compatible USB-C source and a 5 A-rated cable for the full profile. Source electronics must support the Pi's 5 V / 5 A negotiation. A bare buck plus a passive USB-C socket does not provide this. Feed the Pi USB-C socket. The Pi USB host then powers the CP2102/XBee and carries its data. |
+| Branch 1, Pi and XBee | Switched + and protected return to dedicated buck IN+ and IN−. Use a regulated 5.1 V / 5 A-class Pi-compatible USB-C source and a 5 A-rated cable for the full profile. Source electronics must support the Pi's 5 V / 5 A negotiation. A bare buck plus a passive USB-C socket does not provide this. Feed the Pi USB-C socket. Power the XBee VCC pin 1 from a separate regulated 3.3 V supply sized for its transmit peaks, fed from the switched pack or a qualified rail with a common ground to the Pi; do not rely on the USB host port for the radio. |
 | Branch 2, pump and valves | Same pack points to XL4015 IN+ and IN−. Set OUT+ / OUT− to 12.0 V for the three driver channels. A buck needs headroom above 12 V under load. At the lowest usable pack voltage, qualify regulation during pump start, or use a suitably rated buck-boost for the full range. |
 | Branch 3, tab dock | Same pack points to tab LM2596 IN+ and IN−. OUT+ through its own rated current limiter to case contact 1. OUT− to contact 2. Across the mating pair, 1 feeds both tab TP4056 IN+ and the dock diode anode. Contact 2 goes to TP4056 IN−. |
 | Branch 4, scale dock | Same pack points to scale LM2596 IN+ and IN−. OUT+ through its own rated current limiter to scale dock contact 1. OUT− to contact 2. On the scale, 1 feeds TP4056 IN+ and the dock diode anode. Contact 2 goes to TP4056 IN−. |
@@ -400,11 +458,11 @@ The INA219 section above gives pack voltage without waiting for the ECG change. 
 | Step | Observation before advancing |
 |---|---|
 | 1. Power off | Identify each connector, polarity and board variant. Check rail-to-rail shorts, BMS balance order and isolation. Leave pump, coils, battery, charger output and solar disconnected while setting and testing the converters. Check the AC inlet, fuses, DPST switch and PE bonding before energising the AC box without the pack. |
-| 2. Module 1 on USB-C | Verify host 5 V and 3.3 V. With the sensor bus idle, run `i2cdetect -y 1`. Expect 0x48 and 0x57, 0x40 when the INA219 is fitted, plus any fitted legacy sensors. Check the original ECG channels with a simulator, optical quality and USB radio acknowledgement. |
-| 3. Proposed UARTs | On the target Pi 5 image, verify `uart0-pi5` for GPS and `uart3-pi5` for ECG, pin mux and their distinct device nodes. Check GPS NMEA, ECG idle level and frame continuity. Run the battery-input change only after the ECG cutover checks above. |
+| 2. Module 1 on USB-C | Verify host 5 V and 3.3 V. With the sensor bus idle, run `i2cdetect -y 1`. Expect 0x48 and 0x57, 0x40 when the INA219 is fitted, plus any fitted legacy sensors. Check the original ECG channels with a simulator, optical quality and Zigbee radio acknowledgement on `/dev/ttyAMA4`. |
+| 3. Proposed UARTs | On the target Pi 5 image, verify `uart0-pi5` for GPS, `uart3-pi5` for ECG and `uart4-pi5` for Zigbee, pin mux, distinct device nodes (`/dev/ttyAMA0`, `/dev/ttyAMA3`, `/dev/ttyAMA4`) and no console/getty ownership conflict. Leave `uart2-pi5` disabled until the LTE modem is fitted. Check GPS NMEA, ECG idle level, frame continuity and radio probe. Run the battery-input change only after the ECG cutover checks above. |
 | 4. Loaded branches | Exercise driver default-off/reset and flyback on dummy loads first. Run the pressure circuit's normal and fault-state checks on the vessel. Load-test both docks, then the protected portable supply separately, including worst-case voltage, current and temperature. |
 | 5. Single-AC power path | With no battery connected, measure charger output (16.8 V for 4S) and SMPS output (24 V); check polarity. Confirm D1/D2 pinout and diode-OR action with a dummy load or two bench sources, then test charger reverse current with AC off and the pack connected; fit a blocking diode or relay if needed. Verify the bus changes from about 23.5 V to about 16.3 V on AC loss and check relay/heatsink/fuse temperatures, Pi resets and `vcgencmd get_throttled`. |
-| 6. Battery only, radio connected | Disconnect mains, charger, solar and external USB feeds. Cold-boot from the pack with the XBee plugged in. Confirm its CP2102 appears under `/dev/serial/by-id/`. Exercise processing, radio transmission and the pump on the vessel with both docks loaded. Record minimum rail voltages, currents and temperatures. Check `vcgencmd get_throttled` for current or past undervoltage (bits 0 and 16) and check for resets. |
+| 6. Battery only, radio connected | Disconnect mains, charger, solar and external USB feeds. Cold-boot from the pack with the XBee wired to GPIO12/13. Confirm `/dev/ttyAMA4` appears from `dtoverlay=uart4-pi5` and the service opens the radio. Exercise processing, radio transmission and the pump on the vessel with both docks loaded. Record minimum rail voltages, currents and temperatures. Check `vcgencmd get_throttled` for current or past undervoltage (bits 0 and 16) and check for resets. |
 | 7. Detached use and radio recovery | Run both accessories on their own cells. Undock and redock each under load while monitoring its 5 V rail and operation. With gateway internet off, use Send to Gateway on a synthetic record and verify a pending submission acknowledgement after durable gateway storage. Interrupt the radio link, release a second test record for sending, then restore the link and verify delivery with the original ID and capture time. Record elapsed runtime. |
 
 The stock review establishes quantities and design connections. Pi bring-up, isolated ECG, pressure control, assembled docks, charging and battery runtime require measurements on the actual unit. [Master plan](../planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) · [Hardware interfaces](../architecture/HARDWARE_INTERFACES.md)

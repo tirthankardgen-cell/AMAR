@@ -171,7 +171,7 @@ class ZigbeeTransport(Transport):
             if value:
                 messages.append(value)
         if not self.device.is_open() or not self.device._packet_listener.is_running():
-            raise OSError('Module 1 USB listener stopped')
+            raise OSError('Module 1 radio listener stopped')
         return messages
 
     def send(self, message):

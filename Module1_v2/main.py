@@ -384,7 +384,7 @@ def dht_process_reader(output, stop):
         try:
             import board
             import adafruit_dht
-            sensor = adafruit_dht.DHT22(board.D4, use_pulseio=False)
+            sensor = adafruit_dht.DHT22(board.D25, use_pulseio=False)
             while not stop.is_set():
                 try:
                     temperature, humidity = sensor.temperature, sensor.humidity
@@ -416,7 +416,7 @@ ZIGBEE_FIELDS = ('heart_rate_bpm', 'spo2_percent', 'perfusion_percent', 'quality
                  'candidate_bpm', 'max_sample_gap_ms', 'temperature_c', 'pressure_hpa',
                  'ambient_c', 'object_c', 'humidity_percent')
 ZIGBEE_DEFAULTS = dict(
-    port='/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0',
+    port='/dev/ttyAMA4',
     baud_rate=115200, receiver_address='0013A200408DF0CE',
     sender_address='0013A200408DF0F0', interval_seconds=.2,
     acknowledgement_timeout_seconds=2, max_packet_bytes=84,

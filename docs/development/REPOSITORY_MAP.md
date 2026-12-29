@@ -98,6 +98,7 @@ Gateway Pi 5 receives Zigbee records, stores durable v3 submissions and is the o
 | `Module0_v2/sync.py` | Source-only synchronization of the Module 0 gateway v2 tree to its gateway Pi. |
 | `Module0_v2/tests/test_gateway_api.py` | Direct-IP gateway API tests: disabled default, bearer auth, sender/device-ID rejection, transport round-trip, idempotent duplicate delivery and device-ID persistence. |
 | `Module0_v2/tests/test_gateway_sync.py` | Module 0 gateway synchronization tests using substitutes (directory, history, images, staff corrections, deletion, cursors). |
+| `Module0_v2/tests/test_receiver_config.py` | Module 0 gateway radio config test: `/dev/ttyAMA0` GPIO UART0 default/file port, baud and disabled gateway API. |
 
 ## Module 2 touchscreen tab — `Module2_Tab/`
 
@@ -445,7 +446,8 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/hardware/AMAR_Module1_Wiring_and_Pin_Mapping.md` | Supplementary proposed Module 1 pin assignments. Check the current Module 1 wiring guide before use. |
 | `docs/hardware/MODULE-1_WIRING_GUIDE.pdf` | Printable standalone wiring guide for Module 1. |
 | `docs/hardware/MODULE-2_WIRING_GUIDE.pdf` | Printable standalone wiring guide for Module 2. |
-| `docs/hardware/MODULE1_MAIN_WIRING.md` | Module 1 (Pi 5 main unit) wiring, pin map, power/sensor connections and build notes. |
+| `docs/hardware/MODULE0_GATEWAY_WIRING.md` | Module 0 (Pi 5 gateway) XBee GPIO UART0 pin map, overlay/config notes, build status and bench checklist. |
+| `docs/hardware/MODULE1_MAIN_WIRING.md` | Module 1 (Pi 5 main unit) wiring, GPIO UART pin map/overlays, reserved A7670C LTE pins, power/sensor connections and build notes. |
 | `docs/hardware/MODULE2_TAB_WIRING.md` | Module 2 (Pi Zero 2 W touchscreen tab) display, touch, camera, microphone, sensor and power wiring. |
 | `docs/hardware/MODULE3_SCALE_WIRING.md` | Module 3 (ESP32 weight/height station) load-cell, HX711, VL53L0X and power wiring. |
 | `docs/hardware/MODULE_WIRING_GUIDE.pdf` | Printable combined wiring manual for all three modules (parts lists, Pi 5 pin map, pump-to-bladder tubing diagram). |
