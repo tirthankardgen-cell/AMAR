@@ -909,6 +909,7 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/src/lib/patient-images.ts` | Patient image kinds and record-image client types. |
 | `AMAR-Connect/src/lib/patient-pdf.ts` | Client-side full patient PDF report download with graphs and attachments. |
 | `AMAR-Connect/src/lib/patient-profile.ts` | Patient profile input validation, sex values, name/age/sex/operator helpers and the website registrar namespace. |
+| `AMAR-Connect/src/lib/popup-opener.ts` | Anchor-click popup opener fallback for browsers and webviews without window.open. |
 | `AMAR-Connect/src/lib/preview.ts` | Static fictional demo fixtures that never write to Firebase or present as live readings. |
 | `AMAR-Connect/src/lib/site-metadata.ts` | Site URL, project/platform names, theme color, description and page metadata helper. |
 | `AMAR-Connect/src/lib/staff-auth.ts` | Firebase Auth client for temporary enrollment, persistent sign-in, explicit sign-out and local emulation. |
@@ -935,6 +936,7 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/tests/login-errors.test.ts` | Google sign-in redirect fallback and readable auth error message tests. |
 | `AMAR-Connect/tests/model.test.ts` | Data model and rendering helper unit tests (sensor units, temperature Fahrenheit display, captures). |
 | `AMAR-Connect/tests/patient-profile.test.ts` | Patient profile validation, mobile digits and device nomenclature tests. |
+| `AMAR-Connect/tests/popup-opener.test.ts` | Anchor-click popup opener fallback unit tests. |
 | `AMAR-Connect/tests/staff.test.ts` | Staff role/sections/permissions tests. |
 | `AMAR-Connect/tsconfig.json` | TypeScript compiler configuration for the Next.js app. |
 | `AMAR-Connect/vercel.json` | Vercel project configuration: Next.js framework, Node option, install command, staff release guard and build command. |
