@@ -844,6 +844,7 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/public/report-fonts/noto-sans-latin-700-normal.woff` | Noto Sans Latin 700 webfont used in downloadable patient PDF reports. |
 | `AMAR-Connect/public/screening-station.png` | Local 1024x600 render of the Module 2 kiosk interface used on the public home page. |
 | `AMAR-Connect/public/social-preview.png` | Generated 1200x630 social sharing preview card. |
+| `AMAR-Connect/scripts/backfill-derived-vitals.mjs` | Idempotent Firestore backfill for derived_vitals on readings and monitoring/latest with dry-run, backup and no patient-data logging. |
 | `AMAR-Connect/scripts/bootstrap-staff.ts` | CLI to bootstrap the existing staff admin identity and issue an invite link against the Firebase project. |
 | `AMAR-Connect/scripts/check-versions.mjs` | Checks the latest npm versions of core packages and writes the version audit report. |
 | `AMAR-Connect/scripts/download-node.mjs` | Downloads and SHA-256-verifies the pinned portable Windows Node runtime into .tools. |
@@ -900,9 +901,11 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/src/components/workspace-frame.tsx` | Workspace page frame wrapper. |
 | `AMAR-Connect/src/components/workspace-provider.tsx` | Workspace React context, capture clock and shared client state. |
 | `AMAR-Connect/src/lib/clinical.ts` | Client types for directory rows and clinical record views. |
+| `AMAR-Connect/src/lib/derived-vitals.ts` | Derived screening vitals (BMI, Mosteller BSA, short-term ECG/pulse HRV and stress heuristic) and stored derived_vitals normalization. |
 | `AMAR-Connect/src/lib/firebase.ts` | Browser Firebase client configuration and DataError type. |
+| `AMAR-Connect/src/lib/login-errors.ts` | Staff sign-in error classification, popup-to-redirect fallback decision and readable auth messages. |
 | `AMAR-Connect/src/lib/model.ts` | Sensor, patient, reading, waveform, transcript and monitoring-state data model/types. |
-| `AMAR-Connect/src/lib/patient-history.ts` | Normalization of visits, sessions, care events and profile changes; care labels. |
+| `AMAR-Connect/src/lib/patient-history.ts` | Normalization of visits, sessions, care events and profile changes; care labels and derived-vitals re-exports. |
 | `AMAR-Connect/src/lib/patient-images.ts` | Patient image kinds and record-image client types. |
 | `AMAR-Connect/src/lib/patient-pdf.ts` | Client-side full patient PDF report download with graphs and attachments. |
 | `AMAR-Connect/src/lib/patient-profile.ts` | Patient profile input validation, sex values, name/age/sex/operator helpers and the website registrar namespace. |
@@ -928,7 +931,8 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/storage.rules` | Storage security rules denying direct client access; originals are served through authenticated website routes. |
 | `AMAR-Connect/tests/cache-webp.test.ts` | Unit tests for versioned Redis/memory caching and sharp WebP image conversion. |
 | `AMAR-Connect/tests/firestore.rules.test.mjs` | Firestore rules emulator tests ensuring direct client access stays denied. |
-| `AMAR-Connect/tests/history.test.ts` | Patient history/visit/transcript normalization and freshness/scope tests. |
+| `AMAR-Connect/tests/history.test.ts` | Patient history/visit/transcript normalization, derived vitals and freshness/scope tests. |
+| `AMAR-Connect/tests/login-errors.test.ts` | Google sign-in redirect fallback and readable auth error message tests. |
 | `AMAR-Connect/tests/model.test.ts` | Data model and rendering helper unit tests (sensor units, temperature Fahrenheit display, captures). |
 | `AMAR-Connect/tests/patient-profile.test.ts` | Patient profile validation, mobile digits and device nomenclature tests. |
 | `AMAR-Connect/tests/staff.test.ts` | Staff role/sections/permissions tests. |

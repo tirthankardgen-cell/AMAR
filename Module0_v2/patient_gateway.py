@@ -14,7 +14,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
-from patient_common import Store, date, event, merge, mirror, profile, utc_now, validate_event
+from patient_common import Store, date, derive_vitals, event, merge, mirror, profile, utc_now, validate_event
 from patient_images import image_job, upload_original
 
 BASE = Path(__file__).resolve().parent
@@ -206,6 +206,11 @@ class FirestoreBackend:
         reading.setdefault('captured_at', reading['timestamp'])
         reading.setdefault('device_id', submission['sender_id'])
         reading.setdefault('reading_id', submission['request_id'])
+        derived = derive_vitals(reading)
+        if derived:
+            reading['derived_vitals'] = derived
+        else:
+            reading.pop('derived_vitals', None)
         patient_ref = self.db.collection('patients').document(patient['patient_id'])
         latest_ref = patient_ref.collection('monitoring').document('latest')
         history_ref = patient_ref.collection('readings').document(submission['request_id'])

@@ -1,5 +1,6 @@
 """Direct-IP gateway API authentication, validation and idempotent delivery."""
 from datetime import datetime, timedelta, timezone
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'Module1_v2'))
 sys.path.insert(0, str(ROOT / 'Module0_v2'))
 from gateway_api import GatewayApi
-from patient_common import event, utc_now
+from patient_common import derive_vitals, event, utc_now
 from patient_gateway import PatientGateway
 from transport import DirectIpTransport, TransportUnavailable
 
@@ -156,6 +157,80 @@ class GatewayApiTests(unittest.TestCase):
             transport.send(wrong)
         self.assertIn('400', str(rejected.exception))
         self.assertEqual(self.receiver.gateway.store.counts().get('pending', 0), 0)
+
+
+def synthetic_wave(kind):
+    count = 1000 if kind == 'ecg' else 200
+    intervals = [.78, .82, .79, .84, .76, .81, .80, .83, .77, .80, .82, .78, .81]
+    beats = [-8.6]
+    index = 0
+    while beats[-1] < 0.2:
+        beats.append(beats[-1] + intervals[index % len(intervals)])
+        index += 1
+    times, values = [], []
+    for sample in range(count):
+        t = -8000 + sample * 8000 / (count - 1)
+        value = 0.0
+        if kind == 'pulse':
+            beat = next((item for item in reversed(beats) if t / 1000 >= item), None)
+            if beat is not None:
+                phase = (t / 1000 - beat) / .8
+                if 0 <= phase <= 1:
+                    value = math.sin(phase * 2 * math.pi) + .22 * math.sin(phase * 4 * math.pi)
+        else:
+            for beat in beats:
+                distance = t / 1000 - beat
+                if abs(distance) > .35:
+                    continue
+                value += (1.3 * math.exp(-((distance / .014) ** 2))
+                          - .28 * math.exp(-(((distance - .03) / .025) ** 2))
+                          + .2 * math.exp(-(((distance - .24) / .08) ** 2)))
+        times.append(t)
+        values.append(value)
+    return dict(time_offset_ms=times, values=values, clear=False)
+
+
+class DerivedVitalsTests(unittest.TestCase):
+    def reading(self):
+        return dict(
+            module3=dict(weight=dict(value=68, unit='kg'), height=dict(value=1700, unit='mm')),
+            sensors=dict(ecg=dict(values=dict(heart_rate_bpm=75, quality_percent=90)),
+                         pulse=dict(values=dict(heart_rate_bpm=76, quality_percent=94))),
+            waveforms=dict(ecg=synthetic_wave('ecg'), pulse=synthetic_wave('pulse')),
+        )
+
+    def test_derived_values_match_the_website_fixture(self):
+        self.assertEqual(derive_vitals(self.reading()), dict(
+            schema_version=1, formula_version=1, bmi_kg_m2=23.53, bsa_m2=1.79,
+            hrv_rmssd_ms=46.9, hrv_sdnn_ms=24.7, hrv_mean_rate_bpm=74.8,
+            hrv_source='ecg', hrv_intervals=9, stress_score=33,
+            stress_category='Low', hrv_window_seconds=8,
+        ))
+
+    def test_pulse_fallback_and_quality_and_unit_guards(self):
+        pulse_only = self.reading()
+        pulse_only['ecg_enabled'] = False
+        pulse_only['sensors']['pulse']['values']['heart_rate_bpm'] = 75
+        derived = derive_vitals(pulse_only)
+        self.assertEqual(derived['hrv_source'], 'pulse')
+        self.assertEqual(derived['stress_category'], 'Low')
+        low_quality = self.reading()
+        low_quality['sensors']['ecg']['values']['quality_percent'] = 20
+        del low_quality['sensors']['pulse']
+        del low_quality['waveforms']['pulse']
+        self.assertNotIn('hrv_source', derive_vitals(low_quality))
+        no_inputs = self.reading()
+        del no_inputs['module3']
+        del no_inputs['waveforms']['ecg']
+        del no_inputs['waveforms']['pulse']
+        self.assertIsNone(derive_vitals(no_inputs))
+        bad_units = self.reading()
+        bad_units['module3']['weight']['unit'] = 'stone?'
+        self.assertNotIn('bmi_kg_m2', derive_vitals(bad_units))
+        cleared = self.reading()
+        cleared['waveforms']['ecg']['clear'] = True
+        cleared['waveforms']['pulse']['values'] = [0] * len(cleared['waveforms']['pulse']['values'])
+        self.assertNotIn('hrv_source', derive_vitals(cleared))
 
 
 if __name__ == '__main__':

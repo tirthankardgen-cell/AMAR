@@ -694,3 +694,319 @@ class Store:
     def counts(self):
         with self.lock:
             return dict(self.db.execute('SELECT state,COUNT(*) FROM outbox GROUP BY state').fetchall())
+
+
+# Derived screening values persisted with a capture (`derived_vitals`). They use
+# only that capture's own height/weight and eight-second waveforms and never
+# modify raw measurements, units, source times or optical/ECG rate identities.
+DERIVED_VITALS_SCHEMA_VERSION = 1
+DERIVED_VITALS_FORMULA_VERSION = 1
+HRV_WINDOW_SECONDS = 8
+MIN_HRV_INTERVALS = 5
+MIN_SIGNAL_QUALITY = 50
+
+
+def _finite_number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _round(value):
+    """JavaScript Math.round for non-negative values (half rounds up)."""
+    return int(math.floor(value + 0.5))
+
+
+def _unit_key(unit, fallback):
+    value = unit if isinstance(unit, str) else fallback
+    return ''.join(value.strip().lower().replace('.', '').split())
+
+
+def _kilograms(value, unit):
+    if not _finite_number(value) or value <= 0:
+        return None
+    u = _unit_key(unit, 'kg')
+    if u in ('kg', 'kgs', 'kilogram', 'kilograms'):
+        factor = 1.0
+    elif u in ('g', 'gram', 'grams'):
+        factor = 0.001
+    elif u in ('lb', 'lbs', 'pound', 'pounds', 'lbm'):
+        factor = 0.45359237
+    elif u in ('oz', 'ounce', 'ounces'):
+        factor = 0.028349523125
+    else:
+        return None
+    kg = value * factor
+    return kg if 0.2 < kg <= 500 else None
+
+
+def _metres(value, unit):
+    if not _finite_number(value) or value <= 0:
+        return None
+    u = _unit_key(unit, 'mm')
+    if u in ('mm', 'millimeter', 'millimeters', 'millimetre', 'millimetres'):
+        factor = 0.001
+    elif u in ('cm', 'centimeter', 'centimeters', 'centimetre', 'centimetres'):
+        factor = 0.01
+    elif u in ('m', 'meter', 'meters', 'metre', 'metres'):
+        factor = 1.0
+    elif u in ('in', 'inch', 'inches'):
+        factor = 0.0254
+    elif u in ('ft', 'foot', 'feet'):
+        factor = 0.3048
+    else:
+        return None
+    height = value * factor
+    return height if 0.2 < height <= 2.5 else None
+
+
+def _scale_inputs(reading, name, extract, convert, default_unit):
+    module3 = reading.get('module3')
+    state = module3.get(name) if isinstance(module3, dict) else None
+    if isinstance(state, dict) and state:
+        value = extract(state.get('value'))
+        unit = state.get('unit')
+        if not isinstance(unit, str) or not unit.strip():
+            unit = default_unit
+        return convert(value, unit)
+    sensors = reading.get('sensors')
+    state = sensors.get(name) if isinstance(sensors, dict) else None
+    if isinstance(state, dict) and isinstance(state.get('values'), dict):
+        values = state['values']
+        unit = values.get('unit')
+        units = reading.get('units')
+        if (not isinstance(unit, str) or not unit.strip()) and isinstance(units, dict):
+            unit = units.get(name)
+        if not isinstance(unit, str) or not unit.strip():
+            unit = default_unit
+        return convert(extract(values.get(name)), unit)
+    return None
+
+
+def _sensor_values(reading, name):
+    merged = {}
+    if isinstance(reading.get('sensors'), dict):
+        merged.update(reading['sensors'])
+    if isinstance(reading.get('module1'), dict):
+        merged.update(reading['module1'])
+    state = merged.get(name)
+    if not isinstance(state, dict) or not state:
+        return {}
+    values = state.get('values')
+    return values if isinstance(values, dict) else {}
+
+
+def _waveform_series(wave, max_gap):
+    if not isinstance(wave, dict) or wave.get('clear') is True:
+        return None
+    times, values = wave.get('time_offset_ms'), wave.get('values')
+    if (not isinstance(times, list) or not isinstance(values, list)
+            or len(times) != len(values) or len(times) < 24):
+        return None
+    segments, ts, vs, last = [], [], [], None
+    for raw_t, raw_v in zip(times, values):
+        if not _finite_number(raw_t) or not _finite_number(raw_v):
+            if ts:
+                segments.append((ts, vs))
+                ts, vs = [], []
+            last = None
+            continue
+        t, v = raw_t / 1000.0, float(raw_v)
+        if ts and (not t > last or t - last > max_gap):
+            segments.append((ts, vs))
+            ts, vs = [], []
+        ts.append(t)
+        vs.append(v)
+        last = t
+    if ts:
+        segments.append((ts, vs))
+    best = None
+    for segment in segments:
+        if best is None or segment[0][-1] - segment[0][0] > best[0][-1] - best[0][0]:
+            best = segment
+    if best is None or len(best[0]) < 24 or best[0][-1] - best[0][0] < 5:
+        return None
+    steps = sorted(b - a for a, b in zip(best[0], best[0][1:]))
+    dt = steps[len(steps) // 2]
+    return (best[0], best[1], dt) if dt > 0 and math.isfinite(dt) else None
+
+
+def _moving_average(values, window):
+    size = max(1, _round(window))
+    prefix = [0.0] * (len(values) + 1)
+    for index, value in enumerate(values):
+        prefix[index + 1] = prefix[index] + value
+    half = size // 2
+    result = []
+    for index in range(len(values)):
+        start = max(0, index - half)
+        end = min(len(values) - 1, index + half)
+        result.append((prefix[end + 1] - prefix[start]) / (end - start + 1))
+    return result
+
+
+def _percentile(values, fraction):
+    ordered = sorted(values)
+    if not ordered:
+        return 0.0
+    position = (len(ordered) - 1) * fraction
+    lower, upper = math.floor(position), math.ceil(position)
+    if lower == upper:
+        return ordered[lower]
+    return ordered[lower] + (ordered[upper] - ordered[lower]) * (position - lower)
+
+
+def _peak_time(times, values, index):
+    if index <= 0 or index >= len(values) - 1:
+        return times[index]
+    left, middle, right = values[index - 1], values[index], values[index + 1]
+    denominator = left - 2 * middle + right
+    if not math.isfinite(denominator) or abs(denominator) < 1e-12:
+        return times[index]
+    offset = max(-0.5, min(0.5, 0.5 * (left - right) / denominator))
+    return times[index] + offset * (times[index + 1] - times[index])
+
+
+def _choose_peaks(candidates, min_distance):
+    chosen = []
+    for index, _ in sorted(candidates, key=lambda item: -item[1]):
+        if all(abs(other - index) >= min_distance for other in chosen):
+            chosen.append(index)
+    return sorted(chosen)
+
+
+def _detect_ecg_peaks(series):
+    times, values, dt = series
+    if len(values) < 60:
+        return None
+    baseline = _moving_average(values, max(3, _round(0.2 / dt)))
+    high_pass = [value - baseline[index] for index, value in enumerate(values)]
+    qrs = _moving_average(high_pass, max(1, _round(0.04 / dt)))
+    slope = [qrs[index] - qrs[index - 1] if index else 0.0 for index in range(len(qrs))]
+    energy = _moving_average([value * value for value in slope], max(3, _round(0.104 / dt)))
+    floor, p95 = _percentile(energy, 0.2), _percentile(energy, 0.95)
+    threshold = floor + max(1e-12, p95 * 0.25, floor * 5)
+    candidates = []
+    for index in range(1, len(energy) - 1):
+        if times[index] - times[0] < 0.15 or times[-1] - times[index] < 0.15:
+            continue
+        if energy[index] > energy[index - 1] and energy[index] >= energy[index + 1] and energy[index] >= threshold:
+            candidates.append((index, energy[index]))
+    chosen = _choose_peaks(candidates, max(1, _round(0.27 / dt)))
+    if len(chosen) < MIN_HRV_INTERVALS + 1:
+        return None
+    return [_peak_time(times, energy, index) for index in chosen]
+
+
+def _detect_pulse_peaks(series):
+    times, values, dt = series
+    if len(values) < 24:
+        return None
+    smooth = _moving_average(values, max(1, _round(0.08 / dt)))
+    baseline = _moving_average(smooth, max(3, _round(0.6 / dt)))
+    signal = [value - baseline[index] for index, value in enumerate(smooth)]
+    rms = math.sqrt(sum(value * value for value in signal) / len(signal))
+    if not math.isfinite(rms) or rms <= 0:
+        return None
+    candidates = []
+    for index in range(2, len(signal) - 2):
+        if signal[index] > signal[index - 1] and signal[index] >= signal[index + 1] and signal[index] >= rms * 0.35:
+            candidates.append((index, signal[index]))
+    chosen = _choose_peaks(candidates, max(1, _round(0.3 / dt)))
+    if len(chosen) < MIN_HRV_INTERVALS + 1:
+        return None
+    return [_peak_time(times, signal, index) for index in chosen]
+
+
+def _stress_from_variability(rmssd_ms, mean_interval_ms):
+    if (not _finite_number(rmssd_ms) or not _finite_number(mean_interval_ms)
+            or rmssd_ms < 0 or mean_interval_ms <= 0):
+        return None
+    ratio = rmssd_ms / mean_interval_ms
+    score = _round(100 * min(1, max(0, (0.08 - ratio) / 0.065)))
+    category = 'Low' if score < 34 else 'Moderate' if score < 67 else 'High'
+    return score, category
+
+
+def _hrv_from_peaks(source, peaks, sensor_rate):
+    if not peaks or len(peaks) < MIN_HRV_INTERVALS + 1:
+        return None
+    intervals = [(peaks[index] - peaks[index - 1]) * 1000 for index in range(1, len(peaks))]
+    if any(not math.isfinite(value) or value < 270 or value > 1600 for value in intervals):
+        return None
+    if len(intervals) < MIN_HRV_INTERVALS:
+        return None
+    mean_interval = sum(intervals) / len(intervals)
+    mean_rate = 60000 / mean_interval
+    if not 40 <= mean_rate <= 220:
+        return None
+    if sensor_rate is not None and abs(mean_rate - sensor_rate) > max(12, sensor_rate * 0.2):
+        return None
+    sdnn = math.sqrt(sum((value - mean_interval) ** 2 for value in intervals) / len(intervals))
+    rmssd = math.sqrt(sum((intervals[index] - intervals[index - 1]) ** 2
+                          for index in range(1, len(intervals))) / (len(intervals) - 1))
+    stress = _stress_from_variability(rmssd, mean_interval)
+    if stress is None or not math.isfinite(sdnn):
+        return None
+    return dict(source=source, intervals=len(intervals), mean_rate=mean_rate,
+                rmssd=rmssd, sdnn=sdnn, stress_score=stress[0], stress_category=stress[1])
+
+
+def _waveform_hrv(reading, source):
+    quality = _sensor_values(reading, source).get('quality_percent')
+    quality = quality if _finite_number(quality) else None
+    if quality is not None and quality < MIN_SIGNAL_QUALITY:
+        return None
+    sensor_rate = _sensor_values(reading, source).get('heart_rate_bpm')
+    sensor_rate = sensor_rate if _finite_number(sensor_rate) else None
+    waveforms = reading.get('waveforms')
+    wave = waveforms.get(source) if isinstance(waveforms, dict) else None
+    if source == 'ecg' and reading.get('ecg_enabled') is False and isinstance(wave, dict):
+        wave = dict(wave, clear=True)
+    if source == 'ecg':
+        series = _waveform_series(wave, 0.12)
+        peaks = _detect_ecg_peaks(series) if series else None
+    else:
+        series = _waveform_series(wave, 0.2)
+        peaks = _detect_pulse_peaks(series) if series else None
+    return _hrv_from_peaks(source, peaks, sensor_rate)
+
+
+def derive_vitals(reading):
+    """Return the storeable derived-vitals map for one capture, or None."""
+    if not isinstance(reading, dict):
+        return None
+    try:
+        weight = _scale_inputs(reading, 'weight', lambda value: value, _kilograms, 'kg')
+        height = _scale_inputs(reading, 'height', lambda value: value, _metres, 'mm')
+        bmi = weight / (height * height) if weight is not None and height is not None else None
+        bsa = math.sqrt(height * 100 * weight / 3600) if weight is not None and height is not None else None
+        if bmi is not None and not math.isfinite(bmi):
+            bmi = None
+        if bsa is not None and not math.isfinite(bsa):
+            bsa = None
+        hrv = None
+        for source in ('ecg', 'pulse'):
+            hrv = _waveform_hrv(reading, source)
+            if hrv:
+                break
+        stored = dict(schema_version=DERIVED_VITALS_SCHEMA_VERSION,
+                      formula_version=DERIVED_VITALS_FORMULA_VERSION)
+        present = False
+        if bmi is not None:
+            stored['bmi_kg_m2'] = _round(bmi * 100) / 100
+            present = True
+        if bsa is not None:
+            stored['bsa_m2'] = _round(bsa * 100) / 100
+            present = True
+        if hrv is not None:
+            stored.update(hrv_rmssd_ms=_round(hrv['rmssd'] * 10) / 10,
+                          hrv_sdnn_ms=_round(hrv['sdnn'] * 10) / 10,
+                          hrv_mean_rate_bpm=_round(hrv['mean_rate'] * 10) / 10,
+                          hrv_source=hrv['source'],
+                          hrv_intervals=hrv['intervals'],
+                          stress_score=hrv['stress_score'],
+                          stress_category=hrv['stress_category'],
+                          hrv_window_seconds=HRV_WINDOW_SECONDS)
+            present = True
+        return stored if present else None
+    except (ArithmeticError, TypeError, ValueError, KeyError, OverflowError):
+        return None
