@@ -454,6 +454,7 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/hardware/MODULE3_SCALE_WIRING.md` | Module 3 (ESP32 weight/height station) load-cell, HX711, VL53L0X and power wiring. |
 | `docs/hardware/MODULE_WIRING_GUIDE.pdf` | Printable combined wiring manual for all three modules (parts lists, Pi 5 pin map, pump-to-bladder tubing diagram). |
 | `docs/hardware/README.md` | Hardware guide index: module status table, printable wiring guides, CAD/bench links and BOM pointer. |
+| `docs/hardware/ZIGBEE_PI5_CONNECTION_PLAN.md` | Shared agent/bench plan for wiring both XBee PRO S2B radios to Pi 5 GPIO UARTs: pin map, 3.3 V rules, overlays, relocated and reserved pins. |
 | `docs/hardware/bom/Immortals_Purchase_BOM.xlsx` | Editable purchase costing workbook with BP/camera options and battery calculations. |
 | `docs/hardware/bom/Immortals_Purchase_BOM_Print.pdf` | Printed purchase checklist/costing for procurement. |
 | `docs/hardware/bom/Immortals_Rana_Electronics_Purchase_Register_UPDATED.md` | Record of supplier purchase lines and totals (companion notes to the workbook). |

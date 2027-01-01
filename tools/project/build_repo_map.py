@@ -354,6 +354,7 @@ EXPLICIT = {
     "docs/hardware/README.md": "Hardware guide index: module status table, printable wiring guides, CAD/bench links and BOM pointer.",
     "docs/hardware/MODULE0_GATEWAY_WIRING.md": "Module 0 (Pi 5 gateway) XBee GPIO UART0 pin map, overlay/config notes, build status and bench checklist.",
     "docs/hardware/MODULE1_MAIN_WIRING.md": "Module 1 (Pi 5 main unit) wiring, GPIO UART pin map/overlays, reserved A7670C LTE pins, power/sensor connections and build notes.",
+    "docs/hardware/ZIGBEE_PI5_CONNECTION_PLAN.md": "Shared agent/bench plan for wiring both XBee PRO S2B radios to Pi 5 GPIO UARTs: pin map, 3.3 V rules, overlays, relocated and reserved pins.",
     "docs/hardware/MODULE2_TAB_WIRING.md": "Module 2 (Pi Zero 2 W touchscreen tab) display, touch, camera, microphone, sensor and power wiring.",
     "docs/hardware/MODULE3_SCALE_WIRING.md": "Module 3 (ESP32 weight/height station) load-cell, HX711, VL53L0X and power wiring.",
     "docs/hardware/MODULE_WIRING_GUIDE.pdf": "Printable combined wiring manual for all three modules (parts lists, Pi 5 pin map, pump-to-bladder tubing diagram).",

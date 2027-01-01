@@ -26,6 +26,17 @@ Those three modules together make one **AMAR Field Unit**. Module 0 is the
 gateway. The [current hardware guides](docs/hardware/README.md)
 govern module wiring. Dated originals live in the [archive](archive/README.md).
 
+Both Zigbee XBee PRO S2B radios connect directly to Raspberry Pi 5 GPIO UARTs
+(no USB/CP2102 carrier): Module 1 on UART4 GPIO12/13 (`/dev/ttyAMA4`), Module 0
+on UART0 GPIO14/15 (`/dev/ttyAMA0`, never `/dev/serial0`). Before changing radio
+wiring or UART configuration, read the
+[Zigbee to Pi 5 connection plan](docs/hardware/ZIGBEE_PI5_CONNECTION_PLAN.md) for
+the shared pin map, XBee 3.3 V power rules, relocated Module 1 pins and reserved
+disabled A7670C LTE pins. The detailed
+[Module 1 wiring guide](docs/hardware/MODULE1_MAIN_WIRING.md) and
+[Module 0 gateway guide](docs/hardware/MODULE0_GATEWAY_WIRING.md) govern the full
+circuits; no GPIO radio circuit is built or Pi-verified yet.
+
 ## Architecture and implementation
 
 - Module 1 operation is offline-first. Gateway Firebase credentials and cloud
