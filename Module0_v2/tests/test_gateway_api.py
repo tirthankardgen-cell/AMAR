@@ -201,7 +201,8 @@ class DerivedVitalsTests(unittest.TestCase):
 
     def test_derived_values_match_the_website_fixture(self):
         self.assertEqual(derive_vitals(self.reading()), dict(
-            schema_version=1, formula_version=1, bmi_kg_m2=23.53, bsa_m2=1.79,
+            schema_version=2, formula_version=2, bmi_kg_m2=23.53, bsa_m2=1.79,
+            pulse_interval_ms=789,
             hrv_rmssd_ms=46.9, hrv_sdnn_ms=24.7, hrv_mean_rate_bpm=74.8,
             hrv_source='ecg', hrv_intervals=9, stress_score=33,
             stress_category='Low', hrv_window_seconds=8,
@@ -223,6 +224,7 @@ class DerivedVitalsTests(unittest.TestCase):
         del no_inputs['module3']
         del no_inputs['waveforms']['ecg']
         del no_inputs['waveforms']['pulse']
+        no_inputs['sensors']['pulse']['values']['heart_rate_bpm'] = None
         self.assertIsNone(derive_vitals(no_inputs))
         bad_units = self.reading()
         bad_units['module3']['weight']['unit'] = 'stone?'
@@ -231,6 +233,37 @@ class DerivedVitalsTests(unittest.TestCase):
         cleared['waveforms']['ecg']['clear'] = True
         cleared['waveforms']['pulse']['values'] = [0] * len(cleared['waveforms']['pulse']['values'])
         self.assertNotIn('hrv_source', derive_vitals(cleared))
+
+    def test_cuff_and_optical_values_use_one_capture_and_valid_sources(self):
+        reading = self.reading()
+        pulse = reading['sensors']['pulse']
+        pulse['captured_at'] = 10000
+        bp = dict(status='ready', captured_at=10100, values=dict(systolic_mmhg=116, diastolic_mmhg=76))
+        reading['module1'] = dict(bp=bp)
+        result = derive_vitals(reading)
+        self.assertEqual(result['pulse_pressure_mmhg'], 40)
+        self.assertEqual(result['mean_arterial_pressure_mmhg'], 89.3)
+        self.assertEqual(result['shock_index'], 0.66)
+        bp['captured_at'] += 4000
+        self.assertNotIn('shock_index', derive_vitals(reading))
+        bp['captured_at'] = 10000
+        pulse['values']['quality_percent'] = 0
+        self.assertNotIn('pulse_interval_ms', derive_vitals(reading))
+        self.assertNotIn('shock_index', derive_vitals(reading))
+        self.assertIn('pulse_pressure_mmhg', derive_vitals(reading))
+        reading['module3']['weight']['status'] = 'needs_calibration'
+        self.assertNotIn('bmi_kg_m2', derive_vitals(reading))
+
+    def test_only_explicit_pressure_units_and_complete_cuff_pairs(self):
+        state = dict(values=dict(systolic=120, diastolic=80), unit='mmHg')
+        reading = dict(module1=dict(blood_pressure=state))
+        self.assertEqual(derive_vitals(reading)['mean_arterial_pressure_mmhg'], 93.3)
+        for change in [dict(unit='hPa'), dict(unit=''), dict(status='stale'), dict(age_seconds=4),
+                       dict(values=dict(systolic=80, diastolic=120)), dict(values=dict(systolic=100)),
+                       dict(values=dict(systolic=120, diastolic=None))]:
+            self.assertIsNone(derive_vitals(dict(sensors=dict(bp={**state, **change}))))
+        self.assertIsNone(derive_vitals(dict(module1=dict(pressure=dict(values=dict(raw=201))),
+                                              sensors=dict(bmp=dict(values=dict(pressure_hpa=990))))))
 
 
 if __name__ == '__main__':

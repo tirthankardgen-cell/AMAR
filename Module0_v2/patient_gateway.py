@@ -236,7 +236,10 @@ class FirestoreBackend:
                         prior.setdefault('reading_id', submission['request_id'])
                         prior.setdefault('captured_at', prior.get('timestamp'))
                         prior.setdefault('device_id', prior.get('sender_id'))
-                    if any(prior.get(k) != v for k, v in content.items() if k not in ('received_at', 'uploaded_at')):
+                    # A retry can follow a formula upgrade or a derived-only
+                    # backfill. Only the original capture defines its identity.
+                    if any(prior.get(k) != v for k, v in content.items()
+                           if k not in ('received_at', 'uploaded_at', 'derived_vitals')):
                         raise ValueError('Submission identity already contains another capture')
             if saved_patient.exists:
                 old = saved_patient.to_dict()
@@ -334,7 +337,10 @@ class PatientGateway:
             result['pending_patients'] = self.store.db.execute('SELECT count(*) FROM patient_uploads').fetchone()[0]
             result['media_pending'] = self.store.db.execute("SELECT count(*) FROM media_publish WHERE state!='ready'").fetchone()[0]
         result['directory_seq'] = self.store.dir_cursor()
-        result['patient_count'] = len(self.store.patients())
+        patients = self.store.patients()
+        result['patient_count'] = len(patients)
+        result['device_count'] = len({item.get('device_id') for item in patients
+                                      if item.get('device_id')})
         return result
 
     def respond(self, kind, key, **data):

@@ -12,6 +12,7 @@ component test dependencies are used. Website checks use its existing Node
 | `run_checks.ps1` | Run workspace navigation, independent Python test suites and the website's existing lint/type/test/build command |
 | `build_pi5_pin_map.py` | Draw the Module 1 physical header, BCM numbers and circuit connections from its pin table |
 | `build_wiring_pdf.py` | Regenerate the printable module wiring manual from the three Markdown sources in `docs/hardware/` |
+| `render_module0_display_screens.py` | Render the Module 0 gateway blue OLED pages (seven PNGs, contact sheet and animated loop) from the real `gateway_display.py` framebuffer using synthetic data |
 | `capture_module2_screens.py` | Capture every Module 2 kiosk screen in English as a PNG on the panel or under a 1024 × 600 virtual X server |
 
 ```powershell

@@ -15,5 +15,18 @@
     "allowed_senders": ["0013A200408DF0F0"],
     "tls_cert": null,
     "tls_key": null
+  },
+  "display": {
+    "enabled": false,
+    "i2c_bus": 1,
+    "i2c_address": "0x3C",
+    "gpio_chip": 0,
+    "contrast": 207,
+    "refresh_seconds": 1.0,
+    "debounce_seconds": 0.05,
+    "animation": true,
+    "inputs": [
+      {"gpio": 17, "active_high": true, "pull": "down", "action": "next"}
+    ]
   }
 }

@@ -10,6 +10,9 @@ capture times, and patient/session provenance when adding new evidence.
 
 | Folder | Contents |
 |---|---|
+| `screenshots/module0/enclosure/` | Module 0 gateway CAD view and three-quarter render, moved here on 1 January 2027 from the workspace root as `04_current_state.png` and `render_01_hero_three_quarter.jpg` with filenames unchanged |
+| `screenshots/module2/` | The 10, 11, 12, 15, 16, 17 and 18 December 2026 galleries link to their complete originals in Git revision `d4e9344`. The 26 December gallery remains local. |
+| `screenshots/module0/2026-12-30/` | Blue OLED renderer previews (seven pages, contact sheet and animation loop) for the optional Module 0 gateway status display, generated from the real 1-bit framebuffer with synthetic data |
 | `screenshots/pi/` | Earlier Module 1 and patient-v2 UI captures; gateway captures in its `playwright/` subfolder |
 | `screenshots/diagnostics/` | ECG, radio, UI and speech diagnostic captures from the earlier work directory |
 | `screenshots/website/playwright/` | Website desktop/mobile/browser QA captures |

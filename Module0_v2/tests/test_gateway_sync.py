@@ -257,6 +257,19 @@ class GatewaySyncTests(unittest.TestCase):
         self.assertEqual(backend.deleted, [record['patient_id']])
         self.assertEqual(gateway.status()['patient_count'], 0)
 
+    def test_status_counts_distinct_devices_among_cached_patients(self):
+        gateway = self.gateway()
+        for index, device in ((1, 'AMAR-M1-PROTO-001'), (2, 'AMAR-M1-PROTO-001'),
+                              (3, 'AMAR-M1-PROTO-002')):
+            record = dict(patient(f'Device Fixture {index}',
+                                  patient_id=f'IMM-20261215-408DF0F0-{index:05d}'),
+                          device_id=device)
+            gateway.store.cache(record)
+        gateway.store.cache(patient('Legacy Fixture', patient_id='IMM-20261215-408DF0F0-00099'))
+        status = gateway.status()
+        self.assertEqual(status['patient_count'], 4)
+        self.assertEqual(status['device_count'], 2)
+
     def test_new_patient_is_created_in_the_cloud_once(self):
         gateway = self.gateway()
         backend = FakeBackend()

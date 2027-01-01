@@ -86,17 +86,19 @@ Gateway Pi 5 receives Zigbee records, stores durable v3 submissions and is the o
 | `Module0_v2/ZIGBEE_PROTOCOL.md` | Gateway-side copy of the Zigbee packet/protocol contract used by the Module 0 gateway v2. |
 | `Module0_v2/dashboard.html` | Read-only LAN dashboard page served by the Module 0 gateway. |
 | `Module0_v2/gateway_api.py` | Optional authenticated direct-IP gateway API (disabled by default) with bearer token, sender allowlist and optional TLS, feeding the same validation/durable store/idempotency path as Zigbee. |
+| `Module0_v2/gateway_display.py` | Optional Module 0 0.96-inch blue SSD1306 I2C OLED status worker and 1-bit renderer: seven calm pages (HOME clock plus single-colour IN/OUT flow, gateway counts, device-only vitals), touch/push-button debounce, eased slide transitions, partial I2C updates and non-blocking retries. |
 | `Module0_v2/immortals-receiver-v2.service` | Systemd unit for the Module 0 gateway v2 service on the Module 0 Pi. |
 | `Module0_v2/main.py` | Module 0 gateway v2 entry point: Zigbee receive path, read-only LAN dashboard and gateway supervisor. |
 | `Module0_v2/patient_common.py` | Shared patient submission protocol v3 and durable bounded SQLite storage for the gateway role (copy of the shared module, no hardware imports). |
 | `Module0_v2/patient_gateway.py` | Durable patient submissions and independent Firebase/Firestore worker: directory, history and image synchronization in both directions, with synchronous direct-IP response support. |
 | `Module0_v2/patient_images.py` | Moves patient-bound image originals from the gateway SFTP inbox into Firebase Storage. |
 | `Module0_v2/receiver.py` | Compatibility launcher for the original receiver.py command on the Module 0 gateway Pi. |
-| `Module0_v2/receiver_config.json` | Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, SFTP inbox and Firebase credential path. |
+| `Module0_v2/receiver_config.json` | Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, disabled-by-default OLED display/input block, SFTP inbox and Firebase credential path. |
 | `Module0_v2/requirements.txt` | Python dependency list for Module 0 gateway v2. |
 | `Module0_v2/source-sha256.json` | Manifest of the last synchronized deployed Module 0 gateway v2 source snapshot. |
 | `Module0_v2/sync.py` | Source-only synchronization of the Module 0 gateway v2 tree to its gateway Pi. |
 | `Module0_v2/tests/test_gateway_api.py` | Direct-IP gateway API tests: disabled default, bearer auth, sender/device-ID rejection, transport round-trip, idempotent duplicate delivery and device-ID persistence. |
+| `Module0_v2/tests/test_gateway_display.py` | Module 0 OLED display tests with synthetic snapshots, fake I2C/GPIO hardware and fake Linux procfs/sysfs: disabled-by-default config, validation, HOME clock and IN/OUT data-flow styles, device-only vitals, no patient data, page layout/animations, SSD1306 partial updates, button debounce and worker resilience. |
 | `Module0_v2/tests/test_gateway_sync.py` | Module 0 gateway synchronization tests using substitutes (directory, history, images, staff corrections, deletion, cursors). |
 | `Module0_v2/tests/test_receiver_config.py` | Module 0 gateway radio config test: `/dev/ttyAMA0` GPIO UART0 default/file port, baud and disabled gateway API. |
 
@@ -463,6 +465,7 @@ Governing plan, status, hardware wiring/BOM/CAD, architecture, research, supplie
 | `docs/hardware/bom/history/Immortals_Purchase_Only_BOM_Dec15_2026-11-16.xlsx` | Superseded 16 November 2026 purchase-only costing workbook. |
 | `docs/hardware/cad/MAIN CASE.stl` | Enclosure main-case STL export for 3D printing; supersedes the older root load-cell case STL. |
 | `docs/hardware/cad/RING.stl` | Enclosure ring STL export; supersedes the older root load-cell ring STL. |
+| `docs/hardware/cad/amar-deboss-icon.svg` | Single-colour filled-outline AMAR A-plus SVG for cutting a deboss icon into 3D-printed casings in Fusion 360. |
 | `docs/hardware/cad/case3.gcode` | Slicer project/print file for the enclosure case. |
 | `docs/hardware/figures/pi5-module1-header.png` | Pi 5 GPIO header diagram used by the Module 1 wiring documents. |
 | `docs/planning/AMAR_DEVICE_APP_UI_WORKFLOW_SPEC.md` | Device UI workflow specification and the supplied-reference alignment notes for the Module 2 kiosk screens. |
@@ -502,265 +505,35 @@ Repository navigation/checks, wiring PDF/pin-map generation, kiosk screenshot ca
 | `tools/project/build_wiring_pdf.py` | Builds the combined bench wiring manual or a standalone module wiring guide PDF from the hardware Markdown sources. |
 | `tools/project/capture_module2_screens.py` | Captures every Module 2 kiosk screen in English as a PNG (real panel or 1024x600 virtual X server). |
 | `tools/project/check_workspace.py` | Checks required project paths, component entry points, local documentation links, the repository map, and optionally a dated move manifest by SHA-256. |
+| `tools/project/render_module0_display_screens.py` | Renders the Module 0 blue OLED status pages, contact sheet and animation preview GIF from the real 1-bit framebuffer with synthetic gateway data. |
 | `tools/project/run_checks.ps1` | Runs workspace checks, each component's independent Python test suite, and the website's npm run check with its portable Node runtime. |
 
 ## Captured evidence — `artifacts/`
 
-Tracked evidence summaries and the allowlisted Module 2 kiosk screenshot galleries; other captured evidence is local-only.
+Tracked evidence summaries, the allowlisted Module 2 kiosk screenshot galleries and the Module 0 blue OLED renderer previews; other captured evidence is local-only.
 
 | Path | Purpose |
 |---|---|
 | `artifacts/README.md` | Evidence index explaining tracked/ignored captures and dated validation folders. |
-| `artifacts/screenshots/module2/2026-12-10/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 10 December 2026. |
-| `artifacts/screenshots/module2/2026-12-10/ai-review.png` | Module 2 kiosk capture (10 December 2026) of the AI-assisted review/suggestions screen. |
-| `artifacts/screenshots/module2/2026-12-10/bengali-dark.png` | Module 2 kiosk capture (10 December 2026) of the Bengali interface in the dark theme. |
-| `artifacts/screenshots/module2/2026-12-10/camera-permission.png` | Module 2 kiosk capture (10 December 2026) of the camera consent/permission request screen. |
-| `artifacts/screenshots/module2/2026-12-10/checklist.png` | Module 2 kiosk capture (10 December 2026) of the test selection checklist. |
-| `artifacts/screenshots/module2/2026-12-10/choose-patient.png` | Module 2 kiosk capture (10 December 2026) of the patient search and selection screen. |
-| `artifacts/screenshots/module2/2026-12-10/conversation.png` | Module 2 kiosk capture (10 December 2026) of the speech conversation/transcript screen. |
-| `artifacts/screenshots/module2/2026-12-10/device-status.png` | Module 2 kiosk capture (10 December 2026) of the device and peripheral status screen. |
-| `artifacts/screenshots/module2/2026-12-10/documents.png` | Module 2 kiosk capture (10 December 2026) of the documents capture and viewing screen. |
-| `artifacts/screenshots/module2/2026-12-10/ecg-gate.png` | Module 2 kiosk capture (10 December 2026) of the ECG readiness/quality gate. |
-| `artifacts/screenshots/module2/2026-12-10/encounter-history.png` | Module 2 kiosk capture (10 December 2026) of the encounter history view. |
-| `artifacts/screenshots/module2/2026-12-10/guide-bp.png` | Module 2 kiosk capture (10 December 2026) of the blood-pressure guide card (proposed cuff test). |
-| `artifacts/screenshots/module2/2026-12-10/guide-height.png` | Module 2 kiosk capture (10 December 2026) of the height measurement guide. |
-| `artifacts/screenshots/module2/2026-12-10/guide-spo2.png` | Module 2 kiosk capture (10 December 2026) of the SpO2 measurement guide. |
-| `artifacts/screenshots/module2/2026-12-10/guide-temp.png` | Module 2 kiosk capture (10 December 2026) of the body-temperature measurement guide. |
-| `artifacts/screenshots/module2/2026-12-10/guide-weight.png` | Module 2 kiosk capture (10 December 2026) of the weight measurement guide. |
-| `artifacts/screenshots/module2/2026-12-10/guide.png` | Module 2 kiosk capture (10 December 2026) of the measurement guide page (default test overview). |
-| `artifacts/screenshots/module2/2026-12-10/home.png` | Module 2 kiosk capture (10 December 2026) of the home screen (10-11 December layout). |
-| `artifacts/screenshots/module2/2026-12-10/identity-and-consent.png` | Module 2 kiosk capture (10 December 2026) of the patient identity confirmation and consent. |
-| `artifacts/screenshots/module2/2026-12-10/keyboard-ta.png` | Module 2 kiosk capture (10 December 2026) of the Tamil on-screen keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-10/keyboard-ur.png` | Module 2 kiosk capture (10 December 2026) of the Urdu on-screen keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-10/keyboard.png` | Module 2 kiosk capture (10 December 2026) of the on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-10/language-picker.png` | Module 2 kiosk capture (10 December 2026) of the interface language picker. |
-| `artifacts/screenshots/module2/2026-12-10/leave-encounter.png` | Module 2 kiosk capture (10 December 2026) of the leave-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-10/letter-keyboard.png` | Module 2 kiosk capture (10 December 2026) of the letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-10/notes.png` | Module 2 kiosk capture (10 December 2026) of the operator notes entry screen. |
-| `artifacts/screenshots/module2/2026-12-10/patient-photo.png` | Module 2 kiosk capture (10 December 2026) of the patient photo capture screen. |
-| `artifacts/screenshots/module2/2026-12-10/patient-profile.png` | Module 2 kiosk capture (10 December 2026) of the patient profile page. |
-| `artifacts/screenshots/module2/2026-12-10/patient-records.png` | Module 2 kiosk capture (10 December 2026) of the patient records directory. |
-| `artifacts/screenshots/module2/2026-12-10/queue.png` | Module 2 kiosk capture (10 December 2026) of the saved-records queue awaiting sync. |
-| `artifacts/screenshots/module2/2026-12-10/record-again.png` | Module 2 kiosk capture (10 December 2026) of the start/record-again action screen. |
-| `artifacts/screenshots/module2/2026-12-10/recovery.png` | Module 2 kiosk capture (10 December 2026) of the unfinished encounter recovery screen. |
-| `artifacts/screenshots/module2/2026-12-10/registration.png` | Module 2 kiosk capture (10 December 2026) of the patient registration form. |
-| `artifacts/screenshots/module2/2026-12-10/review.png` | Module 2 kiosk capture (10 December 2026) of the encounter review screen. |
-| `artifacts/screenshots/module2/2026-12-10/saved.png` | Module 2 kiosk capture (10 December 2026) of the saved encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-10/settings.png` | Module 2 kiosk capture (10 December 2026) of the app settings screen. |
-| `artifacts/screenshots/module2/2026-12-10/startup.png` | Module 2 kiosk capture (10 December 2026) of the startup splash screen. |
-| `artifacts/screenshots/module2/2026-12-10/transcript-correction.png` | Module 2 kiosk capture (10 December 2026) of the transcript correction screen. |
-| `artifacts/screenshots/module2/2026-12-11/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 11 December 2026. |
-| `artifacts/screenshots/module2/2026-12-11/ai-review.png` | Module 2 kiosk capture (11 December 2026) of the AI-assisted review/suggestions screen. |
-| `artifacts/screenshots/module2/2026-12-11/bengali-dark.png` | Module 2 kiosk capture (11 December 2026) of the Bengali interface in the dark theme. |
-| `artifacts/screenshots/module2/2026-12-11/camera-connected.png` | Module 2 kiosk capture (11 December 2026) of the camera peripheral connected state. |
-| `artifacts/screenshots/module2/2026-12-11/camera-permission.png` | Module 2 kiosk capture (11 December 2026) of the camera consent/permission request screen. |
-| `artifacts/screenshots/module2/2026-12-11/checklist.png` | Module 2 kiosk capture (11 December 2026) of the test selection checklist. |
-| `artifacts/screenshots/module2/2026-12-11/choose-patient.png` | Module 2 kiosk capture (11 December 2026) of the patient search and selection screen. |
-| `artifacts/screenshots/module2/2026-12-11/conversation.png` | Module 2 kiosk capture (11 December 2026) of the speech conversation/transcript screen. |
-| `artifacts/screenshots/module2/2026-12-11/delete-encounter.png` | Module 2 kiosk capture (11 December 2026) of the delete-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-11/delete-recovered-encounter.png` | Module 2 kiosk capture (11 December 2026) of the delete confirmation from a recovered encounter. |
-| `artifacts/screenshots/module2/2026-12-11/device-status.png` | Module 2 kiosk capture (11 December 2026) of the device and peripheral status screen. |
-| `artifacts/screenshots/module2/2026-12-11/documents.png` | Module 2 kiosk capture (11 December 2026) of the documents capture and viewing screen. |
-| `artifacts/screenshots/module2/2026-12-11/ecg-gate.png` | Module 2 kiosk capture (11 December 2026) of the ECG readiness/quality gate. |
-| `artifacts/screenshots/module2/2026-12-11/edit-patient.png` | Module 2 kiosk capture (11 December 2026) of the patient edit form. |
-| `artifacts/screenshots/module2/2026-12-11/encounter-history.png` | Module 2 kiosk capture (11 December 2026) of the encounter history view. |
-| `artifacts/screenshots/module2/2026-12-11/guide-bp.png` | Module 2 kiosk capture (11 December 2026) of the blood-pressure guide card (proposed cuff test). |
-| `artifacts/screenshots/module2/2026-12-11/guide-height.png` | Module 2 kiosk capture (11 December 2026) of the height measurement guide. |
-| `artifacts/screenshots/module2/2026-12-11/guide-spo2.png` | Module 2 kiosk capture (11 December 2026) of the SpO2 measurement guide. |
-| `artifacts/screenshots/module2/2026-12-11/guide-temp.png` | Module 2 kiosk capture (11 December 2026) of the body-temperature measurement guide. |
-| `artifacts/screenshots/module2/2026-12-11/guide-weight.png` | Module 2 kiosk capture (11 December 2026) of the weight measurement guide. |
-| `artifacts/screenshots/module2/2026-12-11/guide.png` | Module 2 kiosk capture (11 December 2026) of the measurement guide page (default test overview). |
-| `artifacts/screenshots/module2/2026-12-11/home.png` | Module 2 kiosk capture (11 December 2026) of the home screen (10-11 December layout). |
-| `artifacts/screenshots/module2/2026-12-11/identity-and-consent.png` | Module 2 kiosk capture (11 December 2026) of the patient identity confirmation and consent. |
-| `artifacts/screenshots/module2/2026-12-11/keyboard-ta.png` | Module 2 kiosk capture (11 December 2026) of the Tamil on-screen keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-11/keyboard-ur.png` | Module 2 kiosk capture (11 December 2026) of the Urdu on-screen keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-11/keyboard.png` | Module 2 kiosk capture (11 December 2026) of the on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-11/language-list-scrolled.png` | Module 2 kiosk capture (11 December 2026) of the scrolled language list. |
-| `artifacts/screenshots/module2/2026-12-11/language-picker.png` | Module 2 kiosk capture (11 December 2026) of the interface language picker. |
-| `artifacts/screenshots/module2/2026-12-11/leave-encounter.png` | Module 2 kiosk capture (11 December 2026) of the leave-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-11/letter-keyboard.png` | Module 2 kiosk capture (11 December 2026) of the letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-11/notes.png` | Module 2 kiosk capture (11 December 2026) of the operator notes entry screen. |
-| `artifacts/screenshots/module2/2026-12-11/patient-photo.png` | Module 2 kiosk capture (11 December 2026) of the patient photo capture screen. |
-| `artifacts/screenshots/module2/2026-12-11/patient-profile.png` | Module 2 kiosk capture (11 December 2026) of the patient profile page. |
-| `artifacts/screenshots/module2/2026-12-11/patient-records.png` | Module 2 kiosk capture (11 December 2026) of the patient records directory. |
-| `artifacts/screenshots/module2/2026-12-11/queue.png` | Module 2 kiosk capture (11 December 2026) of the saved-records queue awaiting sync. |
-| `artifacts/screenshots/module2/2026-12-11/record-again.png` | Module 2 kiosk capture (11 December 2026) of the start/record-again action screen. |
-| `artifacts/screenshots/module2/2026-12-11/recovery.png` | Module 2 kiosk capture (11 December 2026) of the unfinished encounter recovery screen. |
-| `artifacts/screenshots/module2/2026-12-11/registration.png` | Module 2 kiosk capture (11 December 2026) of the patient registration form. |
-| `artifacts/screenshots/module2/2026-12-11/review.png` | Module 2 kiosk capture (11 December 2026) of the encounter review screen. |
-| `artifacts/screenshots/module2/2026-12-11/saved.png` | Module 2 kiosk capture (11 December 2026) of the saved encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-11/settings.png` | Module 2 kiosk capture (11 December 2026) of the app settings screen. |
-| `artifacts/screenshots/module2/2026-12-11/startup.png` | Module 2 kiosk capture (11 December 2026) of the startup splash screen. |
-| `artifacts/screenshots/module2/2026-12-11/transcript-correction.png` | Module 2 kiosk capture (11 December 2026) of the transcript correction screen. |
-| `artifacts/screenshots/module2/2026-12-12/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 12 December 2026. |
-| `artifacts/screenshots/module2/2026-12-12/amar-tab-home.png` | Module 2 kiosk capture (12 December 2026) of the home screen after the 12 December theme revision. |
-| `artifacts/screenshots/module2/2026-12-15/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 15 December 2026. |
-| `artifacts/screenshots/module2/2026-12-15/ai-review.png` | Module 2 kiosk capture (15 December 2026) of the AI-assisted review/suggestions screen. |
-| `artifacts/screenshots/module2/2026-12-15/aim-light-confirm.png` | Module 2 kiosk capture (15 December 2026) of the aiming-light confirmation dialog. |
-| `artifacts/screenshots/module2/2026-12-15/camera-connected.png` | Module 2 kiosk capture (15 December 2026) of the camera peripheral connected state. |
-| `artifacts/screenshots/module2/2026-12-15/camera-permission.png` | Module 2 kiosk capture (15 December 2026) of the camera consent/permission request screen. |
-| `artifacts/screenshots/module2/2026-12-15/checklist.png` | Module 2 kiosk capture (15 December 2026) of the test selection checklist. |
-| `artifacts/screenshots/module2/2026-12-15/choose-patient.png` | Module 2 kiosk capture (15 December 2026) of the patient search and selection screen. |
-| `artifacts/screenshots/module2/2026-12-15/conversation.png` | Module 2 kiosk capture (15 December 2026) of the speech conversation/transcript screen. |
-| `artifacts/screenshots/module2/2026-12-15/delete-encounter.png` | Module 2 kiosk capture (15 December 2026) of the delete-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-15/device-status-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled device and peripheral status screen. |
-| `artifacts/screenshots/module2/2026-12-15/device-status.png` | Module 2 kiosk capture (15 December 2026) of the device and peripheral status screen. |
-| `artifacts/screenshots/module2/2026-12-15/documents.png` | Module 2 kiosk capture (15 December 2026) of the documents capture and viewing screen. |
-| `artifacts/screenshots/module2/2026-12-15/ecg-gate.png` | Module 2 kiosk capture (15 December 2026) of the ECG readiness/quality gate. |
-| `artifacts/screenshots/module2/2026-12-15/edit-patient.png` | Module 2 kiosk capture (15 December 2026) of the patient edit form. |
-| `artifacts/screenshots/module2/2026-12-15/encounter-history-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled encounter history view. |
-| `artifacts/screenshots/module2/2026-12-15/encounter-history.png` | Module 2 kiosk capture (15 December 2026) of the encounter history view. |
-| `artifacts/screenshots/module2/2026-12-15/guide-bp.png` | Module 2 kiosk capture (15 December 2026) of the blood-pressure guide card (proposed cuff test). |
-| `artifacts/screenshots/module2/2026-12-15/guide-height.png` | Module 2 kiosk capture (15 December 2026) of the height measurement guide. |
-| `artifacts/screenshots/module2/2026-12-15/guide-spo2.png` | Module 2 kiosk capture (15 December 2026) of the SpO2 measurement guide. |
-| `artifacts/screenshots/module2/2026-12-15/guide-temp.png` | Module 2 kiosk capture (15 December 2026) of the body-temperature measurement guide. |
-| `artifacts/screenshots/module2/2026-12-15/guide-weight.png` | Module 2 kiosk capture (15 December 2026) of the weight measurement guide. |
-| `artifacts/screenshots/module2/2026-12-15/guide.png` | Module 2 kiosk capture (15 December 2026) of the measurement guide page (default test overview). |
-| `artifacts/screenshots/module2/2026-12-15/home-after-visit.png` | Module 2 kiosk capture (15 December 2026) of the home screen after a completed visit. |
-| `artifacts/screenshots/module2/2026-12-15/home.png` | Module 2 kiosk capture (15 December 2026) of the home screen (10-11 December layout). |
-| `artifacts/screenshots/module2/2026-12-15/identity-and-consent.png` | Module 2 kiosk capture (15 December 2026) of the patient identity confirmation and consent. |
-| `artifacts/screenshots/module2/2026-12-15/keyboard-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-15/keyboard.png` | Module 2 kiosk capture (15 December 2026) of the on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-15/language-picker-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled language picker. |
-| `artifacts/screenshots/module2/2026-12-15/language-picker.png` | Module 2 kiosk capture (15 December 2026) of the interface language picker. |
-| `artifacts/screenshots/module2/2026-12-15/leave-encounter.png` | Module 2 kiosk capture (15 December 2026) of the leave-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-15/letter-keyboard-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-15/letter-keyboard.png` | Module 2 kiosk capture (15 December 2026) of the letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-15/notes.png` | Module 2 kiosk capture (15 December 2026) of the operator notes entry screen. |
-| `artifacts/screenshots/module2/2026-12-15/patient-photo.png` | Module 2 kiosk capture (15 December 2026) of the patient photo capture screen. |
-| `artifacts/screenshots/module2/2026-12-15/patient-profile.png` | Module 2 kiosk capture (15 December 2026) of the patient profile page. |
-| `artifacts/screenshots/module2/2026-12-15/patient-records.png` | Module 2 kiosk capture (15 December 2026) of the patient records directory. |
-| `artifacts/screenshots/module2/2026-12-15/queue.png` | Module 2 kiosk capture (15 December 2026) of the saved-records queue awaiting sync. |
-| `artifacts/screenshots/module2/2026-12-15/record-again.png` | Module 2 kiosk capture (15 December 2026) of the start/record-again action screen. |
-| `artifacts/screenshots/module2/2026-12-15/recovery.png` | Module 2 kiosk capture (15 December 2026) of the unfinished encounter recovery screen. |
-| `artifacts/screenshots/module2/2026-12-15/registration.png` | Module 2 kiosk capture (15 December 2026) of the patient registration form. |
-| `artifacts/screenshots/module2/2026-12-15/review.png` | Module 2 kiosk capture (15 December 2026) of the encounter review screen. |
-| `artifacts/screenshots/module2/2026-12-15/saved.png` | Module 2 kiosk capture (15 December 2026) of the saved encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-15/settings-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled app settings screen. |
-| `artifacts/screenshots/module2/2026-12-15/settings.png` | Module 2 kiosk capture (15 December 2026) of the app settings screen. |
-| `artifacts/screenshots/module2/2026-12-15/startup.png` | Module 2 kiosk capture (15 December 2026) of the startup splash screen. |
-| `artifacts/screenshots/module2/2026-12-15/tab-hardware-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled Tab Hardware diagnostics page. |
-| `artifacts/screenshots/module2/2026-12-15/tab-hardware.png` | Module 2 kiosk capture (15 December 2026) of the Tab Hardware diagnostics page. |
-| `artifacts/screenshots/module2/2026-12-15/transcript-correction.png` | Module 2 kiosk capture (15 December 2026) of the transcript correction screen. |
-| `artifacts/screenshots/module2/2026-12-15/weight-station-live-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled live weight station screen. |
-| `artifacts/screenshots/module2/2026-12-15/weight-station-live.png` | Module 2 kiosk capture (15 December 2026) of the live weight station screen. |
-| `artifacts/screenshots/module2/2026-12-15/weight-station-offline-scrolled.png` | Module 2 kiosk capture (15 December 2026) of the scrolled offline weight station screen. |
-| `artifacts/screenshots/module2/2026-12-15/weight-station-offline.png` | Module 2 kiosk capture (15 December 2026) of the offline weight station screen. |
-| `artifacts/screenshots/module2/2026-12-16/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 16 December 2026. |
-| `artifacts/screenshots/module2/2026-12-16/ai-review.png` | Module 2 kiosk capture (16 December 2026) of the AI-assisted review/suggestions screen. |
-| `artifacts/screenshots/module2/2026-12-16/aim-light-confirm.png` | Module 2 kiosk capture (16 December 2026) of the aiming-light confirmation dialog. |
-| `artifacts/screenshots/module2/2026-12-16/camera-connected.png` | Module 2 kiosk capture (16 December 2026) of the camera peripheral connected state. |
-| `artifacts/screenshots/module2/2026-12-16/camera-permission.png` | Module 2 kiosk capture (16 December 2026) of the camera consent/permission request screen. |
-| `artifacts/screenshots/module2/2026-12-16/checklist.png` | Module 2 kiosk capture (16 December 2026) of the test selection checklist. |
-| `artifacts/screenshots/module2/2026-12-16/choose-patient.png` | Module 2 kiosk capture (16 December 2026) of the patient search and selection screen. |
-| `artifacts/screenshots/module2/2026-12-16/conversation.png` | Module 2 kiosk capture (16 December 2026) of the speech conversation/transcript screen. |
-| `artifacts/screenshots/module2/2026-12-16/delete-encounter.png` | Module 2 kiosk capture (16 December 2026) of the delete-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-16/device-status-scrolled.png` | Module 2 kiosk capture (16 December 2026) of the scrolled device and peripheral status screen. |
-| `artifacts/screenshots/module2/2026-12-16/device-status.png` | Module 2 kiosk capture (16 December 2026) of the device and peripheral status screen. |
-| `artifacts/screenshots/module2/2026-12-16/documents.png` | Module 2 kiosk capture (16 December 2026) of the documents capture and viewing screen. |
-| `artifacts/screenshots/module2/2026-12-16/ecg-gate.png` | Module 2 kiosk capture (16 December 2026) of the ECG readiness/quality gate. |
-| `artifacts/screenshots/module2/2026-12-16/edit-patient.png` | Module 2 kiosk capture (16 December 2026) of the patient edit form. |
-| `artifacts/screenshots/module2/2026-12-16/encounter-history.png` | Module 2 kiosk capture (16 December 2026) of the encounter history view. |
-| `artifacts/screenshots/module2/2026-12-16/guide-bp.png` | Module 2 kiosk capture (16 December 2026) of the blood-pressure guide card (proposed cuff test). |
-| `artifacts/screenshots/module2/2026-12-16/guide-height.png` | Module 2 kiosk capture (16 December 2026) of the height measurement guide. |
-| `artifacts/screenshots/module2/2026-12-16/guide-spo2.png` | Module 2 kiosk capture (16 December 2026) of the SpO2 measurement guide. |
-| `artifacts/screenshots/module2/2026-12-16/guide-temp.png` | Module 2 kiosk capture (16 December 2026) of the body-temperature measurement guide. |
-| `artifacts/screenshots/module2/2026-12-16/guide-weight.png` | Module 2 kiosk capture (16 December 2026) of the weight measurement guide. |
-| `artifacts/screenshots/module2/2026-12-16/guide.png` | Module 2 kiosk capture (16 December 2026) of the measurement guide page (default test overview). |
-| `artifacts/screenshots/module2/2026-12-16/home-after-visit.png` | Module 2 kiosk capture (16 December 2026) of the home screen after a completed visit. |
-| `artifacts/screenshots/module2/2026-12-16/home.png` | Module 2 kiosk capture (16 December 2026) of the home screen (10-11 December layout). |
-| `artifacts/screenshots/module2/2026-12-16/identity-and-consent.png` | Module 2 kiosk capture (16 December 2026) of the patient identity confirmation and consent. |
-| `artifacts/screenshots/module2/2026-12-16/keyboard-scrolled.png` | Module 2 kiosk capture (16 December 2026) of the scrolled on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-16/keyboard.png` | Module 2 kiosk capture (16 December 2026) of the on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-16/language-picker-scrolled.png` | Module 2 kiosk capture (16 December 2026) of the scrolled language picker. |
-| `artifacts/screenshots/module2/2026-12-16/language-picker.png` | Module 2 kiosk capture (16 December 2026) of the interface language picker. |
-| `artifacts/screenshots/module2/2026-12-16/leave-encounter.png` | Module 2 kiosk capture (16 December 2026) of the leave-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-16/letter-keyboard-scrolled.png` | Module 2 kiosk capture (16 December 2026) of the scrolled letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-16/letter-keyboard.png` | Module 2 kiosk capture (16 December 2026) of the letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-16/notes.png` | Module 2 kiosk capture (16 December 2026) of the operator notes entry screen. |
-| `artifacts/screenshots/module2/2026-12-16/patient-photo.png` | Module 2 kiosk capture (16 December 2026) of the patient photo capture screen. |
-| `artifacts/screenshots/module2/2026-12-16/patient-profile.png` | Module 2 kiosk capture (16 December 2026) of the patient profile page. |
-| `artifacts/screenshots/module2/2026-12-16/patient-records.png` | Module 2 kiosk capture (16 December 2026) of the patient records directory. |
-| `artifacts/screenshots/module2/2026-12-16/queue.png` | Module 2 kiosk capture (16 December 2026) of the saved-records queue awaiting sync. |
-| `artifacts/screenshots/module2/2026-12-16/record-again.png` | Module 2 kiosk capture (16 December 2026) of the start/record-again action screen. |
-| `artifacts/screenshots/module2/2026-12-16/recovery.png` | Module 2 kiosk capture (16 December 2026) of the unfinished encounter recovery screen. |
-| `artifacts/screenshots/module2/2026-12-16/registration.png` | Module 2 kiosk capture (16 December 2026) of the patient registration form. |
-| `artifacts/screenshots/module2/2026-12-16/review.png` | Module 2 kiosk capture (16 December 2026) of the encounter review screen. |
-| `artifacts/screenshots/module2/2026-12-16/saved.png` | Module 2 kiosk capture (16 December 2026) of the saved encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-16/settings-scrolled.png` | Module 2 kiosk capture (16 December 2026) of the scrolled app settings screen. |
-| `artifacts/screenshots/module2/2026-12-16/settings.png` | Module 2 kiosk capture (16 December 2026) of the app settings screen. |
-| `artifacts/screenshots/module2/2026-12-16/startup.png` | Module 2 kiosk capture (16 December 2026) of the startup splash screen. |
-| `artifacts/screenshots/module2/2026-12-16/tab-hardware.png` | Module 2 kiosk capture (16 December 2026) of the Tab Hardware diagnostics page. |
-| `artifacts/screenshots/module2/2026-12-16/transcript-correction.png` | Module 2 kiosk capture (16 December 2026) of the transcript correction screen. |
-| `artifacts/screenshots/module2/2026-12-16/weight-station-live-scrolled.png` | Module 2 kiosk capture (16 December 2026) of the scrolled live weight station screen. |
-| `artifacts/screenshots/module2/2026-12-16/weight-station-live.png` | Module 2 kiosk capture (16 December 2026) of the live weight station screen. |
-| `artifacts/screenshots/module2/2026-12-16/weight-station-offline-scrolled.png` | Module 2 kiosk capture (16 December 2026) of the scrolled offline weight station screen. |
-| `artifacts/screenshots/module2/2026-12-16/weight-station-offline.png` | Module 2 kiosk capture (16 December 2026) of the offline weight station screen. |
-| `artifacts/screenshots/module2/2026-12-17/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 17 December 2026. |
-| `artifacts/screenshots/module2/2026-12-17/ai-review.png` | Module 2 kiosk capture (17 December 2026) of the AI-assisted review/suggestions screen. |
-| `artifacts/screenshots/module2/2026-12-17/aim-light-confirm.png` | Module 2 kiosk capture (17 December 2026) of the aiming-light confirmation dialog. |
-| `artifacts/screenshots/module2/2026-12-17/camera-consent.png` | Module 2 kiosk capture (17 December 2026) of the camera subject-consent step before live preview. |
-| `artifacts/screenshots/module2/2026-12-17/camera-live.png` | Module 2 kiosk capture (17 December 2026) of the camera live preview with framing controls. |
-| `artifacts/screenshots/module2/2026-12-17/camera-permission.png` | Module 2 kiosk capture (17 December 2026) of the camera consent/permission request screen. |
-| `artifacts/screenshots/module2/2026-12-17/camera-review.png` | Module 2 kiosk capture (17 December 2026) of the captured photo review screen (Retake / Use This Photo). |
-| `artifacts/screenshots/module2/2026-12-17/checklist.png` | Module 2 kiosk capture (17 December 2026) of the test selection checklist. |
-| `artifacts/screenshots/module2/2026-12-17/choose-patient.png` | Module 2 kiosk capture (17 December 2026) of the patient search and selection screen. |
-| `artifacts/screenshots/module2/2026-12-17/conversation.png` | Module 2 kiosk capture (17 December 2026) of the speech conversation/transcript screen. |
-| `artifacts/screenshots/module2/2026-12-17/delete-encounter.png` | Module 2 kiosk capture (17 December 2026) of the delete-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-17/device-settings.png` | Module 2 kiosk capture (17 December 2026) of the Device & System Settings screen. |
-| `artifacts/screenshots/module2/2026-12-17/documents-with-photo.png` | Module 2 kiosk capture (17 December 2026) of the documents screen after saving a captured photo. |
-| `artifacts/screenshots/module2/2026-12-17/documents.png` | Module 2 kiosk capture (17 December 2026) of the documents capture and viewing screen. |
-| `artifacts/screenshots/module2/2026-12-17/ecg-gate.png` | Module 2 kiosk capture (17 December 2026) of the ECG readiness/quality gate. |
-| `artifacts/screenshots/module2/2026-12-17/edit-patient.png` | Module 2 kiosk capture (17 December 2026) of the patient edit form. |
-| `artifacts/screenshots/module2/2026-12-17/encounter-history-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled encounter history view. |
-| `artifacts/screenshots/module2/2026-12-17/encounter-history.png` | Module 2 kiosk capture (17 December 2026) of the encounter history view. |
-| `artifacts/screenshots/module2/2026-12-17/guide-bp.png` | Module 2 kiosk capture (17 December 2026) of the blood-pressure guide card (proposed cuff test). |
-| `artifacts/screenshots/module2/2026-12-17/guide-height.png` | Module 2 kiosk capture (17 December 2026) of the height measurement guide. |
-| `artifacts/screenshots/module2/2026-12-17/guide-spo2.png` | Module 2 kiosk capture (17 December 2026) of the SpO2 measurement guide. |
-| `artifacts/screenshots/module2/2026-12-17/guide-temp.png` | Module 2 kiosk capture (17 December 2026) of the body-temperature measurement guide. |
-| `artifacts/screenshots/module2/2026-12-17/guide-weight.png` | Module 2 kiosk capture (17 December 2026) of the weight measurement guide. |
-| `artifacts/screenshots/module2/2026-12-17/guide.png` | Module 2 kiosk capture (17 December 2026) of the measurement guide page (default test overview). |
-| `artifacts/screenshots/module2/2026-12-17/home-after-visit.png` | Module 2 kiosk capture (17 December 2026) of the home screen after a completed visit. |
-| `artifacts/screenshots/module2/2026-12-17/home.png` | Module 2 kiosk capture (17 December 2026) of the home screen (10-11 December layout). |
-| `artifacts/screenshots/module2/2026-12-17/identity-and-consent.png` | Module 2 kiosk capture (17 December 2026) of the patient identity confirmation and consent. |
-| `artifacts/screenshots/module2/2026-12-17/keyboard-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-17/keyboard.png` | Module 2 kiosk capture (17 December 2026) of the on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-17/language-picker-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled language picker. |
-| `artifacts/screenshots/module2/2026-12-17/language-picker.png` | Module 2 kiosk capture (17 December 2026) of the interface language picker. |
-| `artifacts/screenshots/module2/2026-12-17/leave-encounter.png` | Module 2 kiosk capture (17 December 2026) of the leave-encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-17/letter-keyboard-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-17/letter-keyboard.png` | Module 2 kiosk capture (17 December 2026) of the letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-17/notes.png` | Module 2 kiosk capture (17 December 2026) of the operator notes entry screen. |
-| `artifacts/screenshots/module2/2026-12-17/patient-profile.png` | Module 2 kiosk capture (17 December 2026) of the patient profile page. |
-| `artifacts/screenshots/module2/2026-12-17/patient-records.png` | Module 2 kiosk capture (17 December 2026) of the patient records directory. |
-| `artifacts/screenshots/module2/2026-12-17/queue.png` | Module 2 kiosk capture (17 December 2026) of the saved-records queue awaiting sync. |
-| `artifacts/screenshots/module2/2026-12-17/record-again.png` | Module 2 kiosk capture (17 December 2026) of the start/record-again action screen. |
-| `artifacts/screenshots/module2/2026-12-17/recovery.png` | Module 2 kiosk capture (17 December 2026) of the unfinished encounter recovery screen. |
-| `artifacts/screenshots/module2/2026-12-17/registration.png` | Module 2 kiosk capture (17 December 2026) of the patient registration form. |
-| `artifacts/screenshots/module2/2026-12-17/review-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled encounter review screen. |
-| `artifacts/screenshots/module2/2026-12-17/review.png` | Module 2 kiosk capture (17 December 2026) of the encounter review screen. |
-| `artifacts/screenshots/module2/2026-12-17/saved.png` | Module 2 kiosk capture (17 December 2026) of the saved encounter confirmation. |
-| `artifacts/screenshots/module2/2026-12-17/settings-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled app settings screen. |
-| `artifacts/screenshots/module2/2026-12-17/settings.png` | Module 2 kiosk capture (17 December 2026) of the app settings screen. |
-| `artifacts/screenshots/module2/2026-12-17/startup.png` | Module 2 kiosk capture (17 December 2026) of the startup splash screen. |
-| `artifacts/screenshots/module2/2026-12-17/tab-hardware.png` | Module 2 kiosk capture (17 December 2026) of the Tab Hardware diagnostics page. |
-| `artifacts/screenshots/module2/2026-12-17/transcript-correction.png` | Module 2 kiosk capture (17 December 2026) of the transcript correction screen. |
-| `artifacts/screenshots/module2/2026-12-17/weight-station-live-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled live weight station screen. |
-| `artifacts/screenshots/module2/2026-12-17/weight-station-live.png` | Module 2 kiosk capture (17 December 2026) of the live weight station screen. |
-| `artifacts/screenshots/module2/2026-12-17/weight-station-offline-scrolled.png` | Module 2 kiosk capture (17 December 2026) of the scrolled offline weight station screen. |
-| `artifacts/screenshots/module2/2026-12-17/weight-station-offline.png` | Module 2 kiosk capture (17 December 2026) of the offline weight station screen. |
-| `artifacts/screenshots/module2/2026-12-18/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 18 December 2026. |
-| `artifacts/screenshots/module2/2026-12-18/edit-patient.png` | Module 2 kiosk capture (18 December 2026) of the patient edit form. |
-| `artifacts/screenshots/module2/2026-12-18/keyboard.png` | Module 2 kiosk capture (18 December 2026) of the on-screen keyboard. |
-| `artifacts/screenshots/module2/2026-12-18/letter-keyboard.png` | Module 2 kiosk capture (18 December 2026) of the letter keyboard layout. |
-| `artifacts/screenshots/module2/2026-12-18/registration.png` | Module 2 kiosk capture (18 December 2026) of the patient registration form. |
-| `artifacts/screenshots/module2/2026-12-18/settings-about-expanded.png` | Module 2 kiosk capture (18 December 2026) of the app settings About category with Developer options expanded. |
-| `artifacts/screenshots/module2/2026-12-18/settings-about.png` | Module 2 kiosk capture (18 December 2026) of the app settings About category. |
-| `artifacts/screenshots/module2/2026-12-18/settings-access.png` | Module 2 kiosk capture (18 December 2026) of the app settings Users & Access category. |
-| `artifacts/screenshots/module2/2026-12-18/settings-alerts.png` | Module 2 kiosk capture (18 December 2026) of the app settings Notifications & Alerts category. |
-| `artifacts/screenshots/module2/2026-12-18/settings-data.png` | Module 2 kiosk capture (18 December 2026) of the app settings Data & Records category. |
-| `artifacts/screenshots/module2/2026-12-18/settings-media.png` | Module 2 kiosk capture (18 December 2026) of the app settings Media category. |
-| `artifacts/screenshots/module2/2026-12-18/settings.png` | Module 2 kiosk capture (18 December 2026) of the app settings screen. |
+| `artifacts/screenshots/module0/2026-12-30/01-home.png` | Module 0 blue OLED preview (2026-12-30) of the HOME page (date, 12-hour AM/PM time, live/cloud/Zigbee/Ethernet status and two-style IN/OUT data flow); rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/2026-12-30/02-gateway.png` | Module 0 blue OLED preview (2026-12-30) of the GATEWAY page (radio status, live state and device/patient counts); rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/2026-12-30/03-radio.png` | Module 0 blue OLED preview (2026-12-30) of the ZIGBEE page (radio status, messages/lost and frame/invalid counters); rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/2026-12-30/04-cloud.png` | Module 0 blue OLED preview (2026-12-30) of the CLOUD page (Firebase status, upload time, pending and uploaded counts); rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/2026-12-30/05-data.png` | Module 0 blue OLED preview (2026-12-30) of the DATA page (patient count, directory sequence/conflicts and pending sync/images); rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/2026-12-30/06-device.png` | Module 0 blue OLED preview (2026-12-30) of the DEVICE page (gateway board temperature, CPU, RAM and network rate only); rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/2026-12-30/07-system.png` | Module 0 blue OLED preview (2026-12-30) of the SYSTEM page (hostname, LAN hint, uptime and gateway API state); rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/2026-12-30/README.md` | Gallery notes and rendering details for the Module 0 blue OLED previews generated on 2026-12-30. |
+| `artifacts/screenshots/module0/2026-12-30/all-pages.png` | Module 0 blue OLED preview (2026-12-30) of the contact sheet of all seven blue OLED status pages; rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/2026-12-30/preview-loop.gif` | Module 0 blue OLED preview (2026-12-30) of the animated preview loop (home data flow, eased page slides and live icon motion); rendered from the real framebuffer with synthetic data. |
+| `artifacts/screenshots/module0/enclosure/04_current_state.png` | Module 0 enclosure CAD view with ports and lid geometry. |
+| `artifacts/screenshots/module0/enclosure/render_01_hero_three_quarter.jpg` | Three-quarter hero render of the Module 0 gateway enclosure. |
+| `artifacts/screenshots/module2/2026-12-10/README.md` | Link to the original Module 2 gallery and notes for 10 December 2026 at revision d4e9344. |
+| `artifacts/screenshots/module2/2026-12-11/README.md` | Link to the original Module 2 gallery and notes for 11 December 2026 at revision d4e9344. |
+| `artifacts/screenshots/module2/2026-12-12/README.md` | Link to the original Module 2 gallery and notes for 12 December 2026 at revision d4e9344. |
+| `artifacts/screenshots/module2/2026-12-15/README.md` | Link to the original Module 2 gallery and notes for 15 December 2026 at revision d4e9344. |
+| `artifacts/screenshots/module2/2026-12-16/README.md` | Link to the original Module 2 gallery and notes for 16 December 2026 at revision d4e9344. |
+| `artifacts/screenshots/module2/2026-12-17/README.md` | Link to the original Module 2 gallery and notes for 17 December 2026 at revision d4e9344. |
+| `artifacts/screenshots/module2/2026-12-18/README.md` | Link to the original Module 2 gallery and notes for 18 December 2026 at revision d4e9344. |
 | `artifacts/screenshots/module2/2026-12-26/README.md` | Gallery notes and capture details for the Module 2 screenshots taken on 26 December 2026. |
 | `artifacts/screenshots/module2/2026-12-26/choose-patient.png` | Module 2 kiosk capture (26 December 2026) of the patient search and selection screen. |
 | `artifacts/screenshots/module2/2026-12-26/edit-patient-photo-review.png` | Module 2 kiosk capture (26 December 2026) of the portrait review captured from the patient edit form. |
@@ -835,6 +608,7 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/public/app-icon-512.png` | Generated 512 px PWA app icon. |
 | `AMAR-Connect/public/favicon.png` | Generated 32 px website favicon. |
 | `AMAR-Connect/public/google-g.png` | Google 'G' mark shown on the staff sign-in option. |
+| `AMAR-Connect/public/google-popup.html` | Temporary same-origin Google login tab for browsers without window.open. |
 | `AMAR-Connect/public/report-fonts/noto-sans-LICENSE.txt` | SIL Open Font License for the bundled Noto Sans Latin report font. |
 | `AMAR-Connect/public/report-fonts/noto-sans-bengali-LICENSE.txt` | SIL Open Font License for the bundled Noto Sans Bengali report font. |
 | `AMAR-Connect/public/report-fonts/noto-sans-bengali-bengali-400-normal.woff` | Noto Sans Bengali 400 webfont used in downloadable patient PDF reports. |
@@ -901,13 +675,13 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/src/components/workspace-frame.tsx` | Workspace page frame wrapper. |
 | `AMAR-Connect/src/components/workspace-provider.tsx` | Workspace React context, capture clock and shared client state. |
 | `AMAR-Connect/src/lib/clinical.ts` | Client types for directory rows and clinical record views. |
-| `AMAR-Connect/src/lib/derived-vitals.ts` | Derived screening vitals (BMI, Mosteller BSA, short-term ECG/pulse HRV and stress heuristic) and stored derived_vitals normalization. |
+| `AMAR-Connect/src/lib/derived-vitals.ts` | Derived screening vitals (BMI, Mosteller BSA, pulse interval, cuff pressure calculations, short-term variability and stress heuristic) and stored derived_vitals normalization. |
 | `AMAR-Connect/src/lib/firebase.ts` | Browser Firebase client configuration and DataError type. |
 | `AMAR-Connect/src/lib/login-errors.ts` | Staff sign-in error classification, popup-to-redirect fallback decision and readable auth messages. |
 | `AMAR-Connect/src/lib/model.ts` | Sensor, patient, reading, waveform, transcript and monitoring-state data model/types. |
 | `AMAR-Connect/src/lib/patient-history.ts` | Normalization of visits, sessions, care events and profile changes; care labels and derived-vitals re-exports. |
 | `AMAR-Connect/src/lib/patient-images.ts` | Patient image kinds and record-image client types. |
-| `AMAR-Connect/src/lib/patient-pdf.ts` | Client-side full patient PDF report download with graphs and attachments. |
+| `AMAR-Connect/src/lib/patient-pdf.ts` | A4 vital signs report with a patient header, measured values and calculations for the latest or all visits. |
 | `AMAR-Connect/src/lib/patient-profile.ts` | Patient profile input validation, sex values, name/age/sex/operator helpers and the website registrar namespace. |
 | `AMAR-Connect/src/lib/popup-opener.ts` | Anchor-click popup opener fallback for browsers and webviews without window.open. |
 | `AMAR-Connect/src/lib/preview.ts` | Static fictional demo fixtures that never write to Firebase or present as live readings. |
@@ -918,6 +692,7 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/src/lib/trace.ts` | ECG/optical waveform trace geometry, SVG path and plot helpers. |
 | `AMAR-Connect/src/lib/use-debounced-value.ts` | React hook debouncing non-empty search inputs while clearing immediately on reset. |
 | `AMAR-Connect/src/lib/use-patients.ts` | React hooks loading the patient directory, record views and demo fixtures. |
+| `AMAR-Connect/src/lib/vital-signs.ts` | Patient-only measured and calculated results, reference text and visit selection for the dashboard and PDF. |
 | `AMAR-Connect/src/server/administration.ts` | Server super-admin overview and administrative changes. |
 | `AMAR-Connect/src/server/clinical.ts` | Server directory paging, clinical record assembly and authorized patient image bytes. |
 | `AMAR-Connect/src/server/firebase.ts` | Server-side Firebase project config, Admin Auth/Firestore/Storage clients and availability check. |
@@ -938,6 +713,7 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 | `AMAR-Connect/tests/patient-profile.test.ts` | Patient profile validation, mobile digits and device nomenclature tests. |
 | `AMAR-Connect/tests/popup-opener.test.ts` | Anchor-click popup opener fallback unit tests. |
 | `AMAR-Connect/tests/staff.test.ts` | Staff role/sections/permissions tests. |
+| `AMAR-Connect/tests/vital-signs.test.ts` | Measurement quality, derived values, visit scope and PDF content tests. |
 | `AMAR-Connect/tsconfig.json` | TypeScript compiler configuration for the Next.js app. |
 | `AMAR-Connect/vercel.json` | Vercel project configuration: Next.js framework, Node option, install command, staff release guard and build command. |
 

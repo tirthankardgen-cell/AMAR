@@ -21,6 +21,17 @@ archive/references/legacy-project-report-2025/*
 artifacts/*
 !artifacts/screenshots/
 artifacts/screenshots/*
+!artifacts/screenshots/module0/
+artifacts/screenshots/module0/*
+!artifacts/screenshots/module0/enclosure/
+artifacts/screenshots/module0/enclosure/*
+!artifacts/screenshots/module0/enclosure/04_current_state.png
+!artifacts/screenshots/module0/enclosure/render_01_hero_three_quarter.jpg
+!artifacts/screenshots/module0/2026-12-30/
+artifacts/screenshots/module0/2026-12-30/*
+!artifacts/screenshots/module0/2026-12-30/*.png
+!artifacts/screenshots/module0/2026-12-30/*.gif
+!artifacts/screenshots/module0/2026-12-30/README.md
 !artifacts/screenshots/module2/
 artifacts/screenshots/module2/*
 !artifacts/screenshots/module2/2026-12-10/

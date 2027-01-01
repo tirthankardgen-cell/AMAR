@@ -19,6 +19,7 @@ import time
 import zlib
 
 from gateway_api import GatewayApi
+from gateway_display import GatewayDisplay, normalize_config as normalize_display_config
 
 BASE = Path(__file__).resolve().parent
 ENV_PYTHON = BASE/'.venv/bin/python'
@@ -116,6 +117,7 @@ def configuration():
         raise ValueError('Port and baud rate must be integers')
     if not isinstance(config['port'], str) or not config['port'].startswith('/dev/'):
         raise ValueError('Invalid serial path')
+    config['display'] = normalize_display_config(config.get('display'))
     return config
 
 
@@ -504,6 +506,11 @@ def main():
     receiver = Receiver(config)
     receiver.gateway_api = GatewayApi(receiver, config.get('gateway_api'))
     receiver.gateway_api.start()
+    display = GatewayDisplay(receiver, config.get('display'))
+    try:
+        display.start()
+    except Exception:
+        logging.exception('Gateway display could not start; radio and cloud continue')
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, lambda *_: receiver.stop.set())
     server = ThreadingHTTPServer((config['bind_host'], config['http_port']), handler_for(receiver))
@@ -536,6 +543,7 @@ def main():
                 receiver.stop.set()
     finally:
         receiver.stop.set()
+        display.stop()
         server.shutdown()
         server.server_close()
         radio.join(8)

@@ -90,3 +90,101 @@ Zigbee. Runtime databases and platform environments are excluded from source syn
   `token_file: "/etc/amar/gateway-token"`. No TLS certificate, token file,
   WireGuard tunnel, public reachability, real GSM/LTE traffic, Pi source sync or
   cloud/Firebase upload was tested. `source-sha256.json` was not changed.
+
+## Optional blue OLED status display and touch/button input - 30 December 2026
+
+- Local Windows Python 3.11 validation with synthetic gateway snapshots and fake
+  I2C/GPIO hardware: `python -B -m unittest discover -s tests -p "test_*.py"` in
+  `Module0_v2` passed 59 tests, including the new `tests/test_gateway_display.py`
+  (disabled-by-default config and validation, six pages with one hero status and
+  two tiles each, no patient names, truncated long text, eased slide transitions,
+  animation frames and static mode, SSD1306 init/full/partial region writes,
+  touch/button debounce and press edges, worker page cycling, transitions,
+  missing-hardware retry and I2C/snapshot failure recovery).
+- `gateway_display.py` adds the optional 128 x 64 SSD1306 worker (blue panel; the
+  framebuffer is 1-bit so blue is the panel emission). It renders six calm,
+  icon-led pages, plays smooth eased slide transitions and subtle icon/activity
+  motion on an independent daemon thread, and writes only changed I2C columns
+  between transitions. Missing `smbus2`/`lgpio`, an absent OLED, GPIO claim
+  failure or a failed write logs a warning and retries (10 s after init failure,
+  2 s after worker error) while radio, storage, cloud upload and the LAN
+  dashboard continue. `main.py` validates `display` config and starts/stops the
+  worker; `receiver_config.json` keeps `display.enabled: false` with a TTP223
+  input on GPIO17 and `animation: true`; `requirements.txt` adds `smbus2==0.4.2`.
+- Rendered previews generated from the real framebuffer with synthetic data are
+  saved in [the 30 December gallery](../artifacts/screenshots/module0/2026-12-30/README.md)
+  (six page PNGs, contact sheet and an animated loop GIF).
+- **Not hardware verified:** no 0.96-inch blue SSD1306 OLED, TTP223 module or
+  panel push button is in recorded stock; no Pi I2C bus scan, GPIO touch/button
+  check, contrast/address check, bus-speed check, fitted circuit, source sync or
+  `source-sha256.json` update was performed. `lgpio` comes from Raspberry Pi OS
+  `python3-lgpio` and was only faked in tests. Pi/display/touch acceptance stays
+  **Not started / planned**.
+
+## OLED HOME screen and device-only vitals refinement - 30 December 2026
+
+- Local Windows Python 3.11 validation with synthetic gateway snapshots, fake
+  I2C/GPIO hardware and a temporary fake Linux procfs/sysfs tree:
+  `python -B -m unittest discover -s tests -p "test_*.py"` in `Module0_v2`
+  passed **65 tests** in 5.598 s. The updated `tests/test_gateway_display.py`
+  covers seven pages, the HOME 12-hour clock/date (including 12:xx AM/PM and
+  11:59 PM edges), LIVE/ONLINE/LISTEN/Ethernet-speed statuses, constant HOME
+  data-flow animation vs. static `animation: false`, the DEVICE page's gateway
+  CPU/RAM/board-temperature/network-rate values and malformed values, fake
+  `/sys/class/thermal`, `/proc/stat`, `/proc/meminfo` and `/sys/class/net`
+  sampling with CPU/network deltas and missing-file fallbacks, and asserts that
+  adding patient names, patient sensor snapshots or changing patient sensor
+  vitals never alters any page. `tests/test_gateway_sync.py` also checks
+  `PatientGateway.status()['device_count']` counts distinct non-empty device IDs
+  among cached patients.
+- `gateway_display.py` now renders HOME first (date, 12-hour AM/PM time,
+  LIVE/ONLINE/LISTEN/Ethernet status and continuously animated data packets),
+  shows device and patient counts on GATEWAY, replaces the old patient VITALS
+  page with a DEVICE page reading only the gateway's own board/CPU/RAM/network
+  stats via `SystemStats`, removes all patient sensor rendering, and expands the
+  header page indicator to seven dots. `patient_gateway.py` adds `device_count`
+  to `status()` (and therefore the gateway snapshot `cloud` block) using
+  distinct non-empty `device_id` values. Config defaults, pins, 50 ms debounce,
+  disabled-by-default display and error retry behaviour are unchanged.
+- Regenerated seven page PNGs (`01-home` through `07-system`), `all-pages.png`
+  and `preview-loop.gif` (70 frames) in the 30 December gallery from the real
+  framebuffer with synthetic fixture data (30 December 2026 02:12 PM local,
+  3 devices, 12 patients, 48.2 C board, 23% CPU, 46% RAM, 1000 Mbps Ethernet).
+  Deleted the obsolete six-page patient-vitals preview files.
+- **Not hardware verified:** no 0.96-inch blue SSD1306 OLED, TTP223 module or
+  panel push button is in recorded stock; no Pi I2C/GPIO check, real Pi
+  thermal/procfs/sysfs sample, board temperature/CPU/RAM/network-rate comparison
+  against the Pi, Ethernet-speed icon check on the physical panel, fitted
+  circuit, source sync or `source-sha256.json` update was performed. The Pi
+  local-time clock display and 12-hour rollover on real hardware remain untested.
+  Pi/display/touch acceptance stays **Not started / planned**.
+
+## OLED HOME in/out data-flow animation refinement - 30 December 2026
+
+- Local Windows Python 3.11 and WSL Ubuntu 26.04 `~/amar-wsl-venv`
+  (Python 3.14.4) validation with synthetic snapshots and fake hardware:
+  `python -B -m unittest discover -s tests -p "test_*.py"` in `Module0_v2`
+  passed **66 tests** on both targets (Windows 7.271 s; WSL 3.705 s), including
+  a new `test_home_data_flow_uses_distinct_incoming_and_outgoing_styles` case
+  covering the two sprite styles, opposite packet directions, left/right phase
+  steps, static mode and clear bottom rows y=62/63. `py_compile` on the changed
+  Python files passed in WSL.
+- `gateway_display.py` replaces the old random-looking HOME dash lanes with two
+  labelled single-colour streams in the same blue-on-black framebuffer: **IN**
+  is a solid comet with trailing dots moving left toward the `IN` label, and
+  **OUT** is a hollow ring moving right away from the `OUT` label. Packets clip
+  cleanly at the lane edges (no split sprites across the 104/105 px lane widths),
+  wrap invisibly, and advance by a shared 1.5 px/tick phase rounded to whole
+  pixels for smooth constant motion at about 11 frames/s. `animation: false`
+  leaves both streams static.
+- Regenerated all seven page PNGs, `all-pages.png` and `preview-loop.gif`
+  (70 rendered frames, adjacent duplicates merged by GIF optimisation) from the
+  real framebuffer on Windows (the WSL venv has no Pillow/reportlab); inspected
+  the HOME frames across consecutive ticks to confirm clean edge clipping and
+  distinct IN/OUT shapes/directions. Gallery/fixture subtitles and docs updated
+  for the two-style flow.
+- **Not hardware verified:** no OLED, TTP223 or push button is fitted; real
+  smoothness on a physical SSD1306 at 100/400 kHz I2C, contrast/appearance of
+  1-bit solid-vs-hollow shapes and battery/CPU load from constant animation
+  remain bench checks. `source-sha256.json` was not changed; Pi/display/touch
+  acceptance stays **Not started / planned**.

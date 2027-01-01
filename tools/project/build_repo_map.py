@@ -217,12 +217,39 @@ ICON_PURPOSE = {
 }
 
 
+MODULE0_SCREENS = {
+    "01-home": "HOME page (date, 12-hour AM/PM time, live/cloud/Zigbee/Ethernet status and two-style IN/OUT data flow)",
+    "02-gateway": "GATEWAY page (radio status, live state and device/patient counts)",
+    "03-radio": "ZIGBEE page (radio status, messages/lost and frame/invalid counters)",
+    "04-cloud": "CLOUD page (Firebase status, upload time, pending and uploaded counts)",
+    "05-data": "DATA page (patient count, directory sequence/conflicts and pending sync/images)",
+    "06-device": "DEVICE page (gateway board temperature, CPU, RAM and network rate only)",
+    "07-system": "SYSTEM page (hostname, LAN hint, uptime and gateway API state)",
+    "all-pages": "contact sheet of all seven blue OLED status pages",
+    "preview-loop": "animated preview loop (home data flow, eased page slides and live icon motion)",
+}
+
+
+def describe_module0_screenshot(path: str) -> str:
+    parts = path.split("/")
+    date, name = parts[3], parts[4]
+    if name == "README.md":
+        return f"Gallery notes and rendering details for the Module 0 blue OLED previews generated on {date}."
+    stem = name.rsplit(".", 1)[0]
+    purpose = MODULE0_SCREENS.get(stem)
+    if not purpose:
+        raise KeyError(f"No screenshot purpose for {path}")
+    return f"Module 0 blue OLED preview ({date}) of the {purpose}; rendered from the real framebuffer with synthetic data."
+
+
 def describe_screenshot(path: str) -> str:
     parts = path.split("/")
     date = parts[3]
     name = parts[4]
     day = SCREENSHOT_DATES.get(date, date)
     if name == "README.md":
+        if date < "2026-12-26":
+            return f"Link to the original Module 2 gallery and notes for {day} at revision d4e9344."
         return f"Gallery notes and capture details for the Module 2 screenshots taken on {day}."
     stem = name[:-4]
     purpose = SCREEN_PURPOSE.get(stem)
@@ -335,6 +362,7 @@ EXPLICIT = {
     "docs/hardware/figures/pi5-module1-header.png": "Pi 5 GPIO header diagram used by the Module 1 wiring documents.",
     "docs/hardware/cad/MAIN CASE.stl": "Enclosure main-case STL export for 3D printing; supersedes the older root load-cell case STL.",
     "docs/hardware/cad/RING.stl": "Enclosure ring STL export; supersedes the older root load-cell ring STL.",
+    "docs/hardware/cad/amar-deboss-icon.svg": "Single-colour filled-outline AMAR A-plus SVG for cutting a deboss icon into 3D-printed casings in Fusion 360.",
     "docs/hardware/cad/case3.gcode": "Slicer project/print file for the enclosure case.",
     "docs/hardware/bom/README.md": "BOM and purchasing index: current inventory, supplier register, purchase costing and historical workbooks.",
     "docs/hardware/bom/Inventory.md": "Owner-confirmed stock and battery/power allocations by module (companion to Inventory.xlsx).",
@@ -406,10 +434,12 @@ EXPLICIT = {
     "Module0_v2/patient_common.py": "Shared patient submission protocol v3 and durable bounded SQLite storage for the gateway role (copy of the shared module, no hardware imports).",
     "Module0_v2/patient_gateway.py": "Durable patient submissions and independent Firebase/Firestore worker: directory, history and image synchronization in both directions, with synchronous direct-IP response support.",
     "Module0_v2/gateway_api.py": "Optional authenticated direct-IP gateway API (disabled by default) with bearer token, sender allowlist and optional TLS, feeding the same validation/durable store/idempotency path as Zigbee.",
+    "Module0_v2/gateway_display.py": "Optional Module 0 0.96-inch blue SSD1306 I2C OLED status worker and 1-bit renderer: seven calm pages (HOME clock plus single-colour IN/OUT flow, gateway counts, device-only vitals), touch/push-button debounce, eased slide transitions, partial I2C updates and non-blocking retries.",
+    "Module0_v2/tests/test_gateway_display.py": "Module 0 OLED display tests with synthetic snapshots, fake I2C/GPIO hardware and fake Linux procfs/sysfs: disabled-by-default config, validation, HOME clock and IN/OUT data-flow styles, device-only vitals, no patient data, page layout/animations, SSD1306 partial updates, button debounce and worker resilience.",
     "Module0_v2/patient_images.py": "Moves patient-bound image originals from the gateway SFTP inbox into Firebase Storage.",
     "Module0_v2/dashboard.html": "Read-only LAN dashboard page served by the Module 0 gateway.",
     "Module0_v2/immortals-receiver-v2.service": "Systemd unit for the Module 0 gateway v2 service on the Module 0 Pi.",
-    "Module0_v2/receiver_config.json": "Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, SFTP inbox and Firebase credential path.",
+    "Module0_v2/receiver_config.json": "Gateway runtime configuration: serial/Zigbee settings, LAN dashboard, disabled-by-default OLED display/input block, SFTP inbox and Firebase credential path.",
     "Module0_v2/sync.py": "Source-only synchronization of the Module 0 gateway v2 tree to its gateway Pi.",
     "Module0_v2/source-sha256.json": "Manifest of the last synchronized deployed Module 0 gateway v2 source snapshot.",
     "Module0_v2/requirements.txt": "Python dependency list for Module 0 gateway v2.",
@@ -515,9 +545,15 @@ EXPLICIT = {
     "tools/project/build_pi5_pin_map.py": "Renders the Module 1 component-side GPIO pin card diagram.",
     "tools/project/build_wiring_pdf.py": "Builds the combined bench wiring manual or a standalone module wiring guide PDF from the hardware Markdown sources.",
     "tools/project/capture_module2_screens.py": "Captures every Module 2 kiosk screen in English as a PNG (real panel or 1024x600 virtual X server).",
+    "tools/project/render_module0_display_screens.py": "Renders the Module 0 blue OLED status pages, contact sheet and animation preview GIF from the real 1-bit framebuffer with synthetic gateway data.",
     "tools/project/check_workspace.py": "Checks required project paths, component entry points, local documentation links, the repository map, and optionally a dated move manifest by SHA-256.",
     "tools/project/run_checks.ps1": "Runs workspace checks, each component's independent Python test suite, and the website's npm run check with its portable Node runtime.",
     # artifacts
+    "artifacts/screenshots/module0/enclosure/04_current_state.png": "Module 0 enclosure CAD view with ports and lid geometry.",
+    "artifacts/screenshots/module0/enclosure/render_01_hero_three_quarter.jpg": "Three-quarter hero render of the Module 0 gateway enclosure.",
+    "AMAR-Connect/public/google-popup.html": "Temporary same-origin Google login tab for browsers without window.open.",
+    "AMAR-Connect/src/lib/vital-signs.ts": "Patient-only measured and calculated results, reference text and visit selection for the dashboard and PDF.",
+    "AMAR-Connect/tests/vital-signs.test.ts": "Measurement quality, derived values, visit scope and PDF content tests.",
     "artifacts/README.md": "Evidence index explaining tracked/ignored captures and dated validation folders.",
     "artifacts/validation/BOM_RESEARCH_2026-11-16.md": "Tracked 16 November 2026 BOM research validation summary.",
     "artifacts/validation/PURCHASE_BOM_2026-11-16.md": "Tracked 16 November 2026 purchase-costing validation summary.",
@@ -641,12 +677,12 @@ EXPLICIT = {
     "AMAR-Connect/src/lib/clinical.ts": "Client types for directory rows and clinical record views.",
     "AMAR-Connect/src/lib/firebase.ts": "Browser Firebase client configuration and DataError type.",
     "AMAR-Connect/src/lib/model.ts": "Sensor, patient, reading, waveform, transcript and monitoring-state data model/types.",
-    "AMAR-Connect/src/lib/derived-vitals.ts": "Derived screening vitals (BMI, Mosteller BSA, short-term ECG/pulse HRV and stress heuristic) and stored derived_vitals normalization.",
+    "AMAR-Connect/src/lib/derived-vitals.ts": "Derived screening vitals (BMI, Mosteller BSA, pulse interval, cuff pressure calculations, short-term variability and stress heuristic) and stored derived_vitals normalization.",
     "AMAR-Connect/src/lib/login-errors.ts": "Staff sign-in error classification, popup-to-redirect fallback decision and readable auth messages.",
     "AMAR-Connect/src/lib/popup-opener.ts": "Anchor-click popup opener fallback for browsers and webviews without window.open.",
     "AMAR-Connect/src/lib/patient-history.ts": "Normalization of visits, sessions, care events and profile changes; care labels and derived-vitals re-exports.",
     "AMAR-Connect/src/lib/patient-images.ts": "Patient image kinds and record-image client types.",
-    "AMAR-Connect/src/lib/patient-pdf.ts": "Client-side full patient PDF report download with graphs and attachments.",
+    "AMAR-Connect/src/lib/patient-pdf.ts": "A4 vital signs report with a patient header, measured values and calculations for the latest or all visits.",
     "AMAR-Connect/src/lib/patient-profile.ts": "Patient profile input validation, sex values, name/age/sex/operator helpers and the website registrar namespace.",
     "AMAR-Connect/src/lib/preview.ts": "Static fictional demo fixtures that never write to Firebase or present as live readings.",
     "AMAR-Connect/src/lib/site-metadata.ts": "Site URL, project/platform names, theme color, description and page metadata helper.",
@@ -696,6 +732,8 @@ def description(path: str) -> str:
         return EXPLICIT[path]
     if path.startswith("artifacts/screenshots/module2/"):
         return describe_screenshot(path)
+    if path.startswith("artifacts/screenshots/module0/"):
+        return describe_module0_screenshot(path)
     if path.startswith("Speech_Test_Phase3/validation_indic/"):
         return describe_validation(path)
     if path.startswith(("Module2_Tab/icons/", "Module2_Tab/locales/")):
@@ -723,7 +761,7 @@ AREA_ORDER = [
     ("tools", "## Workspace tools — `tools/project/`",
      "Repository navigation/checks, wiring PDF/pin-map generation, kiosk screenshot capture and repository-map generation."),
     ("artifacts", "## Captured evidence — `artifacts/`",
-     "Tracked evidence summaries and the allowlisted Module 2 kiosk screenshot galleries; other captured evidence is local-only."),
+     "Tracked evidence summaries, the allowlisted Module 2 kiosk screenshot galleries and the Module 0 blue OLED renderer previews; other captured evidence is local-only."),
     ("archive", "## Historical archive — `archive/`",
      "Superseded guides, original sources and the 2025 project report, preserved with original text and move records."),
 ]

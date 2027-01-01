@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="32mm" height="28.3mm" viewBox="0 0 424 375">
+  <title>AMAR deboss icon</title>
+  <desc>Single-colour, filled outline of the AMAR A-plus mark for debossing 3D-printed casings. Nominal canvas 32 x 28.3 mm; artwork about 30.5 x 26.7 mm.</desc>
+  <g fill="#000000" fill-rule="evenodd">
+    <path id="amar-mark" d="M10 364 L169 76 Q192 34 215 76 L374 364 H312 L255.5 259.5 L234.1 264.7 L213.5 272.1 L193.1 281.9 L173.6 293.8 L154.5 308 L136.4 324.2 L118.3 343.2 L101.1 364 Z M192 142 L114.1 286.2 L127.8 274.3 L142.3 263.2 L156.7 253.4 L171.5 244.7 L186.6 237 L202 230.3 L217.8 224.7 L234.2 220.1 Z"/>
+    <path id="plus" d="M357 27 A17 17 0 0 0 323 27 V67 H283 A17 17 0 0 0 283 101 H323 V141 A17 17 0 0 0 357 141 V101 H397 A17 17 0 0 0 397 67 H357 Z"/>
+  </g>
+</svg>

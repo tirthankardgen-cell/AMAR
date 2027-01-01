@@ -697,10 +697,9 @@ class Store:
 
 
 # Derived screening values persisted with a capture (`derived_vitals`). They use
-# only that capture's own height/weight and eight-second waveforms and never
-# modify raw measurements, units, source times or optical/ECG rate identities.
-DERIVED_VITALS_SCHEMA_VERSION = 1
-DERIVED_VITALS_FORMULA_VERSION = 1
+# only that capture's own values. See AMAR-Connect/src/lib/derived-vitals.ts.
+DERIVED_VITALS_SCHEMA_VERSION = 2
+DERIVED_VITALS_FORMULA_VERSION = 2
 HRV_WINDOW_SECONDS = 8
 MIN_HRV_INTERVALS = 5
 MIN_SIGNAL_QUALITY = 50
@@ -758,40 +757,109 @@ def _metres(value, unit):
     return height if 0.2 < height <= 2.5 else None
 
 
-def _scale_inputs(reading, name, extract, convert, default_unit):
+def _usable_source(state):
+    status = str(state.get('status') or '').strip().replace('_', ' ')
+    if status != 'Status unavailable' and re.search(
+            r'invalid|stale|disconnected|disabled|poor|unreliable|noisy|weak|unstable|error|failed|'
+            r'not fitted|not sampled|waiting|needs |collecting|no data|no signal|lost|raw|bench|'
+            r'uncalibrated|lead off|unavailable', status, re.I):
+        return False
+    age = state.get('age_seconds')
+    if _finite_number(age) and age > 3:
+        return False
+    values = state.get('values', state)
+    if isinstance(values, dict) and 'quality_percent' in values:
+        quality = values['quality_percent']
+        return _finite_number(quality) and MIN_SIGNAL_QUALITY <= quality <= 100
+    return True
+
+
+def _scale_inputs(reading, name, convert, default_unit):
     module3 = reading.get('module3')
     state = module3.get(name) if isinstance(module3, dict) else None
     if isinstance(state, dict) and state:
-        value = extract(state.get('value'))
+        if not _usable_source(state):
+            return None
+        value = state.get('value')
         unit = state.get('unit')
         if not isinstance(unit, str) or not unit.strip():
             unit = default_unit
         return convert(value, unit)
-    sensors = reading.get('sensors')
-    state = sensors.get(name) if isinstance(sensors, dict) else None
-    if isinstance(state, dict) and isinstance(state.get('values'), dict):
+    state = _sensor_state(reading, name)
+    if _usable_source(state) and isinstance(state.get('values'), dict):
         values = state['values']
-        unit = values.get('unit')
+        unit = state.get('unit') or values.get('unit')
         units = reading.get('units')
         if (not isinstance(unit, str) or not unit.strip()) and isinstance(units, dict):
             unit = units.get(name)
         if not isinstance(unit, str) or not unit.strip():
             unit = default_unit
-        return convert(extract(values.get(name)), unit)
+        return convert(values.get(name), unit)
     return None
 
 
-def _sensor_values(reading, name):
+def _sensor_state(reading, name):
     merged = {}
     if isinstance(reading.get('sensors'), dict):
         merged.update(reading['sensors'])
     if isinstance(reading.get('module1'), dict):
         merged.update(reading['module1'])
     state = merged.get(name)
-    if not isinstance(state, dict) or not state:
-        return {}
-    values = state.get('values')
-    return values if isinstance(values, dict) else {}
+    return state if isinstance(state, dict) else {}
+
+
+def _cuff_reading(reading, units):
+    """Only a complete same-source pair in mmHg, never raw HX710B or ambient readings."""
+    pairs = (('systolic_mmhg', 'diastolic_mmhg'), ('sbp_mmhg', 'dbp_mmhg'), ('systolic', 'diastolic'))
+    for name in ('bp', 'blood_pressure', 'pressure'):
+        state = _sensor_state(reading, name)
+        values = state.get('values')
+        if not isinstance(values, dict):
+            continue
+        for top, bottom in pairs:
+            if top not in values and bottom not in values:
+                continue
+            supplied = [state.get('unit') or values.get('unit') or units.get(name), units.get(top), units.get(bottom)]
+            supplied = [_unit_key(u, '') for u in supplied if isinstance(u, str)]
+            if (not supplied and not top.endswith('_mmhg')) or any(u != 'mmhg' for u in supplied):
+                return None
+            systolic, diastolic = values.get(top), values.get(bottom)
+            if (_usable_source(state) and _finite_number(systolic) and _finite_number(diastolic)
+                    and 0 < diastolic < systolic <= 400):
+                return systolic, diastolic, state
+            return None
+    return None
+
+
+def _coincident(first, second):
+    if first is None or second is None:
+        return True  # Older snapshots only have a shared capture time.
+    if _finite_number(first) and _finite_number(second):
+        return abs(first - second) <= 3000
+    try:
+        return abs((date(first) - date(second)).total_seconds()) <= 3
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+def _circulatory_vitals(reading):
+    units = reading.get('units')
+    units = units if isinstance(units, dict) else {}
+    pulse = _sensor_state(reading, 'pulse')
+    values = pulse.get('values')
+    rate = values.get('heart_rate_bpm') if isinstance(values, dict) else None
+    result = {}
+    if (_usable_source(pulse) and _finite_number(rate) and 20 <= rate <= 300
+            and _unit_key(units.get('heart_rate_bpm'), 'bpm') == 'bpm'):
+        result['pulse_interval_ms'] = _round(60000 / rate)
+    bp = _cuff_reading(reading, units)
+    if bp:
+        top, bottom, cuff = bp
+        result['pulse_pressure_mmhg'] = _round((top - bottom) * 10) / 10
+        result['mean_arterial_pressure_mmhg'] = _round((top + 2 * bottom) / 3 * 10) / 10
+        if 'pulse_interval_ms' in result and _coincident(pulse.get('captured_at'), cuff.get('captured_at')):
+            result['shock_index'] = _round(rate / top * 100) / 100
+    return result
 
 
 def _waveform_series(wave, max_gap):
@@ -951,11 +1019,12 @@ def _hrv_from_peaks(source, peaks, sensor_rate):
 
 
 def _waveform_hrv(reading, source):
-    quality = _sensor_values(reading, source).get('quality_percent')
-    quality = quality if _finite_number(quality) else None
-    if quality is not None and quality < MIN_SIGNAL_QUALITY:
+    state = _sensor_state(reading, source)
+    values = state.get('values')
+    if (not _usable_source(state) or not isinstance(values, dict)
+            or not _finite_number(values.get('quality_percent'))):
         return None
-    sensor_rate = _sensor_values(reading, source).get('heart_rate_bpm')
+    sensor_rate = values.get('heart_rate_bpm')
     sensor_rate = sensor_rate if _finite_number(sensor_rate) else None
     waveforms = reading.get('waveforms')
     wave = waveforms.get(source) if isinstance(waveforms, dict) else None
@@ -975,8 +1044,8 @@ def derive_vitals(reading):
     if not isinstance(reading, dict):
         return None
     try:
-        weight = _scale_inputs(reading, 'weight', lambda value: value, _kilograms, 'kg')
-        height = _scale_inputs(reading, 'height', lambda value: value, _metres, 'mm')
+        weight = _scale_inputs(reading, 'weight', _kilograms, 'kg')
+        height = _scale_inputs(reading, 'height', _metres, 'mm')
         bmi = weight / (height * height) if weight is not None and height is not None else None
         bsa = math.sqrt(height * 100 * weight / 3600) if weight is not None and height is not None else None
         if bmi is not None and not math.isfinite(bmi):
@@ -990,13 +1059,11 @@ def derive_vitals(reading):
                 break
         stored = dict(schema_version=DERIVED_VITALS_SCHEMA_VERSION,
                       formula_version=DERIVED_VITALS_FORMULA_VERSION)
-        present = False
+        stored.update(_circulatory_vitals(reading))
         if bmi is not None:
             stored['bmi_kg_m2'] = _round(bmi * 100) / 100
-            present = True
         if bsa is not None:
             stored['bsa_m2'] = _round(bsa * 100) / 100
-            present = True
         if hrv is not None:
             stored.update(hrv_rmssd_ms=_round(hrv['rmssd'] * 10) / 10,
                           hrv_sdnn_ms=_round(hrv['sdnn'] * 10) / 10,
@@ -1006,7 +1073,6 @@ def derive_vitals(reading):
                           stress_score=hrv['stress_score'],
                           stress_category=hrv['stress_category'],
                           hrv_window_seconds=HRV_WINDOW_SECONDS)
-            present = True
-        return stored if present else None
+        return stored if len(stored) > 2 else None
     except (ArithmeticError, TypeError, ValueError, KeyError, OverflowError):
         return None
