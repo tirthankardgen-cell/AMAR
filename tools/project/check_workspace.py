@@ -26,6 +26,7 @@ COMPONENT_ENTRYPOINTS = (
 )
 LINK = re.compile(r"!?\[[^\]\n]*\]\((<[^>\n]*>|[^)\n]*)\)")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+ARCHIVE_DOCUMENT = re.compile(r"^archive/(?:README\.md|(?:documentation|references)/[^/]+/README\.md)$")
 
 
 def workspace_path(relative: str) -> Path:
@@ -87,27 +88,39 @@ def check_repository_map(errors: list[str]) -> dict:
     return {"repository_map_files_checked": len(tracked)}
 
 
+def active_documents(errors: list[str]) -> list[Path]:
+    """Every tracked Markdown document except deliberate historical archive copies."""
+    documents: set[Path] = set()
+    for directory, prefix in ((ROOT, ""), (ROOT / "AMAR-Connect", "AMAR-Connect/")):
+        try:
+            result = subprocess.run(
+                ["git", "-c", "core.quotepath=false", "ls-files", "-z", "--", "*.md"],
+                cwd=directory,
+                capture_output=True,
+                check=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            errors.append(f"Could not list tracked documentation: {exc}")
+            return []
+        for name in result.stdout.decode("utf-8").split("\0"):
+            if not name:
+                continue
+            relative = prefix + name
+            if relative.startswith("archive/") and not ARCHIVE_DOCUMENT.match(relative):
+                continue
+            path = ROOT / relative
+            if path.is_file():
+                documents.add(path)
+            else:
+                errors.append(f"Missing documentation: {relative}")
+    return sorted(documents)
+
+
 def check_links(errors: list[str]) -> dict:
-    documents = [
-        ROOT / name for name in (
-            "README.md", "AGENTS.md", "AMAR-Connect/README.md", "AMAR-Connect/AGENTS.md",
-            "artifacts/README.md", "archive/README.md", "tools/project/README.md",
-            "artifacts/validation/BOM_RESEARCH_2026-11-16.md",
-            "artifacts/validation/PURCHASE_BOM_2026-11-16.md",
-            "Module3_Scale/README.md", "Module3_Scale/tests/BENCH.md",
-            "Module2_Tab/README.md", "artifacts/screenshots/module2/2026-12-10/README.md",
-            "Module1_v2/README.md", "Module1_v2/MODULE1.md", "Module0_v2/README.md", "Speech_Test_Phase3/README.md",
-            "archive/references/legacy-project-report-2025/README.md",
-        )
-    ]
-    documents.extend(sorted((ROOT / "docs").rglob("*.md")))
-    documents.extend(sorted((ROOT / "archive/documentation").glob("*/README.md")))
-    documents.extend(sorted((ROOT / "AMAR-Connect/docs").rglob("*.md")))
+    documents = active_documents(errors)
     local_links = 0
     for document in documents:
-        if not document.is_file():
-            errors.append(f"Missing documentation: {document.relative_to(ROOT).as_posix()}")
-            continue
         for match in LINK.finditer(document_text(document)):
             target = match[1].strip()
             if target.startswith("<") and target.endswith(">"):

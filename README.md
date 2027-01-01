@@ -16,6 +16,23 @@ AMAR is an offline-first Raspberry Pi system for multilingual health screening a
 
 The [master project plan](docs/planning/AMAR_MASTER_PROJECT_DOCUMENT_v2.md) defines requirements and acceptance. The [implementation status](docs/planning/IMPLEMENTATION_STATUS.md) identifies what has been demonstrated. Start a build with the [hardware guides](docs/hardware/README.md) and [current stock inventory](docs/hardware/bom/Inventory.md).
 
+## Repository layout
+
+| Folder | Contents |
+|---|---|
+| `Module1_v2/`, `Module0_v2/` | Current Module 1 main-unit and Module 0 gateway applications |
+| `Module2_Tab/`, `Module3_Scale/` | Touchscreen kiosk and ESP32 weight/height firmware |
+| `Speech_Test_Phase3/` | Standalone offline Hindi/Bengali speech tester |
+| `Module1/`, `Module0/` | Preserved earlier Module 1 and Module 0 releases |
+| `AMAR-Connect/` | Independent website and patient-dashboard Git submodule |
+| `docs/` | Master plan, status, hardware, architecture, research and development records |
+| `tools/project/` | Repository checks, file-map generator and wiring/screenshot tools |
+| `artifacts/` | Tracked evidence indexes and local captures |
+| `archive/` | Superseded documents, source snapshots and historical material |
+| `.work/` | Private laptop notes, credentials, backups and caches (ignored) |
+
+The [structure guide](docs/development/PROJECT_STRUCTURE.md) gives deployment paths and placement rules; the [repository map](docs/development/REPOSITORY_MAP.md) lists every tracked file and purpose.
+
 ## Working with the repository
 
 Clone with the website submodule, or run `git submodule update --init --recursive` in an existing clone.

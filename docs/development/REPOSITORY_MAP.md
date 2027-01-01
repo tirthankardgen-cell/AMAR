@@ -722,8 +722,8 @@ Standalone Git/Vercel checkout registered as submodule `Website`. Next.js 16 app
 
 | Path | Purpose / handling |
 |---|---|
-| `.work/` | Private laptop notes (`PI_ACCESS.md`), Pi backups and download/test caches. Excluded by `.gitignore`. |
-| `immortals-3-firebase-adminsdk-*.json` (root) | Private Firebase admin service-account key kept on this laptop only; ignored and must never be committed or copied into component sources. |
+| `.work/` | Private laptop notes (`PI_ACCESS.md`), credentials, Pi backups and download/test caches. Excluded by `.gitignore`. |
+| `.work/credentials/` | Private Firebase service-account/cloud credential files kept on this laptop only; ignored and never to be committed or copied into component sources. |
 | `memory/`, `outputs/`, `.openclaw/`, `.playwright-cli/`, `.ruff_cache/`, `output/`, `logs/` | Local agent/tool state, generated output and captures; ignored. |
 | `AMAR-Connect/.tools/`, `node_modules/`, `.next/`, `.vercel/`, `.env*`, `.deployment-backups/` | Website dependencies, build output, local secrets/backups; ignored by the website repository. |
 | Runtime databases (`*.sqlite3`, `*.db`), `latest_readings.json`, `last_packet.json`, `settings.json`, `logs/`, `results/`, `models/` | Device-local patient data, preferences and model files; ignored and never part of source. |

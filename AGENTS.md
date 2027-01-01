@@ -63,9 +63,11 @@ stay with their component.
 
 Place shared project documents, the master plan and BOMs in `docs`, reusable project tools in
 `tools/project`, captured evidence in `artifacts`, and historical work in
-`archive`. `.work/PI_ACCESS.md`, `.work/backups`, and `.work/cache` are private
-laptop material. Preserve historical evidence and original sources when
-reorganizing. Store a move record for any later structural change.
+`archive`. `.work/PI_ACCESS.md`, `.work/credentials`, `.work/backups`, and
+`.work/cache` are private laptop material; keep service-account and cloud
+credential files under `.work/credentials/` and out of the repository root.
+Preserve historical evidence and original sources when reorganizing. Store a
+move record for any later structural change.
 
 ## Mandatory development log
 

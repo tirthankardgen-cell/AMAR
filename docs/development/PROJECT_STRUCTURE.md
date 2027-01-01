@@ -27,7 +27,7 @@ AMAR/
 ├── tools/project/                         repository checks and wiring PDF generator
 ├── artifacts/                             local evidence, browser captures, logs
 ├── archive/                               retired guides, sessions, snapshots and original sources
-└── .work/                                 private access note, backups, caches
+└── .work/                                 private access note, credentials, backups, caches
 ```
 
 ## Component and deployment boundaries
@@ -103,7 +103,7 @@ components; future integration follows the [master/status mapping](../planning/I
 | Superseded published guides and planning sources | `archive/documentation/2026-12-09/` |
 | Historical one-off scripts and session notes | `archive/work-sessions/` |
 | Previous source snapshots / reference downloads | `archive/source-snapshots/`, `archive/references/` |
-| Private access, Pi backups, download/model cache | `.work/PI_ACCESS.md`, `.work/backups/`, `.work/cache/` |
+| Private access, credentials, Pi backups, download/model cache | `.work/PI_ACCESS.md`, `.work/credentials/`, `.work/backups/`, `.work/cache/` |
 
 Private local material and generated evidence are excluded by the root
 `.gitignore`, except the archive/evidence indexes and the two explicitly tracked
@@ -111,7 +111,8 @@ Private local material and generated evidence are excluded by the root
 December documentation archive. The [20 November move record](organization/2026-11-20-legacy-report-move.json)
 records the original report. `AMAR-Connect/.gitignore` governs its separate repository.
 Keep runtime patient databases/results and gateway credentials on their intended
-devices and outside source synchronization.
+devices and outside source synchronization. Private laptop service-account and
+cloud credential files belong under `.work/credentials/`, not the repository root.
 
 ## Local verification
 
